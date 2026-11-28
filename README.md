@@ -53,6 +53,8 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Auction prices on tooltips:** under the vendor price, the lowest buyout each, what your stack would fetch, and how old the price is ("Auction: 80c each, 20 for 16s (today)"), so you can tell at a glance whether to vendor, auction, craft with or disenchant something. When a vendor pays more than an auction would after the auction house's 5% cut, the tooltip says so. The prices come from the auction house itself: when you open it, JunkMate reads every listing (the game allows that once every 15 minutes) and keeps the lowest price per item for your realm and faction; your searches there update prices too. Visit the auction house now and then to keep them fresh. With Auctionator installed, its prices fill in anything JunkMate hasn't seen, and JunkMate leaves the full read to Auctionator.
 
+**Disenchant values on tooltips:** green, blue and purple weapons and armour also show what they'd disenchant into and roughly what that's worth at the auction house ("Disenchant: about 6s 80c (Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard)"). And when a vendor, the auction house (after its cut) or disenchanting clearly pays the most, a "Worth most" line says which; soulbound items aren't offered the auction house. The materials follow the classic disenchanting table, so treat the worth as a guide: it averages over the chances, and stays blank until the materials have auction prices.
+
 ## Options
 
 Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), or use the addon's entry in the minimap's addon list. The top of the window always shows your gear's condition and your bags' free slots.
@@ -67,6 +69,7 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Vendor prices on item tooltips | `/junkmate price` |
 | Auction prices on item tooltips | `/junkmate auction` |
 | Read the open auction house's prices now | `/junkmate scan` |
+| Disenchant values on item tooltips | `/junkmate disenchant` |
 | Show the minimap button | `/junkmate button` |
 | Offer to make room when loot won't fit | (options window) |
 | Restack when bags get nearly full | (options window) |

@@ -232,7 +232,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 23, "the options have twenty-three controls")
+check(#rows == 24, "the options have twenty-four controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -311,6 +311,7 @@ check(Hover(2589, 1) ~= "", "and on again")
 -- Auction prices: read from the auction house when it opens.
 do
     local realTime, clock = time, 1800000000
+    ITEM_SOULBOUND = "Soulbound"
     time = function() return clock end
     local afters = {}
     local realAfter = C_Timer.After
@@ -346,8 +347,10 @@ do
         "a tooltip shows the lowest buyout each, the stack's worth and how old the price is: " .. Hover(2589, 20))
     check(Hover(6948, 1):find("Auction: 10c each", 1, true), "even for an item vendors won't buy")
     PRICES[9001] = 6000
-    check(Hover(9001, 1):find("A vendor pays more than the auction house would", 1, true), "it says when a vendor pays more, after the auction house's cut")
-    check(not Hover(2589, 1):find("vendor pays more", 1, true), "and not when the auction house pays more")
+    check(Hover(9001, 1):find("Worth most: selling it to a vendor.", 1, true), "it says when a vendor pays more, after the auction house's cut")
+    check(Hover(2589, 1):find("Worth most: selling it at the auction house", 1, true), "and when the auction house does")
+    check(not Hover(2589, 1, { id = 2589, lines = { { leftText = "Soulbound" } } }):find("Worth most", 1, true),
+        "a soulbound item isn't offered the auction house")
     Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     PRICES[4306] = 150
     check(Hover(4306, 1):find("Auction: 2s 50c each", 1, true), "searches at the auction house are noted too: " .. Hover(4306, 1))
@@ -378,6 +381,46 @@ do
     SlashCmdList.JUNKMATE("auction")
     check(not ns.db.auctionTooltip and not Hover(2589, 1):find("Auction", 1, true), "/junkmate auction turns the line off")
     SlashCmdList.JUNKMATE("auction")
+
+    -- Disenchanting: what gear turns into, and its worth from auction prices.
+    local GEAR = {
+        [7000] = { 2, 18, 4, "INVTYPE_CHEST" },   -- green chest, level 18
+        [7001] = { 2, 18, 2, "INVTYPE_WEAPON" },  -- green sword, level 18
+        [7002] = { 3, 33, 4, "INVTYPE_HEAD" },    -- blue helm, level 33
+        [7003] = { 2, 18, 4, "INVTYPE_BODY" },    -- a shirt
+        [7004] = { 4, 62, 2, "INVTYPE_2HWEAPON" }, -- an epic
+    }
+    local realInfo = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(id)
+        local g = GEAR[id]
+        if g then return "gear", "link", g[1], g[2], 1, "", "", 1, g[4], 0, 50 end
+        return realInfo(id)
+    end
+    C_Item.GetItemInfoInstant = function(id)
+        local g = GEAR[id]
+        if g then return id, "", "", g[4], 0, g[3], 0 end
+        return id, "", "", "", 0, 7, 0
+    end
+    PRICES[7000], PRICES[7001], PRICES[7002], PRICES[7003], PRICES[7004] = 50, 50, 50, 50, 50
+    local r = ns.DisenchantResults(7000)
+    check(r and r[1][1] == 10940 and r[1][4] == 0.75 and r[2][1] == 10998 and r[3][1] == 10978, "green armour gives mostly dust, sometimes essence or a shard")
+    r = ns.DisenchantResults(7001)
+    check(r[1][1] == 10998 and r[1][4] == 0.75, "a green weapon mostly essence")
+    check(ns.DisenchantResults(7002)[1][1] == 11138 and ns.DisenchantResults(7004)[1][1] == 20725, "blue gear a shard, purple Nexus Crystals")
+    check(ns.DisenchantResults(7003) == nil and ns.DisenchantResults(2589) == nil, "shirts and things that aren't gear can't be disenchanted")
+    check(Hover(7000, 1):find("Disenchant: Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard  |cff999999(no auction price for it yet)|r", 1, true),
+        "without auction prices for the materials it names them only: " .. Hover(7000, 1))
+    local store = ns.AuctionStore()
+    store.prices[10940], store.prices[10998] = 100, 1000
+    check(Hover(7000, 1):find("Disenchant: about 6s  ", 1, true), "with prices for the likely ones it gives the worth: " .. Hover(7000, 1))
+    store.prices[10978] = 800
+    -- 0.75*5*100 + 0.15*1.5*1000 + 0.10*800 = 375 + 225 + 80 = 680
+    check(Hover(7000, 1):find("Disenchant: about 6s 80c", 1, true) and Hover(7000, 1):find("Worth most: disenchanting it.", 1, true),
+        "and says when disenchanting pays most: " .. Hover(7000, 1))
+    SlashCmdList.JUNKMATE("disenchant")
+    check(not Hover(7000, 1):find("Disenchant", 1, true), "/junkmate disenchant turns it off")
+    SlashCmdList.JUNKMATE("disenchant")
+    C_Item.GetItemInfo, C_Item.GetItemInfoInstant = realInfo, nil
     time, C_Timer.After, C_AuctionHouse = realTime, realAfter, nil
 end
 

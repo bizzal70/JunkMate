@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.22.0
+
+- **New: disenchant values on gear tooltips.** Green, blue and purple weapons and armour show what they disenchant into and roughly what that's worth at the auction house ("Disenchant: about 6s 80c (Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard)"). The materials follow the classic disenchanting table by quality and item level; the worth averages over the chances, using JunkMate's auction prices for the materials. Until the materials have auction prices, the line names them without a worth.
+- **New: "Worth most" on tooltips:** when a vendor, the auction house (after its 5% cut) or disenchanting clearly pays the most for an item, a line says which. Soulbound items aren't offered the auction house. It replaces 0.21.0's "a vendor pays more" line.
+- New setting under Tooltips, and `/junkmate disenchant` to turn the line off or on.
+
 ## 0.21.0
 
 - **New: auction prices on item tooltips,** under the vendor price: the lowest buyout each, what your stack would fetch, and how old the price is ("Auction: 80c each, 20 for 16s (today)"). When a vendor pays more than an auction would after the auction house's 5% cut, the tooltip says so. Handy for deciding whether to vendor, auction, craft with or disenchant something.

@@ -263,6 +263,11 @@ local function CreateWindow()
         function() return ns.db.auctionScan end,
         function() ns.db.auctionScan = not ns.db.auctionScan end)
 
+    CreateRow(window, 0, true,
+        function() return "Show disenchant values on item tooltips" end,
+        function() return ns.db.disenchantTooltip end,
+        function() ns.db.disenchantTooltip = not ns.db.disenchantTooltip end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -298,8 +303,9 @@ local function CreateWindow()
         [8] = { RIGHT, -308 },  -- vendor prices on tooltips
         [22] = { RIGHT, -336 }, -- auction prices on tooltips
         [23] = { RIGHT, -364 }, -- read the auction house when it opens
-        [14] = { RIGHT, -392 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -420 },  -- the minimap button
+        [24] = { RIGHT, -392 }, -- disenchant values on tooltips
+        [14] = { RIGHT, -420 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -448 },  -- the minimap button
     }
     for index, row in ipairs(controls) do
         local place = PLACES[index]

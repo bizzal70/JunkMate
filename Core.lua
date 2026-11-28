@@ -33,6 +33,8 @@ local defaults = {
     -- prices when it opens (Auction.lua).
     auctionTooltip = true,
     auctionScan = true,
+    -- What an item disenchants into, and its worth (Disenchant.lua).
+    disenchantTooltip = true,
     -- The minimap button (MinimapButton.lua), and where on the rim it sits.
     minimapButton = true,
     minimapAngle = 1.9,
@@ -301,6 +303,11 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("Auction prices on item tooltips are " .. (ns.db.auctionTooltip and "on." or "off."))
         ns.RefreshOptions()
         return
+    elseif command == "disenchant" or command == "de" then
+        ns.db.disenchantTooltip = not ns.db.disenchantTooltip
+        ns.Print("Disenchant values on item tooltips are " .. (ns.db.disenchantTooltip and "on." or "off."))
+        ns.RefreshOptions()
+        return
     elseif command == "scan" then
         local count, last = ns.AuctionSummary()
         ns.Print(("%d items have an auction price here%s."):format(count,
@@ -423,6 +430,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate bags - warn when your bags are nearly full, on or off")
         ns.Print("/junkmate price - vendor prices on item tooltips, on or off")
         ns.Print("/junkmate auction - auction prices on item tooltips, on or off")
+        ns.Print("/junkmate disenchant - what gear disenchants into, and its worth, on tooltips, on or off")
         ns.Print("/junkmate scan - read the open auction house's prices now (the game allows once every 15 minutes)")
         ns.Print("/junkmate button - show or hide the minimap button")
         ns.Print("/junkmate room - offer the cheapest thing to destroy to free a slot, even for loot worth less (room reset puts the window back)")
