@@ -68,6 +68,19 @@ local defaults = {
     vendorMinimap = true,
 }
 
+-- Once, for a new install: what JunkMate does by itself, and where to change it.
+function ns.Welcome()
+    if not ns.db or ns.db.welcomed then return false end
+    ns.db.welcomed = true
+    ns.Print("Sells your grey junk and repairs at vendors, warns when gear wears out or bags fill up, and offers to make room for loot. Selling outgrown food and gear you can't use too is off; type /junkmate to see and change it all.")
+    return true
+end
+do
+    local login = CreateFrame("Frame")
+    login:RegisterEvent("PLAYER_LOGIN")
+    login:SetScript("OnEvent", function() pcall(ns.Welcome) end)
+end
+
 -- Names in the game's Key Bindings window (Bindings.xml).
 BINDING_HEADER_JUNKMATE = "JunkMate"
 BINDING_NAME_JUNKMATE_DESTROY = "Make room: destroy the offered item"
@@ -463,12 +476,18 @@ frame:RegisterEvent("MERCHANT_CLOSED")
 frame:SetScript("OnEvent", function(self, event, loaded)
     if event == "ADDON_LOADED" then
         if loaded ~= addonName then return end
+        local newInstall = JunkMateDB == nil
         JunkMateDB = JunkMateDB or {}
         for key, value in pairs(defaults) do
             if JunkMateDB[key] == nil then
                 JunkMateDB[key] = value
             end
         end
+        -- A new install sells grey junk only: selling outgrown food and gear
+        -- you can't use as well would surprise someone who didn't ask. It's
+        -- one tick in the options. Players who had JunkMate keep theirs.
+        if newInstall then JunkMateDB.sellExtras = false end
+        if JunkMateDB.welcomed == nil then JunkMateDB.welcomed = not newInstall end
         ns.db = JunkMateDB
         self:UnregisterEvent("ADDON_LOADED")
     elseif not ns.db then

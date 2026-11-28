@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.23.1
+
+- **For new installs:** selling outgrown food and gear you can't use starts off (grey junk only), as it would surprise someone who didn't ask for it; it's one tick in the options. A one-time welcome line says what JunkMate does and where to change it. Nothing changes for anyone who already had JunkMate.
+
 ## 0.23.0
 
 - **TomTom:** with TomTom installed, the nearest vendor's and repairer's map pins get TomTom's arrow too, removed with the pin. Untick "TomTom's arrow too" in the options to turn it off.

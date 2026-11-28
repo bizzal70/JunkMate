@@ -54,6 +54,11 @@ Fire("MERCHANT_SHOW")
 check(SELL_CALLS == 0 and REPAIRS == 0, "before its settings load, the addon does nothing at a vendor")
 Fire("ADDON_LOADED", "JunkMate")
 check(ns.db.sellJunk and ns.db.repair and ns.db.report, "settings start with selling, repairing and reporting on")
+check(ns.db.sellExtras == false and ns.db.welcomed == false, "a new install sells grey junk only, and is due a welcome")
+check(ns.Welcome() and PRINTED[#PRINTED]:find("Selling outgrown food and gear you can't use too is off", 1, true), "the welcome says what it does and what's off")
+check(not ns.Welcome(), "once")
+-- The rest of these checks were written with outgrown food sold too.
+ns.db.sellExtras = true
 
 local said = visit()
 check(SELL_CALLS == 0 and REPAIRS == 0 and said == "", "with nothing to sell or repair, it does and says nothing")
@@ -1939,4 +1944,14 @@ do
     ns.db.tomtom = nil
     TomTom = nil
     check(not ns.TomTomPoint(1, 0.5, 0.5, "x"), "without TomTom, nothing happens")
+end
+
+-- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.
+do
+    for _, f in ipairs(Frames()) do f.__events = {} end
+    JunkMateDB = { sellJunk = true, repair = true }
+    local again = LoadAddon(ADDON_DIR, "JunkMate")
+    Fire("ADDON_LOADED", "JunkMate")
+    check(again.db.sellExtras == true and again.db.welcomed == true and not again.Welcome(),
+        "an existing install keeps selling outgrown food and gets no welcome")
 end

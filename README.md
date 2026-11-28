@@ -45,7 +45,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Tidies the bank.** When you open your bank, JunkMate puts the bank's partial stacks together, then tops up its partial stacks of crafting materials from your bags (15 Linen Cloth in the bank and 7 in your bags: 5 go in to make 20, and 2 stay with you), and says in chat what it did. Only crafting materials move, and only onto stacks already in the bank, so the food, potions, ammo and reagents you carry stay with you and nothing lands in an empty bank slot. Hold **Shift** while opening the bank to skip it.
 
-**Sells more than junk.** At a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
+**Sells more than junk, if you want.** Tick "Also sell outgrown food, unusable gear" in the options (it starts off) and at a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
 
 **Tooltips say what JunkMate does with an item.** Hover anything in your bags to see whether JunkMate keeps it and why ("JunkMate keeps this: in an equipment set"), or where it stands ("JunkMate: sold at vendors; 1st to go if your bags fill").
 
