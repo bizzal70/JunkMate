@@ -237,7 +237,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 25, "the options have twenty-five controls")
+check(#rows == 26, "the options have twenty-six controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -1979,6 +1979,156 @@ do
     ns.padUsed = false
     check(not ns.PadUsed(), "which a new session does")
     
+end
+
+-- 0.25.0: running low on ammo, and the nearest seller.
+do
+    local Item = function(id, count) return { itemID = id, stackCount = count, quality = 1, hyperlink = "item:" .. id, iconFileID = 1 } end
+    local realInstant, realInvID = C_Item.GetItemInfoInstant, GetInventoryItemID
+    -- 5001 a bow, 5002 a gun; 2512 arrows, 2516 bullets.
+    local KINDS = { [5001] = { 2, 2 }, [5002] = { 2, 3 }, [2512] = { 6, 2 }, [2516] = { 6, 3 } }
+    C_Item.GetItemInfoInstant = function(id)
+        local k = KINDS[id]
+        if k then return id, "", "", "", 0, k[1], k[2] end
+        if realInstant then return realInstant(id) end
+    end
+    local ranged = 5001
+    GetInventoryItemID = function(_, slot) if slot == 18 then return ranged end end
+    for bag = 0, 4 do BAGS[bag] = {} end
+    BAGS[0][1], BAGS[0][2] = Item(2512, 200), Item(2516, 200)
+    ns.db.ammoUsers, ns.db.ammoVendors, ns.db.ammoWaypoint, ns.db.ammoPinDismissed = nil, nil, nil, nil
+    ns.db.vendorWaypoint, ns.db.vendors = nil, {}
+    WAYPOINT = nil
+    ns.UpdateAmmo()
+    check(ns.ammo == nil and ns.db.ammoUsers, "a full stack of arrows: nothing to say")
+    BAGS[0][1] = Item(2512, 120)
+    local said = #PRINTED
+    ns.UpdateAmmo()
+    check(ns.ammo and ns.ammo.count == 120 and ns.ammo.word == "arrows" and not ns.ammo.critical,
+        "below 200 arrows it warns (the bullets don't count for a bow)")
+    check(PRINTED[#PRINTED]:find("Running low on arrows: 120 left. No arrow seller known yet", 1, true) and #PRINTED == said + 1,
+        "once in chat, saying no seller is known yet: " .. PRINTED[#PRINTED])
+    check(ns.ammoBadge:IsShown() and ns.ammoNotice:IsShown() and ns.ammoNoticeText:GetText():find("Low on arrows: 120 left", 1, true),
+        "the minimap button shows an arrow, and the line on screen says it")
+    ns.UpdateAmmo()
+    check(#PRINTED == said + 1, "chat says it only once")
+    -- A shop that sells arrows is learned.
+    PLAYER.map, PLAYER.x, PLAYER.y = 1, 0.5, 0.5
+    UNITS.npc = { name = "Bowyer Bob" }
+    GetMerchantNumItems = function() return 2 end
+    GetMerchantItemID = function(i) return ({ 2512, 159 })[i] end
+    ns.db.vendors["Bowyer Bob@1"] = { name = "Bowyer Bob", map = 1, x = 0.6, y = 0.5, faction = "Alliance", seen = 1 }
+    ns.LearnAmmoSeller()
+    check(ns.db.ammoVendors["Bowyer Bob@1"] and ns.db.ammoVendors["Bowyer Bob@1"].kinds[2], "a shop selling arrows is remembered as an arrow seller")
+    UNITS.npc = { name = "Baker Sue" }
+    GetMerchantItemID = function() return 159 end
+    ns.db.vendors["Baker Sue@1"] = { name = "Baker Sue", map = 1, x = 0.51, y = 0.5, faction = "Alliance", seen = 1 }
+    ns.LearnAmmoSeller()
+    check(not ns.db.ammoVendors["Baker Sue@1"], "one selling no ammo isn't")
+    ns.UpdateAmmo()
+    check(WAYPOINT and WAYPOINT[1] == 1 and WAYPOINT[2] == 0.6 and ns.db.ammoWaypoint, "a map pin goes on the nearest arrow seller")
+    check(ns.ammoNoticeText:GetText():find("Bowyer Bob", 1, true), "and the line on screen names them")
+    BAGS[0][1] = Item(2512, 30)
+    ns.UpdateAmmo()
+    check(ns.ammo.critical and PRINTED[#PRINTED]:find("Running low on arrows: 30 left. Nearest arrow seller: Bowyer Bob", 1, true),
+        "nearly out: red, and chat says so again: " .. PRINTED[#PRINTED])
+    BAGS[0][1] = Item(2512, 400)
+    ns.UpdateAmmo()
+    check(ns.ammo == nil and WAYPOINT == nil and not ns.ammoBadge:IsShown() and not ns.ammoNotice:IsShown(),
+        "restocked: the arrow, the line and the pin all go")
+    -- Your own pin is never moved.
+    WAYPOINT = { 1, 0.1, 0.1 }
+    BAGS[0][1] = Item(2512, 100)
+    ns.UpdateAmmo()
+    check(WAYPOINT[2] == 0.1, "a pin you placed yourself stays")
+    WAYPOINT = nil
+    BAGS[0][1] = Item(2512, 400)
+    ns.UpdateAmmo()
+    -- A character who never carried that ammo isn't warned (a gun, never bullets... here: none in bags).
+    ranged = 5002
+    BAGS[0][2] = nil
+    ns.db.ammoUsers = {}
+    ns.UpdateAmmo()
+    check(ns.ammo == nil, "never carried bullets: no warning (ranged weapons that need no ammo stay quiet)")
+    ranged = nil
+    ns.UpdateAmmo()
+    check(ns.ammo == nil, "no bow or gun: nothing")
+    SlashCmdList.JUNKMATE("ammo 300")
+    check(ns.db.ammoLevel == 300, "/junkmate ammo 300 sets the level")
+    SlashCmdList.JUNKMATE("ammo")
+    check(ns.db.ammoWarn == false, "/junkmate ammo turns it off")
+    SlashCmdList.JUNKMATE("ammo")
+    ns.db.ammoLevel = 200
+    C_Item.GetItemInfoInstant, GetInventoryItemID = realInstant, realInvID
+    GetMerchantNumItems, GetMerchantItemID, UNITS.npc = nil, nil, nil
+    for bag = 0, 4 do BAGS[bag] = {} end
+end
+
+-- Every pin JunkMate places comes off once its reason is gone.
+do
+    PLAYER.map, PLAYER.x, PLAYER.y = 1, 0.5, 0.5
+    -- Worn gear: the pin on the repairer, from clicking the line.
+    ns.db.repairers = { ["Smith@1"] = { name = "Smith", map = 1, x = 0.52, y = 0.5, faction = "Alliance" } }
+    ns.db.durabilityWarn, ns.db.durabilityLevel = true, 25
+    GEAR = { [5] = { 10, 100 } }
+    ns.UpdateDurability()
+    WAYPOINT = nil
+    ns.PinNearestRepairer()
+    check(WAYPOINT and WAYPOINT[2] == 0.52 and ns.db.repairWaypoint, "(clicking the worn-gear line pins the repairer)")
+    GEAR = { [5] = { 100, 100 } }
+    ns.UpdateDurability()
+    check(WAYPOINT == nil and ns.db.repairWaypoint == nil, "once repaired, the repairer's pin is cleared")
+    -- But a pin you placed yourself stays, repaired or not.
+    GEAR = { [5] = { 10, 100 } }
+    ns.UpdateDurability()
+    ns.PinNearestRepairer()
+    WAYPOINT = { 1, 0.2, 0.2 }
+    GEAR = { [5] = { 100, 100 } }
+    ns.UpdateDurability()
+    check(WAYPOINT and WAYPOINT[2] == 0.2, "a pin you placed yourself is never cleared")
+    WAYPOINT = nil
+    -- Junk: the pin from clicking the junk line or right-clicking the button.
+    ns.db.vendors = { ["Seller@1"] = { name = "Seller", map = 1, x = 0.53, y = 0.5, faction = "Alliance" } }
+    ns.db.vendorGuide, ns.db.vendorWaypoint, ns.db.vendorPinDismissed = false, nil, nil
+    ns.PinNearestVendor()
+    check(WAYPOINT and ns.db.vendorWaypoint, "(clicking pins the vendor)")
+    for bag = 0, 4 do BAGS[bag] = {} end
+    ns.junkCount = nil
+    Fire("BAG_UPDATE_DELAYED")
+    pcall(ns.UpdateVendorWaypoint, 0)
+    check(WAYPOINT == nil and ns.db.vendorWaypoint == nil, "once there's no junk left, the vendor's pin is cleared")
+    ns.db.vendorGuide = true
+end
+
+-- Ammo: a pin you took off stays off; one you ask for again (right-click)
+-- still comes off once you've restocked.
+do
+    local realInstant, realInvID = C_Item.GetItemInfoInstant, GetInventoryItemID
+    C_Item.GetItemInfoInstant = function(id)
+        if id == 5001 then return id, "", "", "", 0, 2, 2 end
+        if id == 2512 then return id, "", "", "", 0, 6, 2 end
+        if realInstant then return realInstant(id) end
+    end
+    GetInventoryItemID = function(_, slot) if slot == 18 then return 5001 end end
+    for bag = 0, 4 do BAGS[bag] = {} end
+    BAGS[0][1] = { itemID = 2512, stackCount = 100, quality = 1, hyperlink = "item:2512", iconFileID = 1 }
+    ns.db.ammoUsers = nil
+    ns.db.ammoVendors = { ["Bowyer@1"] = { name = "Bowyer", map = 1, x = 0.6, y = 0.5, faction = "Alliance", kinds = { [2] = true } } }
+    ns.db.ammoWaypoint, ns.db.ammoPinDismissed, ns.db.vendorWaypoint = nil, nil, nil
+    ns.db.ammoUsers = { [(UnitName("player") and UnitName("player") or "?") .. "-" .. tostring(GetRealmName and GetRealmName() or "?")] = true }
+    WAYPOINT = nil
+    ns.UpdateAmmo()
+    check(WAYPOINT ~= nil, "(low on arrows: the seller is pinned)")
+    WAYPOINT = nil          -- you took it off
+    ns.UpdateAmmo()
+    check(WAYPOINT == nil and ns.db.ammoPinDismissed == "Bowyer", "a pin you removed isn't put back")
+    ns.PinNearestAmmoSeller()
+    check(WAYPOINT ~= nil and ns.db.ammoWaypoint, "right-clicking the button pins the seller again")
+    BAGS[0][1].stackCount = 400
+    ns.UpdateAmmo()
+    check(WAYPOINT == nil and ns.db.ammoWaypoint == nil and ns.db.ammoPinDismissed == nil, "and restocking clears it")
+    C_Item.GetItemInfoInstant, GetInventoryItemID = realInstant, realInvID
+    for bag = 0, 4 do BAGS[bag] = {} end
 end
 
 -- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.

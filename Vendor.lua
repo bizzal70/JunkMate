@@ -44,7 +44,10 @@ function ns.PinNearestVendor()
         ns.Print("JunkMate doesn't know a vendor near here yet. It learns each one when you open their shop.")
         return
     end
-    ns.PinRecord(record, "who buys your junk")
+    -- Saved like the pin JunkMate places by itself, so it comes off once
+    -- the junk is sold (ns.UpdateVendorWaypoint).
+    local placed = ns.PinRecord(record, "who buys your junk")
+    if placed and ns.db then ns.db.vendorWaypoint, ns.db.vendorPinDismissed = placed, nil end
 end
 
 ----------------------------------------------------------------------------

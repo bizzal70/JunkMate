@@ -66,6 +66,11 @@ local defaults = {
     -- While carrying junk: vendors on the minimap (tracking, and a coin on
     -- each vendor JunkMate knows) (Vendor.lua, Repair.lua).
     vendorMinimap = true,
+    -- Running low on ammo (Ammo.lua): the warning, below how many, and its
+    -- line on screen.
+    ammoWarn = true,
+    ammoLevel = 200,
+    ammoBanner = true,
 }
 
 -- Once, for a new install: what JunkMate does by itself, and where to change it.
@@ -426,6 +431,27 @@ SlashCmdList.JUNKMATE = function(msg)
         end
         if not any then ns.Print("Nothing on the keep list. Press Keep always in the make-room window to add an item.") end
         return
+    elseif command == "ammo" then
+        local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
+        local level = tonumber(rest)
+        if level and level >= 1 then
+            ns.db.ammoLevel, ns.db.ammoWarn = math.floor(level), true
+            ns.Print(("The ammo warning is on, below %d."):format(ns.db.ammoLevel))
+        elseif rest == "reset" then
+            ns.ResetAmmoBanner()
+            ns.Print("The ammo line is back in its place near the top of the screen.")
+        elseif rest == "banner" then
+            ns.db.ammoBanner = ns.db.ammoBanner == false
+            ns.Print("The ammo line on screen is " .. (ns.db.ammoBanner and "on." or "off. The arrow on the minimap button still shows low ammo."))
+        elseif rest == "pin" then
+            if not ns.ammo then ns.Print("Your ammo isn't low.") else pcall(ns.PinNearestAmmoSeller) end
+        else
+            ns.db.ammoWarn = not ns.db.ammoWarn
+            ns.Print("The low-ammo warning is " .. (ns.db.ammoWarn and ("on, below %d."):format(ns.db.ammoLevel or 200) or "off."))
+        end
+        pcall(ns.UpdateAmmo)
+        ns.RefreshOptions()
+        return
     elseif command == "worn" then
         ns.db.durabilityWarn = not ns.db.durabilityWarn
         ns.UpdateDurability()
@@ -441,6 +467,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate banner - the worn-gear line on screen, on or off (banner reset puts it back)")
         ns.Print("/junkmate junkbanner - the junk-to-sell line on screen, on or off (junkbanner reset puts it back)")
         ns.Print("/junkmate bags - warn when your bags are nearly full, on or off")
+        ns.Print("/junkmate ammo - warn when ammo runs low, on or off (ammo 300 sets the level; ammo banner, ammo reset, ammo pin)")
         ns.Print("/junkmate price - vendor prices on item tooltips, on or off")
         ns.Print("/junkmate auction - auction prices on item tooltips, on or off")
         ns.Print("/junkmate disenchant - what gear disenchants into, and its worth, on tooltips, on or off")

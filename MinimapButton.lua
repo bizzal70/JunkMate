@@ -1,6 +1,7 @@
 local addonName, ns = ...
 
--- A button on the rim of the minimap that opens the options. While gear is
+-- A button on the rim of the minimap that opens the options. While ammo is
+-- low, an arrow (or bullet) shows in its top-left corner. While gear is
 -- worn below the warning level, a blacksmith's hammer pulses in its corner,
 -- and the window it opens says which piece and how worn. While the bags are
 -- getting full it shows how many slots are left, in yellow, and a flashing
@@ -61,6 +62,27 @@ hammerIcon:SetTexture("Interface\\Icons\\Trade_BlackSmithing")
 hammerIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 ns.wornBadge = hammer
 
+-- Low ammo: an arrow (or bullet) in the top-left corner, on yellow; red
+-- and pulsing when nearly or completely out (Ammo.lua).
+local ammo = CreateFrame("Frame", nil, button)
+ammo:SetSize(14, 14)
+ammo:SetPoint("CENTER", button, "CENTER", -9, 8)
+ammo:SetFrameLevel(button:GetFrameLevel() + 3)
+ammo:Hide()
+local ammoBack = ammo:CreateTexture(nil, "BACKGROUND")
+ammoBack:SetPoint("TOPLEFT", -1, 1)
+ammoBack:SetPoint("BOTTOMRIGHT", 1, -1)
+local ammoIcon = ammo:CreateTexture(nil, "ARTWORK")
+ammoIcon:SetAllPoints()
+ammoIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+ns.ammoBadge = ammo
+local ammoPulse = ammo:CreateAnimationGroup()
+ammoPulse:SetLooping("BOUNCE")
+local ammoFade = ammoPulse:CreateAnimation("Alpha")
+ammoFade:SetFromAlpha(1)
+ammoFade:SetToAlpha(0.3)
+ammoFade:SetDuration(0.6)
+
 -- A gold coin in the bottom-right corner while you carry junk JunkMate
 -- would sell (Vendor.lua counts it).
 local junk = CreateFrame("Frame", nil, button)
@@ -112,10 +134,15 @@ end
 button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", FollowCursor) end)
 button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
--- Left-click: the options. Right-click: a map pin on the nearest vendor.
+-- Left-click: the options. Right-click: a map pin on the nearest ammo
+-- seller while ammo is low, else on the nearest vendor.
 button:SetScript("OnClick", function(_, mouseButton)
     if mouseButton == "RightButton" then
-        if ns.PinNearestVendor then pcall(ns.PinNearestVendor) end
+        if ns.ammo and ns.PinNearestAmmoSeller then
+            pcall(ns.PinNearestAmmoSeller)
+        elseif ns.PinNearestVendor then
+            pcall(ns.PinNearestVendor)
+        end
     else
         ns.ToggleOptions()
     end
@@ -125,6 +152,17 @@ button:SetScript("OnEnter", function(self)
     GameTooltip:AddLine("JunkMate")
     if ns.worn then
         GameTooltip:AddLine(("Gear worn: %d%% left"):format(ns.worn), 1, 0.3, 0.25)
+    end
+    if ns.ammo then
+        local state = ns.ammo
+        if state.count == 0 then
+            GameTooltip:AddLine(("Out of %s!"):format(state.word), 1, 0.3, 0.25)
+        else
+            GameTooltip:AddLine(("Ammo low: %d %s left"):format(state.count, state.word),
+                state.critical and 1 or 1, state.critical and 0.3 or 0.82, state.critical and 0.25 or 0.2)
+        end
+        local where = ns.NearestAmmoText and ns.NearestAmmoText(state)
+        if where then GameTooltip:AddLine(where, 1, 1, 1, true) end
     end
     if ns.bagsLow then
         if ns.bagsLow == 0 then
@@ -140,7 +178,9 @@ button:SetScript("OnEnter", function(self)
         if nearest then GameTooltip:AddLine(nearest, 1, 1, 1) end
     end
     GameTooltip:AddLine("Click: options, gear and bags", 1, 1, 1)
-    if ns.junkCount and ns.junkCount > 0 then
+    if ns.ammo then
+        GameTooltip:AddLine("Right-click: map pin on the nearest " .. ns.ammo.seller, 1, 1, 1)
+    elseif ns.junkCount and ns.junkCount > 0 then
         GameTooltip:AddLine("Right-click: map pin on the nearest vendor", 1, 1, 1)
     end
     GameTooltip:AddLine("Drag: move this button", 0.7, 0.7, 0.7)
@@ -165,6 +205,23 @@ function ns.UpdateMinimapButton()
     else
         hammerPulse:Stop()
         hammer:Hide()
+    end
+    -- Low ammo: the arrow or bullet, pulsing red when nearly out.
+    local state = ns.ammo
+    if state then
+        ammoIcon:SetTexture(state.icon)
+        if state.critical then
+            ammoBack:SetColorTexture(0.85, 0.1, 0.05, 1)
+            if not ammoPulse:IsPlaying() then ammoPulse:Play() end
+        else
+            ammoBack:SetColorTexture(0.9, 0.7, 0.1, 1)
+            ammoPulse:Stop()
+            ammo:SetAlpha(1)
+        end
+        ammo:Show()
+    else
+        ammoPulse:Stop()
+        ammo:Hide()
     end
     -- Full bags: a flashing red "!". Bags getting low: how many slots are
     -- left, in yellow, steady.

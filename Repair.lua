@@ -208,7 +208,40 @@ function ns.TomTomLoaded()
     return type(TomTom) == "table" and TomTom.AddWaypoint ~= nil
 end
 
--- A map pin and the arrow on a remembered NPC; `what` says why ("who repairs").
+-- Where a map pin is: map, x, y (the game's point, or a plain { map, x, y }).
+local function PinParts(point)
+    if type(point) ~= "table" then return end
+    if point.uiMapID and point.position then
+        local x, y = point.position:GetXY()
+        return point.uiMapID, x, y
+    end
+    return point[1], point[2], point[3]
+end
+ns.PinParts = PinParts
+
+-- Whether the map pin now is the one JunkMate placed and saved as `saved`
+-- ({ map, x, y }); the game may round a pin's position a little.
+function ns.PinIsSaved(saved)
+    if not saved or not (C_Map.HasUserWaypoint and C_Map.HasUserWaypoint()) then return false end
+    local map, x, y = PinParts(C_Map.GetUserWaypoint())
+    return map == saved.map and type(x) == "number" and math.abs(x - saved.x) < 0.002 and math.abs(y - saved.y) < 0.002
+end
+
+-- Removes a pin JunkMate placed (saved as `saved`) if it's still there:
+-- once its reason is gone (repaired, sold, restocked). A pin you placed
+-- yourself is never touched.
+function ns.ClearSavedPin(saved)
+    if saved and ns.PinIsSaved(saved) then
+        C_Map.ClearUserWaypoint()
+        ns.TomTomClear()
+        return true
+    end
+    return false
+end
+
+-- A map pin and the arrow on a remembered NPC; `what` says why ("who
+-- repairs"). Returns where the pin went ({ name, vendorMap, map, x, y }),
+-- so it can be taken off again once it's no longer needed.
 function ns.PinRecord(record, what)
     if not (C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return end
     if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(record.map) then
@@ -219,6 +252,15 @@ function ns.PinRecord(record, what)
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
     ns.TomTomPoint(record.map, record.x, record.y, record.name)
     ns.Print(("Map pin set on %s, %s."):format(record.name, what))
+    local map, x, y = record.map, record.x, record.y
+    if C_Map.GetUserWaypoint then
+        local ok, point = pcall(C_Map.GetUserWaypoint)
+        local okParts, pMap, pX, pY = pcall(PinParts, point)
+        if ok and okParts and type(pMap) == "number" and type(pX) == "number" and type(pY) == "number" then
+            map, x, y = pMap, pX, pY
+        end
+    end
+    return { name = record.name, vendorMap = record.map, map = map, x = x, y = y }
 end
 
 -- "Nearest repair: William MacGregor, 180 yd" (with the zone, if another).
@@ -236,7 +278,8 @@ function ns.PinNearestRepairer()
         ns.Print("JunkMate doesn't know a repairer near here yet. It learns each one when you open their shop.")
         return
     end
-    ns.PinRecord(record, "who repairs")
+    -- Taken off again once the gear is repaired (ns.UpdateRepairHelp).
+    if ns.db then ns.db.repairWaypoint = ns.PinRecord(record, "who repairs") end
 end
 
 -- Clicking the worn-gear line (not dragging it) pins the nearest repairer.
@@ -301,6 +344,11 @@ local guideTicker
 function ns.UpdateRepairHelp()
     pcall(ns.UpdateRepairTracking)
     HookNotice()
+    -- Repaired: the pin on the repairer goes.
+    if not ns.worn and ns.db and ns.db.repairWaypoint then
+        ns.ClearSavedPin(ns.db.repairWaypoint)
+        ns.db.repairWaypoint = nil
+    end
     if ns.worn and ns.db and ns.db.repairGuide then
         if not guideTicker and C_Timer and C_Timer.NewTicker then
             guideTicker = C_Timer.NewTicker(GUIDE_REFRESH, function()

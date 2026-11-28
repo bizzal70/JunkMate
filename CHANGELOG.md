@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.25.0
+
+- **Low-ammo warning:** with a bow, crossbow or gun, once your arrows or bullets drop below 200 (you can change it), an arrow or bullet shows on the minimap button (yellow, then red and pulsing below 50), a line on screen says how many are left (like the worn-gear line; drag it to move it), and chat says so once.
+- **A map pin on the nearest seller:** JunkMate remembers every vendor whose shop sells ammo when you open it, and pins the nearest one that sells your kind while you're low. The pin comes off once you've restocked. Right-click the minimap button, or click the line on screen, to pin it again. A pin you placed yourself is never moved.
+- **Map pins clear themselves:** every pin JunkMate places now comes off once its reason is gone, including ones you asked for by clicking a line or right-clicking the button: the repairer's once you've repaired, the vendor's once your junk is sold, the ammo seller's once you've restocked. (Before, a pin from clicking the worn-gear line stayed after repairing.) Pins you placed yourself are never touched.
+- Characters whose ranged weapon needs no ammo, or who never carried any, are never warned. Settings: a tick in the options, and `/junkmate ammo` (`ammo 300` sets the level; `ammo banner` hides the line, `ammo reset` puts it back).
+
 ## 0.24.0
 
 - **Tidier price lines on tooltips:** Auction and Disenchant now read like the game's own lines, the label on the left and the worth on the right, so the tooltip stays narrow. Disenchant names just the main material ("mostly Strange Dust"); hold Shift to see every material and how many.
