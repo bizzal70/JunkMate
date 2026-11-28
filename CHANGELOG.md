@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.21.0
+
+- **New: auction prices on item tooltips,** under the vendor price: the lowest buyout each, what your stack would fetch, and how old the price is ("Auction: 80c each, 20 for 16s (today)"). When a vendor pays more than an auction would after the auction house's 5% cut, the tooltip says so. Handy for deciding whether to vendor, auction, craft with or disenchant something.
+- **Where the prices come from:** when you open the auction house, JunkMate reads every listing at once (the game allows this once every 15 minutes) and keeps the lowest price per item for your realm and faction. Every search you make there updates prices too. `/junkmate scan` reads again on demand.
+- **With Auctionator installed,** its prices fill in items JunkMate hasn't seen, and JunkMate leaves the full read to Auctionator so the two don't fight over the game's 15-minute limit.
+- Two new settings under Tooltips: auction prices on tooltips, and reading the auction house when it opens (`/junkmate auction` toggles the line).
+
 ## 0.20.1
 
 - **Fixed: the vendor map pin wasn't cleared after selling your junk.** The game stores a pin's position slightly rounded, so JunkMate didn't recognise the pin as its own any more and left it alone (as it does with pins you place yourself). It now remembers where the game actually put it. A pin left over from before can be removed with `/junkmate unpin`.

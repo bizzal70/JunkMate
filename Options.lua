@@ -253,6 +253,16 @@ local function CreateWindow()
             if ns.UpdateVendorHelp then pcall(ns.UpdateVendorHelp) end
         end)
 
+    CreateRow(window, 0, true,
+        function() return "Show auction prices on item tooltips" end,
+        function() return ns.db.auctionTooltip end,
+        function() ns.db.auctionTooltip = not ns.db.auctionTooltip end)
+
+    CreateRow(window, 0, true,
+        function() return "Read auction prices when the AH opens" end,
+        function() return ns.db.auctionScan end,
+        function() ns.db.auctionScan = not ns.db.auctionScan end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -286,8 +296,10 @@ local function CreateWindow()
         [15] = { RIGHT, -222 }, -- open clams
         [12] = { RIGHT, -250 }, -- tidy the bank
         [8] = { RIGHT, -308 },  -- vendor prices on tooltips
-        [14] = { RIGHT, -336 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -364 },  -- the minimap button
+        [22] = { RIGHT, -336 }, -- auction prices on tooltips
+        [23] = { RIGHT, -364 }, -- read the auction house when it opens
+        [14] = { RIGHT, -392 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -420 },  -- the minimap button
     }
     for index, row in ipairs(controls) do
         local place = PLACES[index]

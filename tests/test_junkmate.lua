@@ -232,7 +232,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 21, "the options have twenty-one controls")
+check(#rows == 23, "the options have twenty-three controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -307,6 +307,79 @@ SlashCmdList.JUNKMATE("price")
 check(Hover(2589, 1) == "" and not ns.db.priceTooltip, "/junkmate price turns it off")
 SlashCmdList.JUNKMATE("price")
 check(Hover(2589, 1) ~= "", "and on again")
+
+-- Auction prices: read from the auction house when it opens.
+do
+    local realTime, clock = time, 1800000000
+    time = function() return clock end
+    local afters = {}
+    local realAfter = C_Timer.After
+    C_Timer.After = function(_, fn) afters[#afters + 1] = fn end
+    local function Run() while #afters > 0 do local list = afters; afters = {}; for _, fn in ipairs(list) do fn() end end end
+    -- Listings as the game gives them: count 3rd, buyout 10th, item ID 17th.
+    local LISTINGS = {
+        { 5, 500, 2589 },      -- 100c each
+        { 20, 1600, 2589 },    -- 80c each: the lowest
+        { 1, 0, 2589 },        -- bid only: no buyout
+        { 1, 10, 6948 },
+    }
+    for i = 1, 1200 do LISTINGS[#LISTINGS + 1] = { 1, 5000 + i, 9000 + i } end
+    local asked = 0
+    C_AuctionHouse = {
+        ReplicateItems = function() asked = asked + 1 end,
+        GetNumReplicateItems = function() return #LISTINGS end,
+        GetReplicateItemInfo = function(index)
+            local l = LISTINGS[index + 1]   -- the game counts from 0
+            return "name", 1, l[1], 1, true, 1, "", 0, 0, l[2], 0, false, nil, nil, nil, 0, l[3], true
+        end,
+        GetBrowseResults = function() return { { itemKey = { itemID = 4306 }, minPrice = 250 } } end,
+    }
+    check(Hover(2589, 20) == "Vendor: 13c each, 20 for 2s 60c", "no auction line before any auction price is known")
+    AuctionHouseFrame = CreateFrame("Frame"); AuctionHouseFrame:Show()
+    Fire("AUCTION_HOUSE_SHOW")
+    Run()
+    check(asked == 1 and PRINTED[#PRINTED]:find("Reading auction prices", 1, true), "opening the auction house reads its prices")
+    Fire("REPLICATE_ITEM_LIST_UPDATE")
+    Run()
+    check(PRINTED[#PRINTED]:find("Auction prices read: 1202 items", 1, true), "every listing is read, a chunk at a time: " .. PRINTED[#PRINTED])
+    check(Hover(2589, 20):find("Auction: 80c each, 20 for 16s  |cff999999(today)|r", 1, true),
+        "a tooltip shows the lowest buyout each, the stack's worth and how old the price is: " .. Hover(2589, 20))
+    check(Hover(6948, 1):find("Auction: 10c each", 1, true), "even for an item vendors won't buy")
+    PRICES[9001] = 6000
+    check(Hover(9001, 1):find("A vendor pays more than the auction house would", 1, true), "it says when a vendor pays more, after the auction house's cut")
+    check(not Hover(2589, 1):find("vendor pays more", 1, true), "and not when the auction house pays more")
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    PRICES[4306] = 150
+    check(Hover(4306, 1):find("Auction: 2s 50c each", 1, true), "searches at the auction house are noted too: " .. Hover(4306, 1))
+    clock = clock + 600
+    SlashCmdList.JUNKMATE("scan")
+    check(asked == 1 and PRINTED[#PRINTED]:find("one full read every 15 minutes; the next in 5 min", 1, true),
+        "/junkmate scan keeps to the game's 15 minutes: " .. PRINTED[#PRINTED])
+    clock = clock + 3 * 86400
+    check(Hover(2589, 1):find("(3 days ago)", 1, true), "an old price says how old")
+    Fire("AUCTION_HOUSE_CLOSED")
+    AuctionHouseFrame:Hide()
+    -- Auctionator: its prices fill in what JunkMate hasn't seen, and the
+    -- full read is left to it.
+    Auctionator = { API = { v1 = {
+        GetAuctionPriceByItemID = function(_, id) if id == 2770 then return 900 end end,
+        GetAuctionAgeByItemID = function() return 1 end,
+    } } }
+    PRICES[2770] = 5
+    check(Hover(2770, 1):find("Auction: 9s each  |cff999999(yesterday, Auctionator)|r", 1, true), "Auctionator's price fills in: " .. Hover(2770, 1))
+    clock = clock + 3600
+    AuctionHouseFrame:Show()
+    Fire("AUCTION_HOUSE_SHOW")
+    Run()
+    check(asked == 1, "with Auctionator installed, JunkMate leaves the full read to it")
+    Auctionator = nil
+    AuctionHouseFrame:Hide()
+    Fire("AUCTION_HOUSE_CLOSED")
+    SlashCmdList.JUNKMATE("auction")
+    check(not ns.db.auctionTooltip and not Hover(2589, 1):find("Auction", 1, true), "/junkmate auction turns the line off")
+    SlashCmdList.JUNKMATE("auction")
+    time, C_Timer.After, C_AuctionHouse = realTime, realAfter, nil
+end
 
 -- The controller's B button closes the window while it is shown.
 do

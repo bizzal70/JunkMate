@@ -1,0 +1,257 @@
+local addonName, ns = ...
+
+-- Auction prices on item tooltips, under the vendor price, so deciding
+-- between vendoring, auctioning, crafting with or disenchanting an item
+-- takes one look.
+--
+-- Where the prices come from: the auction house itself. When it opens,
+-- JunkMate asks the game for every listing at once (C_AuctionHouse.
+-- ReplicateItems, which the game allows once every 15 minutes) and keeps
+-- the lowest buyout per item. Every search you make there is noted too.
+-- Prices are kept per realm and faction, with the day they were seen, so a
+-- tooltip can say how old a price is. With Auctionator installed, its
+-- prices fill in items JunkMate hasn't seen, and JunkMate leaves the full
+-- read to Auctionator so the two don't share the game's 15-minute limit.
+
+local SCAN_WAIT = 15 * 60   -- the game's limit between full reads
+local CHUNK = 500           -- listings read per frame, so a big read doesn't stall the game
+local AH_CUT = 0.05         -- the auction house keeps 5% of a sale
+
+local scanning = false
+
+local function Usable(value)
+    return value ~= nil and not (issecretvalue and issecretvalue(value))
+end
+
+-- The prices for this realm and faction (each faction has its own auction
+-- house): { prices = { [itemID] = copper each }, seen = { [itemID] = time },
+-- lastScan = time }.
+function ns.AuctionStore()
+    local realm = GetRealmName and GetRealmName() or nil
+    local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
+    local key = tostring(Usable(realm) and realm or "?") .. "-" .. tostring(Usable(faction) and faction or "?")
+    ns.db.auction = type(ns.db.auction) == "table" and ns.db.auction or {}
+    local store = ns.db.auction[key]
+    if type(store) ~= "table" then
+        store = { prices = {}, seen = {} }
+        ns.db.auction[key] = store
+    end
+    store.prices, store.seen = store.prices or {}, store.seen or {}
+    return store
+end
+
+-- Notes one price seen just now: the lowest for that item in this look.
+-- `low` gathers a full read before it's kept.
+local function Note(low, itemID, each)
+    if type(itemID) ~= "number" or type(each) ~= "number" or each <= 0 then return end
+    if not low[itemID] or each < low[itemID] then low[itemID] = each end
+end
+
+local function Keep(low)
+    local store, now, count = ns.AuctionStore(), time(), 0
+    for itemID, each in pairs(low) do
+        store.prices[itemID], store.seen[itemID] = math.floor(each + 0.5), now
+        count = count + 1
+    end
+    return count
+end
+
+-- One listing, as the game's GetReplicateItemInfo and the older
+-- GetAuctionItemInfo both give it: count is the 3rd value, the buyout the
+-- 10th, the item ID the 17th.
+local function Listing(...)
+    local count, buyout, itemID = select(3, ...), select(10, ...), select(17, ...)
+    if not (Usable(count) and Usable(buyout) and Usable(itemID)) then return end
+    if type(count) ~= "number" or count < 1 or type(buyout) ~= "number" or buyout <= 0 then return end
+    return itemID, buyout / count
+end
+
+-- Whether the auction house is open.
+function ns.AuctionOpen()
+    for _, name in ipairs({ "AuctionHouseFrame", "AuctionFrame" }) do
+        local frame = _G[name]
+        if frame and frame.IsShown and frame:IsShown() then return true end
+    end
+    return ns.auctionOpen and true or false
+end
+
+function ns.AuctionatorLoaded()
+    return type(Auctionator) == "table" and type(Auctionator.API) == "table" and type(Auctionator.API.v1) == "table"
+end
+
+-- Reads every listing the game sent after ReplicateItems, a chunk a frame.
+local function ReadReplicate()
+    local total = C_AuctionHouse.GetNumReplicateItems()
+    if not Usable(total) or type(total) ~= "number" then scanning = false; return end
+    local low, index = {}, 0
+    local function Step()
+        local last = math.min(total - 1, index + CHUNK - 1)
+        for i = index, last do
+            local ok, itemID, each = pcall(function() return Listing(C_AuctionHouse.GetReplicateItemInfo(i)) end)
+            if ok then Note(low, itemID, each) end
+        end
+        index = last + 1
+        if index < total then
+            C_Timer.After(0, Step)
+        else
+            scanning = false
+            local count = Keep(low)
+            ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count))
+        end
+    end
+    Step()
+end
+
+-- Asks the game for every listing. `auto` when the auction house just
+-- opened, which says less.
+function ns.ScanAuctions(auto)
+    if not ns.AuctionOpen() then
+        ns.Print("Open the auction house first; JunkMate reads its prices there.")
+        return false
+    end
+    if not (C_AuctionHouse and C_AuctionHouse.ReplicateItems and C_AuctionHouse.GetNumReplicateItems) then
+        if not auto then ns.Print("This auction house can't be read all at once; JunkMate notes the prices of what you search for instead.") end
+        return false
+    end
+    local store = ns.AuctionStore()
+    -- A read the game never answered doesn't block the next one for good.
+    if scanning and time() - (store.lastScan or 0) > 120 then scanning = false end
+    local wait = (store.lastScan or 0) + SCAN_WAIT - time()
+    if scanning or wait > 0 then
+        if not auto then
+            ns.Print(scanning and "Already reading the auction house." or
+                ("The game allows one full read every 15 minutes; the next in %d min. Searches still update prices."):format(math.ceil(wait / 60)))
+        end
+        return false
+    end
+    if not pcall(C_AuctionHouse.ReplicateItems) then
+        ns.Print("The auction house didn't answer; searches still update prices.")
+        return false
+    end
+    store.lastScan, scanning = time(), true
+    ns.Print("Reading auction prices...")
+    return true
+end
+
+-- Searches made at the auction house: each result's lowest price.
+local function NoteBrowse()
+    if not (C_AuctionHouse and C_AuctionHouse.GetBrowseResults) then return end
+    local low = {}
+    for _, result in ipairs(C_AuctionHouse.GetBrowseResults() or {}) do
+        local key, price = result.itemKey, result.minPrice
+        if type(key) == "table" and Usable(key.itemID) and Usable(price) then Note(low, key.itemID, price) end
+    end
+    Keep(low)
+end
+
+-- The older auction house: the page of results on screen.
+local function NoteList()
+    if not (GetNumAuctionItems and GetAuctionItemInfo) then return end
+    local shown = GetNumAuctionItems("list")
+    if not Usable(shown) or type(shown) ~= "number" then return end
+    local low = {}
+    for i = 1, shown do
+        local ok, itemID, each = pcall(function() return Listing(GetAuctionItemInfo("list", i)) end)
+        if ok then Note(low, itemID, each) end
+    end
+    Keep(low)
+end
+
+-- An item's auction price: copper each, how many seconds ago it was seen
+-- (nil when unknown), and where it came from ("JunkMate" or "Auctionator").
+function ns.AuctionPrice(itemID)
+    local store = ns.AuctionStore()
+    local price = store.prices[itemID]
+    if price then
+        local seen = store.seen[itemID]
+        return price, seen and math.max(0, time() - seen), "JunkMate"
+    end
+    if ns.AuctionatorLoaded() and Auctionator.API.v1.GetAuctionPriceByItemID then
+        local ok, value = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, addonName, itemID)
+        if ok and Usable(value) and type(value) == "number" and value > 0 then
+            local age
+            if Auctionator.API.v1.GetAuctionAgeByItemID then
+                local ok2, days = pcall(Auctionator.API.v1.GetAuctionAgeByItemID, addonName, itemID)
+                if ok2 and type(days) == "number" then age = days * 86400 end
+            end
+            return value, age, "Auctionator"
+        end
+    end
+end
+
+-- "today", "yesterday", "5 days ago".
+function ns.Ago(seconds)
+    if not seconds then return nil end
+    local days = math.floor(seconds / 86400)
+    if days < 1 then return "today" end
+    if days == 1 then return "yesterday" end
+    return days .. " days ago"
+end
+
+-- The tooltip lines for an item and a stack of `count`: the auction line,
+-- and a second line when a vendor pays more than an auction would after
+-- the auction house's cut. Nil when no price is known.
+function ns.AuctionLines(itemID, count)
+    local each, age, source = ns.AuctionPrice(itemID)
+    if not each then return nil end
+    local text = "Auction: " .. ns.MoneyText(each) .. " each"
+    if type(count) == "number" and count > 1 then
+        text = text .. (", %d for %s"):format(count, ns.MoneyText(each * count))
+    end
+    local when = ns.Ago(age)
+    local note = when and (source == "Auctionator" and (when .. ", Auctionator") or when) or (source == "Auctionator" and "Auctionator")
+    if note then text = text .. "  |cff999999(" .. note .. ")|r" end
+    local vendor = ns.SellPrice and ns.SellPrice(itemID)
+    local better
+    if vendor and vendor > 0 and each * (1 - AH_CUT) <= vendor then
+        better = "A vendor pays more than the auction house would, after its cut."
+    end
+    return text, better
+end
+
+function ns.AddAuctionPrice(tooltip, data)
+    if not ns.db or not ns.db.auctionTooltip then return end
+    local itemID = data and data.id
+    if not Usable(itemID) or type(itemID) ~= "number" then return end
+    local text, better = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip))
+    if not text then return end
+    tooltip:AddLine(text, 1, 0.82, 0.4)
+    if better then tooltip:AddLine(better, 0.6, 0.85, 0.6, true) end
+    tooltip:Show()
+end
+
+-- How many items have a price here, and when the last full read was.
+function ns.AuctionSummary()
+    local store, count = ns.AuctionStore(), 0
+    for _ in pairs(store.prices) do count = count + 1 end
+    return count, store.lastScan
+end
+
+local frame = CreateFrame("Frame")
+for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "REPLICATE_ITEM_LIST_UPDATE",
+        "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_ITEM_LIST_UPDATE" }) do
+    -- An event this client doesn't have would throw.
+    pcall(frame.RegisterEvent, frame, event)
+end
+frame:SetScript("OnEvent", function(_, event)
+    if not ns.db then return end
+    if event == "AUCTION_HOUSE_SHOW" then
+        ns.auctionOpen = true
+        -- With Auctionator, its own read fills its prices, which JunkMate
+        -- uses; two full reads would share the game's 15-minute limit.
+        if ns.db.auctionScan and not ns.AuctionatorLoaded() then
+            C_Timer.After(1, function() pcall(ns.ScanAuctions, true) end)
+        end
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        ns.auctionOpen = false
+    elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
+        if scanning then
+            local ok = pcall(ReadReplicate)
+            if not ok then scanning = false end
+        end
+    elseif event == "AUCTION_ITEM_LIST_UPDATE" then
+        pcall(NoteList)
+    else
+        pcall(NoteBrowse)
+    end
+end)

@@ -51,6 +51,8 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Vendor prices on tooltips:** hover over any item to see what it sells for at a vendor, and for a stack what the whole stack is worth ("Vendor: 13c each, 20 for 2s 60c"). Items a vendor will not buy say so. Handy for deciding what to vendor, auction or mail to your bank alt. Forever's own tooltip already shows the sell price of the whole stack; there JunkMate adds only what one is worth ("Sell price each: 3c"), for stacks.
 
+**Auction prices on tooltips:** under the vendor price, the lowest buyout each, what your stack would fetch, and how old the price is ("Auction: 80c each, 20 for 16s (today)"), so you can tell at a glance whether to vendor, auction, craft with or disenchant something. When a vendor pays more than an auction would after the auction house's 5% cut, the tooltip says so. The prices come from the auction house itself: when you open it, JunkMate reads every listing (the game allows that once every 15 minutes) and keeps the lowest price per item for your realm and faction; your searches there update prices too. Visit the auction house now and then to keep them fresh. With Auctionator installed, its prices fill in anything JunkMate hasn't seen, and JunkMate leaves the full read to Auctionator.
+
 ## Options
 
 Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), or use the addon's entry in the minimap's addon list. The top of the window always shows your gear's condition and your bags' free slots.
@@ -63,6 +65,8 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Warn on screen when gear is wearing out | `/junkmate worn` |
 | Warn when your bags are nearly full | `/junkmate bags` |
 | Vendor prices on item tooltips | `/junkmate price` |
+| Auction prices on item tooltips | `/junkmate auction` |
+| Read the open auction house's prices now | `/junkmate scan` |
 | Show the minimap button | `/junkmate button` |
 | Offer to make room when loot won't fit | (options window) |
 | Restack when bags get nearly full | (options window) |

@@ -23,6 +23,7 @@ local function MoneyText(copper)
     end
     return ns.Money(copper)
 end
+ns.MoneyText = MoneyText
 
 -- What one of the item sells for, in copper; 0 if vendors will not buy it;
 -- nil if the game has not loaded the item yet.
@@ -54,6 +55,7 @@ local function StackCount(tooltip)
     local count = ok and type(owner) == "table" and rawget(owner, "count")
     return (Usable(count) and type(count) == "number") and count or 1
 end
+ns.TooltipStackCount = StackCount
 
 -- Whether the game's own tooltip already has a sell price on it.
 local function GameShowsPrice(data)
@@ -101,7 +103,11 @@ frame:SetScript("OnEvent", function()
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
             and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-            if Wanted(tooltip) then pcall(ns.AddPrice, tooltip, data) end
+            if Wanted(tooltip) then
+                pcall(ns.AddPrice, tooltip, data)
+                -- The auction price (Auction.lua) goes under the vendor price.
+                if ns.AddAuctionPrice then pcall(ns.AddAuctionPrice, tooltip, data) end
+            end
         end)
     end
 end)
