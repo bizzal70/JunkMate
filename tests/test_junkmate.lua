@@ -363,6 +363,17 @@ do
     SlashCmdList.JUNKMATE("scan")
     check(asked == 1 and PRINTED[#PRINTED]:find("one full read every 15 minutes; the next in 5 min", 1, true),
         "/junkmate scan keeps to the game's 15 minutes: " .. PRINTED[#PRINTED])
+    -- Left open, it reads again by itself when the 15 minutes are up, quietly.
+    local said = #PRINTED
+    ns.rereadFrame.__scripts.OnUpdate(ns.rereadFrame, 6)
+    check(asked == 1, "not before the 15 minutes are up")
+    clock = clock + 360
+    ns.rereadFrame.__scripts.OnUpdate(ns.rereadFrame, 6)
+    check(asked == 2 and JunkMateScan.reading, "but with the auction house still open, it reads again when they are")
+    Fire("REPLICATE_ITEM_LIST_UPDATE")
+    Run()
+    check(#PRINTED == said and not JunkMateScan.reading and JunkMateScan.finished == clock,
+        "saying nothing in chat (the AuctionMate window shows it)")
     clock = clock + 3 * 86400
     check(Hover(2589, 1):find("(3 days ago)", 1, true), "an old price says how old")
     Fire("AUCTION_HOUSE_CLOSED")
@@ -387,7 +398,7 @@ do
     AuctionHouseFrame:Show()
     Fire("AUCTION_HOUSE_SHOW")
     Run()
-    check(asked == 1, "with Auctionator installed, JunkMate leaves the full read to it")
+    check(asked == 2, "with Auctionator installed, JunkMate leaves the full read to it")
     Auctionator = nil
     AuctionHouseFrame:Hide()
     Fire("AUCTION_HOUSE_CLOSED")

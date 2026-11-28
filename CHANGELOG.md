@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.23.5
+
+- **Prices stay fresh while you shop:** with the auction house left open, JunkMate reads it again by itself as soon as the game allows (every 15 minutes), quietly, without lines in chat.
+
 ## 0.23.4
 
 - Shares how far its read of the auction house has got, so AuctionMate's window can show it ("Reading prices... 40%", then "Prices read 2 min ago").

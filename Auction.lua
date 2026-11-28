@@ -26,7 +26,8 @@ local scanning, reading = false, false
 -- How far a full read has got, for other addons to show (AuctionMate's
 -- window does): reading, done and total listings, and when the last one
 -- finished with how many items.
-JunkMateScan = { reading = false, done = 0, total = nil, finished = nil, items = nil }
+JunkMateScan = { reading = false, done = 0, total = nil, finished = nil, items = nil, wait = SCAN_WAIT }
+local quietRead = false
 
 local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
@@ -119,15 +120,17 @@ local function ReadReplicate()
             scanning, reading = false, false
             local count = Keep(low)
             JunkMateScan.reading, JunkMateScan.finished, JunkMateScan.items = false, time(), count
-            ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count))
+            if not quietRead then ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count)) end
+            quietRead = false
         end
     end
     Step()
 end
 
 -- Asks the game for every listing. `auto` when the auction house just
--- opened, which says less.
-function ns.ScanAuctions(auto)
+-- opened, which says less; `quiet` for the reads that follow every 15
+-- minutes while it stays open, which say nothing in chat.
+function ns.ScanAuctions(auto, quiet)
     if ns.AuctionatorLoaded() then
         if not auto then ns.Print("Auctionator is installed, so JunkMate uses its prices: use Auctionator's Full Scan button (its tab at the auction house).") end
         return false
@@ -157,8 +160,29 @@ function ns.ScanAuctions(auto)
     end
     store.lastScan, scanning = time(), true
     JunkMateScan.reading, JunkMateScan.done, JunkMateScan.total = true, 0, nil
-    ns.Print("Reading auction prices...")
+    quietRead = quiet and true or false
+    if not quiet then ns.Print("Reading auction prices...") end
     return true
+end
+
+-- For AuctionMate's window: read now, saying why not when it can't.
+JunkMateScan.Read = function() return ns.ScanAuctions(false) end
+
+-- While the auction house stays open, read it again as soon as the game
+-- allows (every 15 minutes), so prices never go stale while you shop.
+local reread = CreateFrame("Frame")
+reread:Hide()
+ns.rereadFrame = reread
+do
+    local waited = 0
+    reread:SetScript("OnUpdate", function(_, elapsed)
+        waited = waited + elapsed
+        if waited < 5 then return end
+        waited = 0
+        if ns.db and ns.db.auctionScan and not ns.AuctionatorLoaded() and ns.AuctionOpen() then
+            pcall(ns.ScanAuctions, true, true)
+        end
+    end)
 end
 
 -- Searches made at the auction house: each result's lowest price.
@@ -314,11 +338,13 @@ frame:SetScript("OnEvent", function(_, event)
     end
     if event == "AUCTION_HOUSE_SHOW" then
         ns.auctionOpen = true
+        reread:Show()
         if ns.db.auctionScan then
             C_Timer.After(1, function() pcall(ns.ScanAuctions, true) end)
         end
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.auctionOpen = false
+        reread:Hide()
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
         -- The game can say this more than once for one read: read it once.
         if scanning and not reading then
