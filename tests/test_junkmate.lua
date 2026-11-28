@@ -992,6 +992,71 @@ do
         and reasons["0:7"].reason:find("resistance", 1, true) and reasons["0:8"].reason == "in an equipment set",
         "each kept for its own reason")
 
+    -- 0.26.0: every reason carries its numbers, one rule for "clearly more",
+    -- and nothing clearly worth more elsewhere is sold or offered.
+    do
+        local store, now = ns.AuctionStore(), time()
+        check(ns.ClearlyMore(125, 100) == false and ns.ClearlyMore(200, 100) and not ns.ClearlyMore(130, 100)
+            and ns.ClearlyMore(150, 100), "clearly more: a quarter as much again and at least 50c more")
+        store.prices[9070], store.seen[9070] = 2000, now
+        check(ns.Survey(true).bySlot["0:5"].reason == "bind on equip: about 19s at the auction house; a vendor pays 40c",
+            "a bind-on-equip green with a price says both: " .. ns.Survey(true).bySlot["0:5"].reason)
+        store.prices[9070] = 30
+        check(ns.Survey(true).bySlot["0:5"].reason == "bind on equip: JunkMate never sells these, though a vendor pays more right now",
+            "and says so when a vendor pays more")
+        store.prices[9070], store.seen[9070] = nil, nil
+        check(ns.Survey(true).bySlot["0:5"].reason == "bind on equip: it may fetch more at the auction house", "and only 'may' without a price")
+        -- Plain gear that's no upgrade, not yet bound: kept when the auction house clearly pays more.
+        BAGS[0][4] = Item(9022, 1, false)
+        store.prices[9022], store.seen[9022] = 500, now
+        local item = ns.Survey(true).bySlot["0:4"]
+        check(not item.tier and item.reason == "worth more at the auction house (about 4s 75c; a vendor pays 10c)",
+            "gear clearly worth more at the auction house is neither sold nor offered: " .. tostring(item.reason))
+        local best, worth = ns.BestUse(9022, false, nil)
+        check(best == "Best: sell at the auction house  |cff999999(after its 5% cut)|r" and worth == 475, "and the Best line agrees, with the worth")
+        store.prices[9022] = 12
+        item = ns.Survey(true).bySlot["0:4"]
+        check(item.tier and ns.BestUse(9022, false, nil) == nil, "a few copper more isn't 'clearly more': offered as before, and no Best line")
+        store.prices[9022], store.seen[9022] = 500, now - 40 * 86400
+        item = ns.Survey(true).bySlot["0:4"]
+        check(item.tier and ns.BestUse(9022, false, nil) == nil, "a price over 30 days old is shown but never acted on")
+        store.prices[9022], store.seen[9022] = nil, nil
+        BAGS[0][4] = Item(9022)
+
+        -- A grey clearly worth more at the auction house is kept, and the
+        -- others are sold one by one instead of with the game's sell-all.
+        local saved0, saved1 = BAGS[0], BAGS[1]
+        BAGS[0], BAGS[1] = {}, { Item(9001, 1, false), Item(9002, 1, false) }
+        store.prices[9002], store.seen[9002] = 1000, now store.prices[9001], store.seen[9001] = nil, nil   -- (an earlier test priced it)
+        local survey = ns.Survey(true)
+        check(survey.bySlot["1:2"].reason:find("worth more at the auction house", 1, true) and survey.bySlot["1:1"].tier == 1,
+            "a grey worth more at the auction house is kept; the other is junk")
+        local calls, made = SELL_CALLS, {}
+        local realTicker = C_Timer.NewTicker
+        C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
+        USED, JUNK = {}, 2
+        Fire("MERCHANT_SHOW")
+        for _, fn in ipairs(made) do for _ = 1, 4 do fn({ Cancel = function() end }) end end
+        Fire("MERCHANT_CLOSED")
+        C_Timer.NewTicker = realTicker
+        check(SELL_CALLS == calls and table.concat(USED, " ") == "1:1",
+            "the kept grey isn't sold (the game's sell-all would have): " .. table.concat(USED, " "))
+        -- The keep list protects greys too.
+        store.prices[9002], store.seen[9002] = nil, nil
+        ns.db.keep[9002] = true
+        made, USED, calls = {}, {}, SELL_CALLS
+        C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
+        Fire("MERCHANT_SHOW")
+        for _, fn in ipairs(made) do for _ = 1, 4 do fn({ Cancel = function() end }) end end
+        Fire("MERCHANT_CLOSED")
+        C_Timer.NewTicker = realTicker
+        check(SELL_CALLS == calls and table.concat(USED, " ") == "1:1", "a grey on the keep list isn't sold either")
+        ns.db.keep[9002] = nil
+        BAGS[0], BAGS[1] = saved0, saved1
+        JUNK = 0
+        Fire("BAG_UPDATE_DELAYED")
+    end
+
     -- The tooltip line.
     local owner = { GetBagID = function() return 0 end, GetID = function() return 1 end }
     local said = {}

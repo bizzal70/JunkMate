@@ -494,7 +494,12 @@ function ns.Survey(fresh)
         if TOOLS[item.itemID] then return nil, "a profession tool" end
         if KEEP[item.itemID] then return nil, "always kept" end
         local quality = item.quality or facts.quality
+        local soulbound = item.bound == true
         if quality == 0 then
+            -- A grey that clearly fetches more elsewhere isn't sold
+            -- (Core.lua then sells the others one by one).
+            local more = ns.WorthMoreElsewhere and ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+            if more then return nil, more end
             item.detail = "it's grey junk"
             return 1, "a grey item"
         end
@@ -514,10 +519,30 @@ function ns.Survey(fresh)
         if facts.classID == WEAPON or facts.classID == ARMOR then
             if facts.classID == WEAPON and facts.subclassID == FISHING_POLE then return nil, "a profession tool" end
             if inSets[item.itemID] then return nil, "in an equipment set" end
-            if quality >= 2 and item.bound ~= true then return nil, "bind on equip, worth more than a vendor pays" end
+            if quality >= 2 and not soulbound then
+                -- Never sold or offered, whatever the prices say (they move);
+                -- the reason says what's known.
+                local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(item.itemID)
+                local after = each and each * (1 - (ns.AH_CUT or 0.05))
+                if after and after > (facts.price or 0) then
+                    return nil, ("bind on equip: about %s at the auction house; a vendor pays %s"):format(
+                        ns.Money(after), ns.Money(facts.price or 0))
+                elseif after then
+                    return nil, "bind on equip: JunkMate never sells these, though a vendor pays more right now"
+                end
+                return nil, "bind on equip: it may fetch more at the auction house"
+            end
             local effect = HasEffect(item)
             if effect then return nil, effect end
-            if ns.IsUpgrade(facts, context) then return nil, "an upgrade for you" end
+            if ns.IsUpgrade(facts, context) then
+                local worn = WornLevel(facts)
+                return nil, worn and ("an upgrade for you (item level %d; you wear %d there)"):format(facts.itemLevel or 0, worn)
+                    or "an upgrade for you (nothing worn there)"
+            end
+            -- Gear JunkMate would sell or offer: not when it's clearly
+            -- worth more at the auction house or disenchanted.
+            local more = ns.WorthMoreElsewhere and ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+            if more then return nil, more end
             item.wearable = ns.CanWear(facts, context)
             if item.wearable then
                 local worn = WornLevel(facts)

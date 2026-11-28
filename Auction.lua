@@ -20,6 +20,16 @@ local addonName, ns = ...
 local SCAN_WAIT = 15 * 60   -- the game's limit between full reads
 local BUDGET_MS = 6         -- reading listings stops for the frame after this long, so it never stalls the game
 local AH_CUT = 0.05         -- the auction house keeps 5% of a sale
+ns.AH_CUT = AH_CUT
+local FRESH = 30 * 86400    -- older auction prices are shown, but never acted on
+
+-- One rule for "clearly more", used by the tooltip's Best line and by what
+-- JunkMate sells or offers to destroy, so the two never disagree: a quarter
+-- as much again, and at least 50 copper more each (rough prices; small
+-- differences aren't worth a trip).
+function ns.ClearlyMore(a, b)
+    return type(a) == "number" and type(b) == "number" and a >= b * 1.25 and a - b >= 50
+end
 
 local scanning, reading = false, false
 
@@ -286,15 +296,47 @@ local function Soulbound(data)
 end
 ns.TooltipSoulbound = Soulbound
 
+-- An auction price recent enough to act on (30 days): each and its age,
+-- or nil.
+function ns.FreshAuctionPrice(itemID)
+    local each, age = ns.AuctionPrice(itemID)
+    if each and (not age or age <= FRESH) then return each, age end
+end
+
+-- What one of an item fetches other than from a vendor: the better of the
+-- auction house after its cut (not for a soulbound item) and disenchanting
+-- (only when this character can). Value and "auction" or "disenchant".
+function ns.MarketWorth(itemID, soulbound)
+    local best, kind
+    local each = not soulbound and ns.FreshAuctionPrice(itemID)
+    if each then best, kind = each * (1 - AH_CUT), "auction" end
+    if ns.CanDisenchant() and ns.DisenchantValue then
+        local value = ns.DisenchantValue(itemID)
+        if value and value > 0 and (not best or value > best) then best, kind = value, "disenchant" end
+    end
+    return best, kind
+end
+
+-- Why JunkMate won't sell something that's clearly worth more elsewhere,
+-- with the numbers: "worth more at the auction house (about 18s, a vendor
+-- pays 1s 57c)"; nil when it isn't.
+function ns.WorthMoreElsewhere(itemID, soulbound, vendorEach)
+    local value, kind = ns.MarketWorth(itemID, soulbound)
+    vendorEach = vendorEach or 0
+    if not value or not ns.ClearlyMore(value, vendorEach) then return nil end
+    local where = kind == "auction" and "at the auction house" or "disenchanted"
+    return ("worth more %s (about %s; a vendor pays %s)"):format(where, ns.Money(value), ns.Money(vendorEach)), kind, value
+end
+
 -- Which pays most for one of an item: a vendor, the auction house (after
--- its cut; not for soulbound items) or disenchanting. A short line saying
--- so, or nil with fewer than two known, or when two are within a tenth of
--- each other (too close to call on rough prices).
+-- its cut; not for soulbound items) or disenchanting. The verdict and the
+-- worth, or nil with fewer than two known, or when nothing is clearly more
+-- than the next best (ns.ClearlyMore: the same rule JunkMate sells by).
 function ns.BestUse(itemID, soulbound, disenchantValue)
     local options = {}
     local vendor = ns.SellPrice and ns.SellPrice(itemID)
     if vendor and vendor > 0 then options[#options + 1] = { vendor, "sell to a vendor" } end
-    local each = not soulbound and ns.db.auctionTooltip and ns.AuctionPrice(itemID)
+    local each = not soulbound and ns.db.auctionTooltip and ns.FreshAuctionPrice(itemID)
     if each then options[#options + 1] = { each * (1 - AH_CUT), "sell at the auction house", "  |cff999999(after its 5% cut)|r" } end
     if disenchantValue and disenchantValue > 0 then
         options[#options + 1] = { disenchantValue, "disenchant it",
@@ -302,8 +344,8 @@ function ns.BestUse(itemID, soulbound, disenchantValue)
     end
     if #options < 2 then return nil end
     table.sort(options, function(a, b) return a[1] > b[1] end)
-    if options[1][1] < options[2][1] * 1.1 then return nil end
-    return "Best: " .. options[1][2] .. (options[1][3] or "")
+    if not ns.ClearlyMore(options[1][1], options[2][1]) then return nil end
+    return "Best: " .. options[1][2] .. (options[1][3] or ""), options[1][1]
 end
 
 function ns.AddAuctionPrice(tooltip, data)
@@ -328,8 +370,8 @@ function ns.AddAuctionPrice(tooltip, data)
         end
     end
     if ns.db.auctionTooltip or ns.db.disenchantTooltip then
-        local best = ns.BestUse(itemID, Soulbound(data), disenchantValue)
-        if best then tooltip:AddLine(best, 0.4, 0.9, 0.4); added = true end
+        local best, worth = ns.BestUse(itemID, Soulbound(data), disenchantValue)
+        if best then tooltip:AddDoubleLine(best, "about " .. ns.MoneyText(worth), 0.4, 0.9, 0.4, 1, 1, 1); added = true end
     end
     if added then tooltip:Show() end
 end

@@ -195,15 +195,30 @@ end
 
 local sellTicker
 
--- The grey items in the bags that a vendor will pay for.
-local function JunkSlots()
+-- Greys JunkMate keeps: on the keep list, or clearly worth more elsewhere
+-- (Room.lua says which). "bag:slot" -> true.
+local function KeptGreys()
+    local kept = {}
+    local ok, survey = pcall(function() return ns.Survey and ns.Survey(true) end)
+    if not ok or not survey then return kept end
+    for key, item in pairs(survey.bySlot) do
+        if (item.quality == JUNK_QUALITY or (item.facts and item.facts.quality == JUNK_QUALITY)) and not item.tier and item.reason then
+            kept[key] = true
+        end
+    end
+    return kept
+end
+
+-- The grey items in the bags that a vendor will pay for, but not the ones
+-- JunkMate keeps.
+local function JunkSlots(kept)
     local slots = {}
     for bag = FIRST_BAG, LAST_BAG do
         local count = C_Container.GetContainerNumSlots(bag)
         for slot = 1, (Usable(count) and count or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if Usable(info) and Usable(info.quality) and info.quality == JUNK_QUALITY
-                and not info.hasNoValue and not info.isLocked then
+                and not info.hasNoValue and not info.isLocked and not (kept and kept[bag .. ":" .. slot]) then
                 slots[#slots + 1] = { bag, slot }
             end
         end
@@ -214,7 +229,10 @@ end
 -- Sells the junk. Returns how many items were (or are being) sold.
 local function SellJunk()
     local merchant = C_MerchantFrame
-    if merchant and merchant.SellAllJunkItems and merchant.GetNumJunkItems then
+    -- The game's "sell all junk" sells every grey; with one to keep, sell
+    -- the rest one by one instead.
+    local kept = KeptGreys()
+    if next(kept) == nil and merchant and merchant.SellAllJunkItems and merchant.GetNumJunkItems then
         local enabled = not merchant.IsSellAllJunkEnabled or merchant.IsSellAllJunkEnabled()
         local count = merchant.GetNumJunkItems()
         if not Usable(enabled) or not enabled or not Usable(count) or count <= 0 then return 0 end
@@ -222,8 +240,9 @@ local function SellJunk()
         return count
     end
 
-    -- No built-in: one item at a time, as if each were right-clicked.
-    local slots = JunkSlots()
+    -- No built-in, or a grey to keep: one item at a time, as if each were
+    -- right-clicked.
+    local slots = JunkSlots(kept)
     if #slots == 0 then return 0 end
     local index = 0
     if sellTicker then sellTicker:Cancel() end
@@ -237,7 +256,8 @@ local function SellJunk()
         -- Check again: the bags may have changed since the list was made,
         -- and right-clicking anything but junk here would sell it.
         local info = C_Container.GetContainerItemInfo(entry[1], entry[2])
-        if Usable(info) and type(info) == "table" and info.quality == JUNK_QUALITY and not info.hasNoValue and not info.isLocked then
+        if Usable(info) and type(info) == "table" and info.quality == JUNK_QUALITY and not info.hasNoValue and not info.isLocked
+                and not kept[entry[1] .. ":" .. entry[2]] then
             C_Container.UseContainerItem(entry[1], entry[2])
         end
     end)

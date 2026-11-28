@@ -1,5 +1,17 @@
 # JunkMate
 
+## 0.26.0
+
+The tooltip's statements now always make sense together, and each one shows its evidence.
+
+- **Nothing worth clearly more elsewhere is sold or offered.** Gear JunkMate would sell or offer to destroy, and grey items, are kept when the auction house (after its 5% cut) or, for an enchanter, disenchanting clearly pays more than a vendor: "won't sell this: worth more at the auction house (about 4s 75c; a vendor pays 10c)". Before, the tooltip could say "Best: sell at the auction house" while JunkMate vendored the item.
+- **One rule for "clearly more"**, used by both the Best line and what JunkMate sells: a quarter as much again, and at least 50 copper more. Small differences on rough prices aren't called.
+- **The Best line shows the worth** on the right ("Best: sell at the auction house ... about 17s 90c").
+- **Bind-on-equip reasons say what's known:** the auction price and what a vendor pays; or that a vendor pays more right now (JunkMate still never sells these); or only "it may fetch more" when there's no price.
+- **"An upgrade for you" says against what:** "(item level 12; you wear 8 there)" or "(nothing worn there)".
+- **Old prices aren't acted on:** auction prices over 30 days old still show (with their age) but don't decide anything.
+- **Fixed: greys on your keep list were sold anyway.** The game's "sell all junk" sells every grey; when a grey is kept (keep list, or worth more elsewhere), JunkMate now sells the others one by one and leaves it.
+
 ## 0.25.3
 
 - **Fixed: plain armor counted as "a special effect".** The game reports armor as resistance 0, which JunkMate took for a real resistance, so almost any armor was kept and labelled "it has a special effect". Only gear with a Use:, Equip: or Chance on hit: line, or a real fire, frost, nature, shadow or arcane resistance, is kept for that now (and the tooltip says which).
