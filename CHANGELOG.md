@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.23.4
+
+- Shares how far its read of the auction house has got, so AuctionMate's window can show it ("Reading prices... 40%", then "Prices read 2 min ago").
+
 ## 0.23.3
 
 - **Less lag when the auction house opens:** reading every listing now happens once per read (the game can announce the list more than once, which started extra reads), wastes nothing per listing, and stops each frame after a few milliseconds so the game stays smooth however busy the auction house is.

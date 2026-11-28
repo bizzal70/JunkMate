@@ -23,6 +23,11 @@ local AH_CUT = 0.05         -- the auction house keeps 5% of a sale
 
 local scanning, reading = false, false
 
+-- How far a full read has got, for other addons to show (AuctionMate's
+-- window does): reading, done and total listings, and when the last one
+-- finished with how many items.
+JunkMateScan = { reading = false, done = 0, total = nil, finished = nil, items = nil }
+
 local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
 end
@@ -90,9 +95,10 @@ end
 
 local function ReadReplicate()
     local total = C_AuctionHouse.GetNumReplicateItems()
-    if not Usable(total) or type(total) ~= "number" then scanning, reading = false, false; return end
+    if not Usable(total) or type(total) ~= "number" then scanning, reading = false, false; JunkMateScan.reading = false; return end
     local low, index = {}, 0
     local get = C_AuctionHouse.GetReplicateItemInfo
+    JunkMateScan.reading, JunkMateScan.done, JunkMateScan.total = true, 0, total
     local function Step()
         local started = Clock()
         while index < total do
@@ -106,11 +112,13 @@ local function ReadReplicate()
             index = index + 1
             if index % 50 == 0 and Clock() - started > BUDGET_MS then break end
         end
+        JunkMateScan.done = index
         if index < total then
             C_Timer.After(0, Step)
         else
             scanning, reading = false, false
             local count = Keep(low)
+            JunkMateScan.reading, JunkMateScan.finished, JunkMateScan.items = false, time(), count
             ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count))
         end
     end
@@ -148,6 +156,7 @@ function ns.ScanAuctions(auto)
         return false
     end
     store.lastScan, scanning = time(), true
+    JunkMateScan.reading, JunkMateScan.done, JunkMateScan.total = true, 0, nil
     ns.Print("Reading auction prices...")
     return true
 end
@@ -315,7 +324,7 @@ frame:SetScript("OnEvent", function(_, event)
         if scanning and not reading then
             reading = true
             local ok = pcall(ReadReplicate)
-            if not ok then scanning, reading = false, false end
+            if not ok then scanning, reading = false, false; JunkMateScan.reading = false end
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         pcall(NoteList)
