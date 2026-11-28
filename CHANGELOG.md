@@ -1,5 +1,15 @@
 # JunkMate
 
+## 0.27.0
+
+- **Bank tidy:** when the bank opens, JunkMate looks through your bags and bank together and shows a plan beside the bank. Nothing moves until you press **Tidy now**; click any line to leave it out, hover it for why.
+  - **To the bank:** crafting materials your own professions use, and recipes.
+  - **Out to your bags, for your alts:** materials one of your characters on this realm (same faction) needs for their profession. At a mailbox, a small JunkMate panel lists each alt and a **Fill mail** button addresses the mail, adds a subject and attaches their materials; you press Send.
+  - **Out to your bags, to sell:** what clearly fetches more at the auction house, what to disenchant (enchanters), grey junk, and materials none of your characters uses when the auction house pays no more than a vendor. JunkMate sells those at the next vendor (even with "also sell" off: you chose it in the plan), up to 12 a visit so the Buyback tab can undo it.
+  - Materials with no auction price yet, and anything JunkMate isn't sure about, stay where they are.
+- **JunkMate knows your characters' professions:** each character's are remembered when they log in, and the materials each profession uses are learned from its recipes the first time any character opens that profession's window (until then, the kind of material stands in: cloth for tailors, herbs for alchemists...). Tooltips say who uses a material: "a crafting material; Shannizz needs it (Alchemy)".
+- `/junkmate tidy` shows the plan (`tidy off`/`tidy on`; `tidy clear` unmarks everything marked to sell). A tick in the options too. Hold Shift while opening the bank to skip it.
+
 ## 0.26.0
 
 The tooltip's statements now always make sense together, and each one shows its evidence.

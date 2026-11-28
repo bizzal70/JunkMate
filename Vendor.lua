@@ -21,7 +21,7 @@ function ns.JunkToSell()
     if not ok or not survey then return 0, 0 end
     for _, item in ipairs(survey.list) do
         local sells = (item.tier == 1 and db.sellJunk and (item.value or 0) > 0)
-            or (db.sellExtras and ns.IsExtraSale(item))
+            or (db.sellExtras and ns.IsExtraSale(item)) or (item.marked and (item.value or 0) > 0)
         if sells then count, value = count + 1, value + item.value end
     end
     return count, value

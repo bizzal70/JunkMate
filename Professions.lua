@@ -1,0 +1,210 @@
+local addonName, ns = ...
+
+-- Who uses which crafting materials, across all your characters:
+--   * each character's professions are remembered when they log in (and
+--     when they learn or drop one), in JunkMateDB.chars;
+--   * the materials each profession uses are learned from its recipes when
+--     any character opens that profession's window (JunkMateDB.reagentUse),
+--     so it covers recipes you haven't learned yet too;
+--   * until a profession's window has been opened once, the kind of
+--     material stands in (cloth for tailors, herbs for alchemists...).
+-- Gathering professions (mining, herbalism, skinning, fishing) use nothing.
+
+local function Usable(value)
+    return value ~= nil and not (issecretvalue and issecretvalue(value))
+end
+local function Number(value)
+    return Usable(value) and type(value) == "number" and value or nil
+end
+local function Text(value)
+    return Usable(value) and type(value) == "string" and value ~= "" and value or nil
+end
+
+local GATHER_LINES = { [182] = true, [186] = true, [393] = true, [356] = true }
+local GATHER_NAMES = { Herbalism = true, Mining = true, Skinning = true, Fishing = true }
+
+-- Crafting materials by kind (the item's subclass), when no recipe has
+-- been read yet. English profession names: on other clients this part
+-- stays quiet and only the recipes count.
+local BY_KIND = {
+    [1] = { "Engineering" }, [4] = { "Jewelcrafting" }, [5] = { "Tailoring", "First Aid" },
+    [6] = { "Leatherworking" }, [7] = { "Blacksmithing", "Engineering", "Jewelcrafting" },
+    [8] = { "Cooking" }, [9] = { "Alchemy", "Inscription" }, [12] = { "Enchanting" }, [16] = { "Inscription" },
+}
+
+-- "Realm-Name", name and realm of the character playing now.
+function ns.MyCharacter()
+    local name = Text(UnitName and UnitName("player"))
+    local realm = Text(GetRealmName and GetRealmName())
+    if not (name and realm) then return nil end
+    return realm .. "-" .. name, name, realm
+end
+
+function ns.RecordCharacter()
+    local db = ns.db
+    if not db then return end
+    local key, name, realm = ns.MyCharacter()
+    if not key then return end
+    db.chars = type(db.chars) == "table" and db.chars or {}
+    local record = db.chars[key] or {}
+    record.name, record.realm = name, realm
+    record.faction = Text(UnitFactionGroup and UnitFactionGroup("player")) or record.faction
+    if GetProfessions and GetProfessionInfo then
+        local ok, a, b, c, d, e = pcall(GetProfessions)
+        if ok then
+            local list = {}
+            for _, index in pairs({ a, b, c, d, e }) do
+                local okInfo, profession, _, level, _, _, _, line = pcall(GetProfessionInfo, index)
+                profession = okInfo and Text(profession)
+                if profession and not GATHER_LINES[Number(line) or 0] and not GATHER_NAMES[profession] then
+                    list[#list + 1] = { name = profession, level = Number(level) or 0 }
+                end
+            end
+            table.sort(list, function(x, y) return x.name < y.name end)
+            record.professions = list
+        end
+    end
+    record.seen = time()
+    db.chars[key] = record
+end
+
+-- The profession whose window is open.
+local function OpenProfession()
+    local api = C_TradeSkillUI
+    if api and api.GetBaseProfessionInfo then
+        local ok, info = pcall(api.GetBaseProfessionInfo)
+        if ok and type(info) == "table" and Text(info.professionName) then return info.professionName end
+    end
+    if GetTradeSkillLine then
+        local ok, name = pcall(GetTradeSkillLine)
+        if ok and Text(name) and name ~= "UNKNOWN" then return name end
+    end
+end
+
+-- Reads every recipe of the open profession window: which materials it
+-- uses. A few recipes a frame, so a big profession never stalls the game.
+local reading = false
+local readThisSession = {}
+function ns.LearnReagents()
+    local db = ns.db
+    if reading or not db then return end
+    local profession = OpenProfession()
+    if not profession or readThisSession[profession] then return end
+    readThisSession[profession] = true
+    db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
+    local function Note(itemID)
+        itemID = Number(itemID)
+        if not itemID then return end
+        db.reagentUse[itemID] = db.reagentUse[itemID] or {}
+        db.reagentUse[itemID][profession] = true
+    end
+    local api = C_TradeSkillUI
+    if api and api.GetAllRecipeIDs and api.GetRecipeSchematic then
+        local ok, ids = pcall(api.GetAllRecipeIDs)
+        if ok and type(ids) == "table" and #ids > 0 then
+            reading = true
+            local index = 0
+            local function Step()
+                for _ = 1, 25 do
+                    index = index + 1
+                    local recipeID = ids[index]
+                    if not recipeID then
+                        reading = false
+                        return
+                    end
+                    local okSchematic, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
+                    if okSchematic and type(schematic) == "table" then
+                        for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
+                            for _, reagent in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
+                                Note(reagent.itemID)
+                            end
+                        end
+                    end
+                end
+                C_Timer.After(0, Step)
+            end
+            Step()
+            return
+        end
+    end
+    -- The older profession window.
+    if GetNumTradeSkills and GetTradeSkillNumReagents and GetTradeSkillReagentItemLink then
+        local ok, count = pcall(GetNumTradeSkills)
+        for index = 1, ok and Number(count) or 0 do
+            local okReagents, reagents = pcall(GetTradeSkillNumReagents, index)
+            for reagent = 1, okReagents and Number(reagents) or 0 do
+                local okLink, link = pcall(GetTradeSkillReagentItemLink, index, reagent)
+                link = okLink and Text(link)
+                Note(link and tonumber(link:match("item:(%d+)")))
+            end
+        end
+    end
+end
+
+-- The professions that use an item: a set of names, and whether that comes
+-- from recipes (true) or only from the kind of material (false).
+function ns.ProfessionsUsing(itemID)
+    local db = ns.db
+    local known = db and type(db.reagentUse) == "table" and db.reagentUse[itemID]
+    if known then return known, true end
+    local facts = ns.ItemFacts and ns.ItemFacts(itemID)
+    local kinds = facts and facts.classID == 7 and BY_KIND[facts.subclassID]
+    if not kinds then return nil end
+    local set = {}
+    for _, name in ipairs(kinds) do set[name] = true end
+    return set, false
+end
+
+-- Your characters on this realm whose professions use an item: a list of
+-- { name, profession, me, mailable (same faction) }, you first.
+function ns.WhoNeeds(itemID)
+    local db, list = ns.db, {}
+    local using = ns.ProfessionsUsing(itemID)
+    if not (db and using and type(db.chars) == "table") then return list end
+    local myKey, _, realm = ns.MyCharacter()
+    local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
+    for key, record in pairs(db.chars) do
+        if record.realm == realm then
+            for _, profession in ipairs(record.professions or {}) do
+                if using[profession.name] then
+                    list[#list + 1] = { name = record.name, profession = profession.name, me = key == myKey,
+                        mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction) }
+                    break
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.me ~= b.me then return a.me end
+        return a.name < b.name
+    end)
+    return list
+end
+
+-- "your Tailoring uses it", "Shannizz needs it (Tailoring)", or "none of
+-- your characters uses it", for the tooltip and the bank tidy.
+function ns.NeedText(itemID)
+    local who = ns.WhoNeeds(itemID)
+    local first = who[1]
+    if not first then
+        local db = ns.db
+        if db and type(db.chars) == "table" and next(db.chars) then return "none of your characters uses it", nil end
+        return nil
+    end
+    if first.me then return ("your %s uses it"):format(first.profession), first end
+    local text = ("%s needs it (%s)"):format(first.name, first.profession)
+    if who[2] then text = text .. (" and %d more"):format(#who - 1) end
+    return text, first
+end
+
+local events = CreateFrame("Frame")
+events:SetScript("OnEvent", function(_, event)
+    if not ns.db then return end
+    if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+        C_Timer.After(0.5, function() pcall(ns.LearnReagents) end)
+    end
+    pcall(ns.RecordCharacter)
+end)
+for _, event in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
+    pcall(events.RegisterEvent, events, event)
+end

@@ -71,6 +71,9 @@ local defaults = {
     ammoWarn = true,
     ammoLevel = 200,
     ammoBanner = true,
+    -- At the bank: plan where things should be, between bags and bank, and
+    -- show it to be done with one button (Tidy.lua).
+    bankPlan = true,
 }
 
 -- Once, for a new install: what JunkMate does by itself, and where to change it.
@@ -376,6 +379,19 @@ SlashCmdList.JUNKMATE = function(msg)
     elseif command == "bank" then
         ns.TidyBank(true)
         return
+    elseif command == "tidy" then
+        local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
+        if rest == "off" or rest == "on" then
+            ns.db.bankPlan = rest == "on"
+            ns.Print("The bank tidy plan is " .. (ns.db.bankPlan and "on: it opens beside the bank when there's something to move." or "off. /junkmate tidy still shows it."))
+            ns.RefreshOptions()
+        elseif rest == "clear" then
+            ns.db.sellMarked = nil
+            ns.Print("Nothing is marked to sell any more.")
+        else
+            ns.ShowTidy(true)
+        end
+        return
     elseif command == "restack" then
         ns.RestackCommand()
         return
@@ -502,6 +518,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate learn - learn your target as a vendor, and say why if not")
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
         ns.Print("/junkmate bank - tidy the open bank now")
+        ns.Print("/junkmate tidy - the bank tidy plan: what goes to the bank, what to sell, what to mail your alts (tidy on/off; tidy clear unmarks)")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")

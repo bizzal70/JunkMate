@@ -75,7 +75,9 @@ function ns.BankFillPlan()
     end
     local sources = {}
     for _, item in ipairs(ns.BagItems()) do
-        if targets[item.itemID] and not item.locked then
+        -- Not what the bank tidy took out for an alt or to sell.
+        local wanted = ns.TidyKeepsInBags and ns.TidyKeepsInBags(item.itemID)
+        if targets[item.itemID] and not item.locked and not wanted then
             local list = sources[item.itemID] or {}
             sources[item.itemID] = list
             list[#list + 1] = item

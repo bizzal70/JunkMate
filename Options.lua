@@ -79,7 +79,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", addonName .. "Options", UIParent)
-    window:SetSize(652, 540)
+    window:SetSize(652, 568)
     window:SetPoint("CENTER")
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
@@ -284,6 +284,11 @@ local function CreateWindow()
             if ns.UpdateAmmo then pcall(ns.UpdateAmmo) end
         end)
 
+    CreateRow(window, 0, true,
+        function() return "Plan a bank tidy when the bank opens" end,
+        function() return ns.db.bankPlan ~= false end,
+        function() ns.db.bankPlan = ns.db.bankPlan == false end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -296,7 +301,7 @@ local function CreateWindow()
     Heading("At a vendor", LEFT, -88)
     Heading("Worn gear", LEFT, -314)
     Heading("Bags", RIGHT, -88)
-    Heading("Tooltips and minimap", RIGHT, -308)
+    Heading("Tooltips and minimap", RIGHT, -336)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
         [13] = { LEFT, -136 },  -- also sell outgrown food, unusable gear
@@ -318,12 +323,13 @@ local function CreateWindow()
         [15] = { RIGHT, -222 }, -- open clams
         [12] = { RIGHT, -250 }, -- tidy the bank
         [26] = { RIGHT, -278 }, -- warn when ammo runs low
-        [8] = { RIGHT, -328 },  -- vendor prices on tooltips
-        [22] = { RIGHT, -356 }, -- auction prices on tooltips
-        [23] = { RIGHT, -384 }, -- read the auction house when it opens
-        [24] = { RIGHT, -412 }, -- disenchant values on tooltips
-        [14] = { RIGHT, -440 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -468 },  -- the minimap button
+        [27] = { RIGHT, -306 }, -- plan a bank tidy
+        [8] = { RIGHT, -356 },  -- vendor prices on tooltips
+        [22] = { RIGHT, -384 }, -- auction prices on tooltips
+        [23] = { RIGHT, -412 }, -- read the auction house when it opens
+        [24] = { RIGHT, -440 }, -- disenchant values on tooltips
+        [14] = { RIGHT, -468 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -496 },  -- the minimap button
     }
     for index, row in ipairs(controls) do
         local place = PLACES[index]

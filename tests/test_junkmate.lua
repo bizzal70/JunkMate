@@ -237,7 +237,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 26, "the options have twenty-six controls")
+check(#rows == 27, "the options have twenty-seven controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -2195,6 +2195,126 @@ do
     check(WAYPOINT == nil and ns.db.ammoWaypoint == nil and ns.db.ammoPinDismissed == nil, "and restocking clears it")
     C_Item.GetItemInfoInstant, GetInventoryItemID = realInstant, realInvID
     for bag = 0, 4 do BAGS[bag] = {} end
+end
+
+-- 0.27.0: the bank tidy, and who uses what across your characters.
+do
+    local realRealm, realPlayer, realUse, realPickup, realCursor = GetRealmName, UNITS.player, C_Container.UseContainerItem, C_Container.PickupContainerItem, CursorHasItem
+    GetRealmName = function() return "Forever" end
+    UNITS.player = { name = "Bizzaal", player = true }
+    CursorHasItem = function() return false end
+    ITEMS[2592] = { name = "Wool Cloth", q = 1, stack = 20, price = 33, class = 7, sub = 5 }
+    ITEMS[4306] = { name = "Silk Cloth", q = 1, stack = 20, price = 150, class = 7, sub = 5 }
+    ITEMS[2770] = { name = "Copper Ore", q = 1, stack = 20, price = 5, class = 7, sub = 7 }
+    ITEMS[3355] = { name = "Wild Steelbloom", q = 1, stack = 20, price = 20, class = 7, sub = 9 }
+    ITEMS[9090] = { name = "Pattern: Linen Bag", q = 1, price = 100, class = 9, sub = 2 }
+    local function Item(id, count, bound)
+        return { itemID = id, stackCount = count or 1, quality = ITEMS[id].q, hyperlink = "item:" .. id, iconFileID = 1, isBound = bound == true }
+    end
+    local function Bag(list, size)
+        local bag = {}
+        for i = 1, size do bag[i] = list[i] or false end
+        return bag
+    end
+    ns.db.chars = {
+        ["Forever-Bizzaal"] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 100 } } },
+        ["Forever-Shannizz"] = { name = "Shannizz", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 50 } } },
+        ["Forever-Hordey"] = { name = "Hordey", realm = "Forever", faction = "Horde", professions = { { name = "Blacksmithing", level = 50 } } },
+        ["Other-Faraway"] = { name = "Faraway", realm = "Other", faction = "Alliance", professions = { { name = "Blacksmithing", level = 50 } } },
+    }
+    ns.db.reagentUse = { [2592] = { Tailoring = true }, [3355] = { Alchemy = true }, [2770] = { Blacksmithing = true } }
+    ns.db.sellMarked, ns.db.keep = nil, {}
+    check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
+    check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
+    check(ns.NeedText(4306) == "your Tailoring uses it", "cloth no recipe has been read for yet: the kind of material stands in")
+    check(#ns.WhoNeeds(2770) == 1 and ns.WhoNeeds(2770)[1].mailable == false, "an alt of the other faction needs it but can't be mailed; another realm's doesn't count")
+    check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
+
+    -- The plan.
+    local store, now = ns.AuctionStore(), time()
+    store.prices[2589], store.seen[2589] = 10, now      -- the auction house pays less than a vendor's 13c
+    store.prices[2770], store.seen[2770] = nil, nil
+    BAGS[-1] = Bag({ Item(3355, 5), Item(9002, 1, false), Item(2589, 20), Item(2770, 10) }, 10)
+    for bag = 5, 11 do BAGS[bag] = {} end
+    BAGS[0] = Bag({ Item(2592, 10), Item(9090), Item(4306, 5) }, 16)
+    for bag = 1, 4 do BAGS[bag] = {} end
+    ns.bankOpen = true
+    local plan = ns.TidyPlan()
+    local by = {}
+    for _, row in ipairs(plan) do by[row.item.itemID] = row end
+    check(by[2592] and by[2592].group == "bank" and by[2592].move == "toBank", "materials your profession uses go to the bank")
+    check(by[4306] and by[4306].move == "toBank" and by[9090] and by[9090].group == "bank", "and recipes")
+    check(by[3355] and by[3355].group == "alt" and by[3355].move == "toBags" and by[3355].alt.name == "Shannizz",
+        "an alt's materials come out of the bank, to mail to them")
+    check(by[9002] and by[9002].group == "vendor" and by[9002].move == "toBags", "grey junk in the bank comes out to be sold")
+    check(by[2589] and by[2589].group == "vendor" and by[2589].mark and by[2589].move == "toBags",
+        "materials nobody uses, where a vendor pays as much: out of the bank and marked to sell")
+    check(not by[2770], "materials only an alt you can't mail uses stay where they are")
+    check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
+
+    -- Nothing marked to sell without a known auction price.
+    store.prices[2589], store.seen[2589] = nil, nil
+    local unpriced = true
+    for _, row in ipairs(ns.TidyPlan()) do if row.item.itemID == 2589 then unpriced = false end end
+    check(unpriced, "with no auction price yet, materials nobody uses stay put")
+    store.prices[2589], store.seen[2589] = 10, now
+
+    -- The window, and leaving a line out.
+    ns.ShowTidy(true)
+    local window = ns.TidyWindow()
+    check(window and window:IsShown(), "the plan opens beside the bank")
+    plan = ns.CurrentTidyPlan()
+    for _, row in ipairs(plan) do if row.item.itemID == 4306 then row.on = false end end
+
+    -- Doing it.
+    local made = {}
+    local realTicker = C_Timer.NewTicker
+    C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
+    USED = {}
+    C_Container.UseContainerItem = function(bag, slot) USED[#USED + 1] = bag .. ":" .. slot end
+    ns.RunTidy(plan)
+    for _ = 1, 20 do for _, fn in ipairs(made) do fn({ Cancel = function() end }) end end
+    C_Timer.NewTicker = realTicker
+    local used = table.concat(USED, " ")
+    check(used:find("0:1", 1, true) and used:find("0:2", 1, true) and not used:find("0:3", 1, true)
+        and used:find("-1:1", 1, true) and used:find("-1:2", 1, true) and used:find("-1:3", 1, true) and not used:find("-1:4", 1, true),
+        "Tidy now moves each ticked line, and not the one left out: " .. used)
+    check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
+    check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    -- Marked items are sold at the next vendor, even with selling extras off.
+    BAGS[-1] = {}
+    BAGS[0] = Bag({ Item(2589, 20) }, 16)
+    ns.InvalidateSurvey()
+    local item = ns.Survey(true).bySlot["0:1"]
+    check(item.marked and item.tier == 2, "a marked item is for sale")
+    local count = ns.JunkToSell()
+    check(count == 1, "and counts as something to sell")
+
+    -- At a mailbox: fill the mail to the alt.
+    BAGS[0] = Bag({ Item(3355, 5), Item(2592, 3) }, 16)
+    local list = ns.MailForAlts()
+    check(#list == 1 and list[1].name == "Shannizz" and #list[1].items == 1, "at a mailbox, the alt's materials are listed for them")
+    SendMailNameEditBox, SendMailSubjectEditBox = CreateFrame("EditBox"), CreateFrame("EditBox")
+    local attached = {}
+    ClickSendMailItemButton = function(index) attached[#attached + 1] = index end
+    C_Container.PickupContainerItem = function() end
+    made = {}
+    C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
+    ns.FillMailFor(list[1])
+    for _ = 1, 5 do for _, fn in ipairs(made) do fn({ Cancel = function() end }) end end
+    C_Timer.NewTicker = realTicker
+    check(SendMailNameEditBox:GetText() == "Shannizz" and SendMailSubjectEditBox:GetText() == "Alchemy materials" and #attached == 1,
+        "Fill mail addresses it to the alt and attaches their materials; you press Send")
+
+    GetRealmName, UNITS.player, C_Container.UseContainerItem, C_Container.PickupContainerItem, CursorHasItem = realRealm, realPlayer, realUse, realPickup, realCursor
+    SendMailNameEditBox, SendMailSubjectEditBox, ClickSendMailItemButton = nil, nil, nil
+    ns.db.sellMarked, ns.db.chars, ns.db.reagentUse = nil, nil, nil
+    ns.bankOpen = false
+    if window then window:Hide() end
+    BAGS[-1] = nil
+    for bag = 5, 11 do BAGS[bag] = nil end
+    for bag = 0, 4 do BAGS[bag] = {} end
+    ns.InvalidateSurvey()
 end
 
 -- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.
