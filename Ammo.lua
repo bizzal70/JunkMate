@@ -146,7 +146,7 @@ function ns.NearestAmmoText(state)
     if not state then return end
     local record, distance = ns.NearestAmmoSeller(state.kind)
     if record then return "Nearest ammo: " .. ns.DescribeSpot(record, distance) end
-    return "No ammo seller known yet: open the shop of one that sells " .. state.word .. " (General Goods, a Bowyer or a Gunsmith) and JunkMate remembers them."
+    return "No ammo vendor known yet: open the shop of one that sells " .. state.word .. " (General Goods, a Bowyer or a Gunsmith) and JunkMate remembers them."
 end
 
 function ns.PinNearestAmmoSeller()
@@ -267,7 +267,7 @@ end)
 notice:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("JunkMate: ammo running low", 1, 0.82, 0.2)
-    GameTooltip:AddLine("Drag to move it. Click: map pin on the nearest seller.", 1, 1, 1, true)
+    GameTooltip:AddLine("Drag to move it. Click: map pin on the nearest ammo vendor.", 1, 1, 1, true)
     GameTooltip:AddLine("/junkmate ammo banner hides it; /junkmate ammo reset puts it back.", 0.7, 0.7, 0.7, true)
     GameTooltip:Show()
 end)

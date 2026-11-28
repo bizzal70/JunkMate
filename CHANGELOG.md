@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.25.2
+
+- The ammo lines say "vendor" rather than "seller", like the rest of JunkMate ("the nearest ammo vendor").
+
 ## 0.25.1
 
 - The ammo lines say "Nearest ammo: ..." and "the nearest ammo seller", whether you shoot arrows or bullets. The pin still goes on a seller of the kind your weapon uses.

@@ -2006,7 +2006,7 @@ do
     ns.UpdateAmmo()
     check(ns.ammo and ns.ammo.count == 120 and ns.ammo.word == "arrows" and not ns.ammo.critical,
         "below 200 arrows it warns (the bullets don't count for a bow)")
-    check(PRINTED[#PRINTED]:find("Running low on arrows: 120 left. No ammo seller known yet: open the shop of one that sells arrows", 1, true) and #PRINTED == said + 1,
+    check(PRINTED[#PRINTED]:find("Running low on arrows: 120 left. No ammo vendor known yet: open the shop of one that sells arrows", 1, true) and #PRINTED == said + 1,
         "once in chat, saying no seller is known yet: " .. PRINTED[#PRINTED])
     check(ns.ammoBadge:IsShown() and ns.ammoNotice:IsShown() and ns.ammoNoticeText:GetText():find("Low on arrows: 120 left", 1, true),
         "the minimap button shows an arrow, and the line on screen says it")
