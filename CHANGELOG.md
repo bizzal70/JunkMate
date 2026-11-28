@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.27.1
+
+- **A "JunkMate: tidy" button under the bank window**, with how many moves the plan has: the plan any time, and a sign the tidy looked even when there's nothing to move (it then says so, with a tip if JunkMate doesn't know your other characters yet).
+- Fixed: with a big bank, the plan could be skipped if JunkMate's own restacking of the bank took more than a moment. It now waits until that's done.
+
 ## 0.27.0
 
 - **Bank tidy:** when the bank opens, JunkMate looks through your bags and bank together and shows a plan beside the bank. Nothing moves until you press **Tidy now**; click any line to leave it out, hover it for why.

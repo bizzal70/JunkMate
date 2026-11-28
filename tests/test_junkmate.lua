@@ -2263,6 +2263,10 @@ do
     ns.ShowTidy(true)
     local window = ns.TidyWindow()
     check(window and window:IsShown(), "the plan opens beside the bank")
+    BankFrame = CreateFrame("Frame"); BankFrame:Show()
+    ns.UpdateTidyButton(#ns.CurrentTidyPlan())
+    check(ns.TidyButton():IsShown() and ns.TidyButton().label:GetText() == "JunkMate: tidy (" .. #ns.CurrentTidyPlan() .. ")",
+        "a button under the bank shows how many moves the plan has")
     plan = ns.CurrentTidyPlan()
     for _, row in ipairs(plan) do if row.item.itemID == 4306 then row.on = false end end
 
@@ -2311,6 +2315,9 @@ do
     ns.db.sellMarked, ns.db.chars, ns.db.reagentUse = nil, nil, nil
     ns.bankOpen = false
     if window then window:Hide() end
+    Fire("BANKFRAME_CLOSED")
+    check(not ns.TidyButton():IsShown(), "and goes with the bank")
+    BankFrame = nil
     BAGS[-1] = nil
     for bag = 5, 11 do BAGS[bag] = nil end
     for bag = 0, 4 do BAGS[bag] = {} end

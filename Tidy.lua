@@ -415,9 +415,15 @@ function ns.ShowTidy(byHand)
         return false
     end
     plan = ns.TidyPlan()
+    if ns.UpdateTidyButton then ns.UpdateTidyButton(#plan) end
     if #plan == 0 then
         if window then window:Hide() end
-        if byHand then ns.Print("The bank tidy has nothing to move: everything is where it should be.") end
+        if byHand then
+            local db, known = ns.db, 0
+            for _ in pairs(db and db.chars or {}) do known = known + 1 end
+            ns.Print("The bank tidy has nothing to move: everything is where it should be." .. (known <= 1 and
+                " Tip: log in once on each of your characters, and open each profession's window once, so JunkMate knows what everyone uses." or ""))
+        end
         return false
     end
     if not window then CreateWindow() end
@@ -560,17 +566,55 @@ function ns.MailPanel() return mailPanel end
 
 ----------------------------------------------------------------------------
 
+-- A button under the bank window: the plan any time, and how many moves
+-- it has (so it's clear the tidy looked, even with nothing to do).
+local tidyButton
+function ns.UpdateTidyButton(count)
+    local bank = BankFrame
+    if not (bank and bank.IsShown and bank:IsShown()) then
+        if tidyButton then tidyButton:Hide() end
+        return
+    end
+    if not tidyButton then
+        tidyButton = Button(UIParent, "JunkMate: tidy", 150, function() pcall(ns.ShowTidy, true) end)
+        tidyButton:SetFrameStrata("HIGH")
+        tidyButton:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine("JunkMate: bank tidy", 1, 0.82, 0.2)
+            GameTooltip:AddLine("What should go to the bank, what to sell, and what to mail your alts. Nothing moves until you press Tidy now.", 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        tidyButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    tidyButton:ClearAllPoints()
+    tidyButton:SetPoint("TOPRIGHT", bank, "BOTTOMRIGHT", 0, -4)
+    tidyButton.label:SetText(count and count > 0 and ("JunkMate: tidy (%d)"):format(count) or "JunkMate: tidy")
+    tidyButton:Show()
+end
+function ns.TidyButton() return tidyButton end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "BANKFRAME_OPENED" then
+        pcall(ns.UpdateTidyButton)
         if ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown()) then return end
-        -- After the bank's own restacking (Bank.lua) has had its turn.
-        C_Timer.After(1.5, function()
-            if ns.bankOpen and not (ns.Restacking and ns.Restacking()) then pcall(ns.ShowTidy) end
-        end)
+        -- After the bank's own restacking (Bank.lua) has finished, however
+        -- long a big bank takes.
+        local tries = 0
+        local function Try()
+            tries = tries + 1
+            if not ns.bankOpen then return end
+            if (ns.Restacking and ns.Restacking()) and tries < 60 then
+                C_Timer.After(0.5, Try)
+                return
+            end
+            pcall(ns.ShowTidy)
+        end
+        C_Timer.After(1, Try)
     elseif event == "BANKFRAME_CLOSED" then
         if window then window:Hide() end
+        if tidyButton then tidyButton:Hide() end
     elseif event == "MAIL_SHOW" then
         C_Timer.After(0.3, function() pcall(UpdateMailPanel) end)
     elseif event == "MAIL_CLOSED" then
