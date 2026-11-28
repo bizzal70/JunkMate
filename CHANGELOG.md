@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.23.0
+
+- **TomTom:** with TomTom installed, the nearest vendor's and repairer's map pins get TomTom's arrow too, removed with the pin. Untick "TomTom's arrow too" in the options to turn it off.
+- **Bag addons:** the tooltip line saying what JunkMate does with an item now shows in Bagnon, AdiBags, Baganator and other bag addons' windows too (it used to need the game's own bag buttons).
+
 ## 0.22.1
 
 - **With Auctionator installed, JunkMate stands aside at the auction house:** it reads nothing there (no second full read sharing the game's 15-minute limit, no second copy of the prices), takes its prices from Auctionator, and leaves the auction and disenchant lines on tooltips to Auctionator. Its "Worth most" line stays, using Auctionator's prices. `/junkmate scan` points to Auctionator's Full Scan button.

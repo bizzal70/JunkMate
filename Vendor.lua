@@ -287,6 +287,7 @@ function ns.ClearMapPin()
         db.vendorPinDismissed, db.vendorWaypoint = db.vendorWaypoint.name, nil
     end
     C_Map.ClearUserWaypoint()
+    if ns.TomTomClear then ns.TomTomClear() end
     ns.Print("Map pin removed.")
 end
 
@@ -305,7 +306,10 @@ function ns.UpdateVendorWaypoint(count)
     end
     local record = db.vendorGuide and (count or 0) > 0 and ns.NearestVendor()
     if not record then
-        if ours then C_Map.ClearUserWaypoint() end
+        if ours then
+            C_Map.ClearUserWaypoint()
+            if ns.TomTomClear then ns.TomTomClear() end
+        end
         db.vendorWaypoint = nil
         if (count or 0) == 0 then db.vendorPinDismissed = nil end
         return
@@ -317,6 +321,7 @@ function ns.UpdateVendorWaypoint(count)
     if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(record.map) then return end
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(record.map, record.x, record.y))
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+    if ns.TomTomPoint then ns.TomTomPoint(record.map, record.x, record.y, record.name) end
     -- Remember where the game actually put it (it may round the position,
     -- or file it under another map), so it's recognised as ours later.
     local map, x, y = record.map, record.x, record.y

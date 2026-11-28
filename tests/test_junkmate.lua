@@ -232,7 +232,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 24, "the options have twenty-four controls")
+check(#rows == 25, "the options have twenty-five controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -983,6 +983,19 @@ do
     check(Why(6, 9999) == "", "nothing is said if the item there is not the one on the tooltip")
     owner.GetBagID = function() return 7 end
     check(Why(1, 9010) == "", "nor for anything that is not in the bags")
+    -- A bag addon's button: no bag number on it, but the tooltip's item GUID says where it is.
+    local bagAddonButton = {}
+    rawset(GameTooltip, "GetOwner", function() return bagAddonButton end)
+    C_Item.GetItemLocation = function(guid)
+        if guid == "Item-0-3" then
+            return { IsBagAndSlot = function() return true end, GetBagAndSlot = function() return 0, 3 end }
+        end
+    end
+    said = {}
+    ns.AddWhyLine(GameTooltip, { id = 9021, guid = "Item-0-3" })
+    check(said[1] == "JunkMate: sold at vendors; 3rd to go if your bags fill (gear you can't use)",
+        "in a bag addon's window the line still shows, found through the item itself: " .. tostring(said[1]))
+    rawset(GameTooltip, "GetOwner", function() return owner end)
     owner.GetBagID = function() return 0 end
     ns.db.whyTooltip = false
     check(Why(1, 9010) == "", "and nothing with the option off")
@@ -1909,3 +1922,21 @@ do
     C_Map.SetUserWaypoint = set
 end
 
+-- 0.23.0: TomTom's arrow on JunkMate's map pins.
+do
+    local added, removed = {}, {}
+    TomTom = {
+        AddWaypoint = function(_, map, x, y, opts) added[#added + 1] = { map, x, y, opts.title }; return "uid" .. #added end,
+        RemoveWaypoint = function(_, uid) removed[#removed + 1] = uid end,
+    }
+    check(ns.TomTomPoint(1, 0.5, 0.5, "Mike Miller") and added[1][4] == "Mike Miller", "with TomTom installed, a pin gets its arrow too")
+    ns.TomTomPoint(1, 0.6, 0.6, "Smith")
+    check(removed[1] == "uid1" and #added == 2, "a new pin replaces JunkMate's earlier TomTom waypoint")
+    ns.TomTomClear()
+    check(removed[2] == "uid2", "and clearing the pin clears it")
+    ns.db.tomtom = false
+    check(not ns.TomTomPoint(1, 0.5, 0.5, "x") and #added == 2, "the option turns TomTom's arrow off")
+    ns.db.tomtom = nil
+    TomTom = nil
+    check(not ns.TomTomPoint(1, 0.5, 0.5, "x"), "without TomTom, nothing happens")
+end

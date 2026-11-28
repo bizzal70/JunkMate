@@ -268,6 +268,14 @@ local function CreateWindow()
         function() return ns.db.disenchantTooltip end,
         function() ns.db.disenchantTooltip = not ns.db.disenchantTooltip end)
 
+    CreateRow(window, 0, true,
+        function() return "TomTom's arrow too, when it's installed" end,
+        function() return ns.db.tomtom ~= false end,
+        function()
+            ns.db.tomtom = ns.db.tomtom == false
+            if not ns.db.tomtom and ns.TomTomClear then ns.TomTomClear() end
+        end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -294,6 +302,7 @@ local function CreateWindow()
         [5] = { LEFT, -392 },   -- warn below N%
         [16] = { LEFT, -422 },  -- track repairers on the minimap
         [17] = { LEFT, -450 },  -- point to the nearest repairer
+        [25] = { LEFT, -478 },  -- TomTom's arrow too
         [6] = { RIGHT, -108 },  -- warn when bags are nearly full
         [7] = { RIGHT, -136 },  -- warn at N free slots
         [10] = { RIGHT, -166 }, -- make room when loot won't fit

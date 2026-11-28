@@ -185,6 +185,29 @@ function ns.DescribeSpot(record, distance)
     return ("%s%s, %d yd"):format(record.name, zone, math.floor(distance + 0.5))
 end
 
+
+-- TomTom, when it's installed (many players expect its arrow): the same
+-- spot as the map pin gets a TomTom waypoint too, removed with the pin.
+-- Off with the "tomtom" setting.
+local tomtomUid
+function ns.TomTomClear()
+    if tomtomUid and type(TomTom) == "table" and TomTom.RemoveWaypoint then
+        pcall(TomTom.RemoveWaypoint, TomTom, tomtomUid)
+    end
+    tomtomUid = nil
+end
+function ns.TomTomPoint(mapID, x, y, title)
+    ns.TomTomClear()
+    if not (ns.db and ns.db.tomtom ~= false) or type(TomTom) ~= "table" or not TomTom.AddWaypoint then return false end
+    local ok, uid = pcall(TomTom.AddWaypoint, TomTom, mapID, x, y,
+        { title = title, persistent = false, minimap = true, world = true, from = "JunkMate" })
+    if ok and uid then tomtomUid = uid end
+    return ok and uid ~= nil
+end
+function ns.TomTomLoaded()
+    return type(TomTom) == "table" and TomTom.AddWaypoint ~= nil
+end
+
 -- A map pin and the arrow on a remembered NPC; `what` says why ("who repairs").
 function ns.PinRecord(record, what)
     if not (C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return end
@@ -194,6 +217,7 @@ function ns.PinRecord(record, what)
     end
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(record.map, record.x, record.y))
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+    ns.TomTomPoint(record.map, record.x, record.y, record.name)
     ns.Print(("Map pin set on %s, %s."):format(record.name, what))
 end
 

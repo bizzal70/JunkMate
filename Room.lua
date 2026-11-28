@@ -657,6 +657,16 @@ function ns.AddWhyLine(tooltip, data)
     local itemID = data and data.id
     if not Number(itemID) then return end
     local bag, slot = BagSlotOf(tooltip)
+    -- Bag addons (Bagnon, AdiBags, Baganator...) use their own buttons: the
+    -- tooltip's own data says which item it is, and the game where it is.
+    if not bag and data.guid and C_Item and C_Item.GetItemLocation then
+        local ok, location = pcall(C_Item.GetItemLocation, data.guid)
+        if ok and type(location) == "table" and location.IsBagAndSlot and location:IsBagAndSlot() then
+            local okSlot, b, s = pcall(location.GetBagAndSlot, location)
+            b, s = okSlot and Number(b), okSlot and Number(s)
+            if b and s and b >= FIRST_BAG and b <= LAST_BAG then bag, slot = b, s end
+        end
+    end
     if not bag then return end
     local line = ns.WhyLine(bag, slot, itemID)
     if not line then return end
