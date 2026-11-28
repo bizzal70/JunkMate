@@ -1946,6 +1946,19 @@ do
     check(not ns.TomTomPoint(1, 0.5, 0.5, "x"), "without TomTom, nothing happens")
 end
 
+-- Controller hints only once a controller is used (or was last used here).
+do
+    ns.padUsed, ns.db.lastPad = false, nil
+    check(not ns.PadUsed(), "with the mouse, no controller hints")
+    Fire("GAME_PAD_ACTIVE_CHANGED", true)
+    check(ns.PadUsed() and ns.db.lastPad == true, "a controller used: hints show, and it's remembered for next time")
+    Fire("GAME_PAD_ACTIVE_CHANGED", false)
+    check(ns.PadUsed() and ns.db.lastPad == false, "a mouse click afterwards keeps them this session; next session starts on the mouse")
+    ns.padUsed = false
+    check(not ns.PadUsed(), "which a new session does")
+    
+end
+
 -- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.
 do
     for _, f in ipairs(Frames()) do f.__events = {} end

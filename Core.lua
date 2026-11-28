@@ -503,3 +503,22 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         OnMerchantClosed()
     end
 end)
+
+-- Whether a controller is being used: one has been since logging in (the
+-- game sends GAME_PAD_ACTIVE_CHANGED), or it was the last input used on this
+-- computer (saved as lastPad, since the game doesn't say at login). Controller
+-- button hints show only then; mouse players see mouse wording.
+ns.padUsed = false
+function ns.PadUsed()
+    if ns.padUsed then return true end
+    return ns.db ~= nil and ns.db.lastPad == true
+end
+do
+    local padWatch = CreateFrame("Frame")
+    pcall(padWatch.RegisterEvent, padWatch, "GAME_PAD_ACTIVE_CHANGED")
+    padWatch:SetScript("OnEvent", function(_, _, active)
+        if active then ns.padUsed = true end
+        if ns.db then ns.db.lastPad = active and true or false end
+        if ns.OnPadChanged then pcall(ns.OnPadChanged) end
+    end)
+end

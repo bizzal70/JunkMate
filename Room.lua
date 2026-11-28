@@ -863,7 +863,9 @@ local BASE_HEIGHT = 216
 local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint:SetPoint("BOTTOMLEFT", 14, 11)
 local PAD_HINT = "Controller: Y destroy, D-pad up all greys, RB next, LB keep, B close"
-hint:SetText(PAD_HINT)
+local MOUSE_HINT = "Click Destroy, Not this one or Keep always. Escape closes."
+local function IdleHint() return ns.PadUsed() and PAD_HINT or MOUSE_HINT end
+hint:SetText(IdleHint())
 
 -- Tucked away during a fight: the offer waits, hidden, and comes back
 -- once the fight is over.
@@ -1022,7 +1024,7 @@ function ns.OfferRoom(loot, always, force)
     local emergency = ns.IsEmergency(loot)
     window.title:SetText(loot and loot.quest and "|cffffd100Make room for your quest reward?|r"
         or emergency and "|cffffd100Make room for the quest item?|r" or "Make room?")
-    hint:SetText(inFight and "In a fight: click Destroy, or press your JunkMate key binding" or PAD_HINT)
+    hint:SetText(inFight and "In a fight: click Destroy, or press your JunkMate key binding" or IdleHint())
     if inFight and not emergency then
         if not tucked then
             tucked = true

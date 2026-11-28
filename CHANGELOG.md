@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.23.2
+
+- The make-room window's footer speaks to mouse players in mouse terms ("Click Destroy, Not this one or Keep always") and shows the controller buttons only once you use a controller.
+
 ## 0.23.1
 
 - **For new installs:** selling outgrown food and gear you can't use starts off (grey junk only), as it would surprise someone who didn't ask for it; it's one tick in the options. A one-time welcome line says what JunkMate does and where to change it. Nothing changes for anyone who already had JunkMate.
