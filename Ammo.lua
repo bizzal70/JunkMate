@@ -19,7 +19,6 @@ local RANGED_SLOT = INVSLOT_RANGED or 18
 local PROJECTILE = 6                                   -- item class: ammo
 local AMMO_OF = { [2] = 2, [18] = 2, [3] = 3 }         -- bow, crossbow -> arrows (2); gun -> bullets (3)
 local WORD = { [2] = "arrows", [3] = "bullets" }
-local SELLER = { [2] = "arrow seller", [3] = "bullet seller" }
 local ICON = { [2] = "Interface\\Icons\\INV_Ammo_Arrow_02", [3] = "Interface\\Icons\\INV_Ammo_Bullet_02" }
 ns.AMMO_LEVELS = { 100, 200, 400 }
 
@@ -85,7 +84,7 @@ function ns.AmmoState()
     local key = CharacterKey()
     if count > 0 then db.ammoUsers[key] = true end
     if not db.ammoUsers[key] or count >= (db.ammoLevel or 200) then return nil end
-    return { kind = kind, count = count, word = WORD[kind], seller = SELLER[kind], icon = ICON[kind], critical = count < CRITICAL }
+    return { kind = kind, count = count, word = WORD[kind], icon = ICON[kind], critical = count < CRITICAL }
 end
 
 ----------------------------------------------------------------------------
@@ -146,8 +145,8 @@ function ns.NearestAmmoText(state)
     state = state or ns.ammo
     if not state then return end
     local record, distance = ns.NearestAmmoSeller(state.kind)
-    if record then return "Nearest " .. state.seller .. ": " .. ns.DescribeSpot(record, distance) end
-    return "No " .. state.seller .. " known yet: open the shop of one that sells them (General Goods, a Bowyer or a Gunsmith) and JunkMate remembers them."
+    if record then return "Nearest ammo: " .. ns.DescribeSpot(record, distance) end
+    return "No ammo seller known yet: open the shop of one that sells " .. state.word .. " (General Goods, a Bowyer or a Gunsmith) and JunkMate remembers them."
 end
 
 function ns.PinNearestAmmoSeller()
@@ -160,7 +159,7 @@ function ns.PinNearestAmmoSeller()
     end
     -- Saved like the pin JunkMate places by itself, so it comes off once
     -- you've restocked (ns.UpdateAmmoWaypoint).
-    local placed = ns.PinRecord(record, "who sells " .. state.word)
+    local placed = ns.PinRecord(record, "who sells your " .. state.word)
     if placed and ns.db then ns.db.ammoWaypoint, ns.db.ammoPinDismissed, ns.db.vendorWaypoint = placed, nil, nil end
     return true
 end

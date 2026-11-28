@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.25.1
+
+- The ammo lines say "Nearest ammo: ..." and "the nearest ammo seller", whether you shoot arrows or bullets. The pin still goes on a seller of the kind your weapon uses.
+
 ## 0.25.0
 
 - **Low-ammo warning:** with a bow, crossbow or gun, once your arrows or bullets drop below 200 (you can change it), an arrow or bullet shows on the minimap button (yellow, then red and pulsing below 50), a line on screen says how many are left (like the worn-gear line; drag it to move it), and chat says so once.

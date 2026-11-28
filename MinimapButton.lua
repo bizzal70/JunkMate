@@ -179,7 +179,7 @@ button:SetScript("OnEnter", function(self)
     end
     GameTooltip:AddLine("Click: options, gear and bags", 1, 1, 1)
     if ns.ammo then
-        GameTooltip:AddLine("Right-click: map pin on the nearest " .. ns.ammo.seller, 1, 1, 1)
+        GameTooltip:AddLine("Right-click: map pin on the nearest ammo seller", 1, 1, 1)
     elseif ns.junkCount and ns.junkCount > 0 then
         GameTooltip:AddLine("Right-click: map pin on the nearest vendor", 1, 1, 1)
     end
