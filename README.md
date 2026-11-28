@@ -90,6 +90,13 @@ Also: `/junkmate room` (make room now, without loot), `/junkmate restack` (resta
 
 With a game controller, the **B** button closes the JunkMate window, like the X and Escape do. In the make-room window, **Y** destroys, the **right shoulder** shows the next choice and the **left shoulder** keeps the item always, so A and X keep their jobs in the loot window. While a window is open, B closes it; once it is closed, B goes back to whatever you have it set to. When a fight starts, B goes straight back to its usual job, even with the window open.
 
+## Other languages
+
+JunkMate works in any language, apart from two things that stay English-only for now:
+
+- **Learning vendors by hovering over or targeting them.** Opening a vendor's shop still teaches JunkMate about them in any language.
+- **Offering and selling food and drink you've outgrown.** On other languages it is left alone and never sold, so nothing is lost.
+
 ## More from this author
 
 Other small addons for World of Warcraft: Forever, all free:
