@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.27.2
+
+- If the bank tidy ever can't make its plan, it says why in chat instead of doing nothing silently.
+
 ## 0.27.1
 
 - **A "JunkMate: tidy" button under the bank window**, with how many moves the plan has: the plan any time, and a sign the tidy looked even when there's nothing to move (it then says so, with a tip if JunkMate doesn't know your other characters yet).

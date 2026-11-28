@@ -568,6 +568,12 @@ function ns.MailPanel() return mailPanel end
 
 -- A button under the bank window: the plan any time, and how many moves
 -- it has (so it's clear the tidy looked, even with nothing to do).
+-- Runs the plan, saying so in chat if something goes wrong (never silently).
+local function SafeShow(byHand)
+    local ok, problem = pcall(ns.ShowTidy, byHand)
+    if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
+end
+
 local tidyButton
 function ns.UpdateTidyButton(count)
     local bank = BankFrame
@@ -576,7 +582,7 @@ function ns.UpdateTidyButton(count)
         return
     end
     if not tidyButton then
-        tidyButton = Button(UIParent, "JunkMate: tidy", 150, function() pcall(ns.ShowTidy, true) end)
+        tidyButton = Button(UIParent, "JunkMate: tidy", 150, function() SafeShow(true) end)
         tidyButton:SetFrameStrata("HIGH")
         tidyButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -609,7 +615,7 @@ events:SetScript("OnEvent", function(_, event)
                 C_Timer.After(0.5, Try)
                 return
             end
-            pcall(ns.ShowTidy)
+            SafeShow(false)
         end
         C_Timer.After(1, Try)
     elseif event == "BANKFRAME_CLOSED" then

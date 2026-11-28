@@ -389,7 +389,8 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.db.sellMarked = nil
             ns.Print("Nothing is marked to sell any more.")
         else
-            ns.ShowTidy(true)
+            local ok, problem = pcall(ns.ShowTidy, true)
+            if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
         end
         return
     elseif command == "restack" then
