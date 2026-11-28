@@ -369,7 +369,15 @@ do
         GetAuctionAgeByItemID = function() return 1 end,
     } } }
     PRICES[2770] = 5
-    check(Hover(2770, 1):find("Auction: 9s each  |cff999999(yesterday, Auctionator)|r", 1, true), "Auctionator's price fills in: " .. Hover(2770, 1))
+    check(not Hover(2770, 1):find("Auction:", 1, true), "with Auctionator installed, its tooltip lines are left to it: " .. Hover(2770, 1))
+    check(Hover(2770, 1):find("Worth most: selling it at the auction house", 1, true) and ns.AuctionPrice(2770) == 900,
+        "but Worth most uses Auctionator's prices")
+    local priceBefore = ns.AuctionStore().prices[4306]
+    C_AuctionHouse.GetBrowseResults = function() return { { itemKey = { itemID = 4306 }, minPrice = 1 } } end
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    check(ns.AuctionStore().prices[4306] == priceBefore, "and JunkMate keeps no second copy of what's searched")
+    SlashCmdList.JUNKMATE("scan")
+    check(PRINTED[#PRINTED]:find("use Auctionator's Full Scan", 1, true), "/junkmate scan points to Auctionator's Full Scan")
     clock = clock + 3600
     AuctionHouseFrame:Show()
     Fire("AUCTION_HOUSE_SHOW")

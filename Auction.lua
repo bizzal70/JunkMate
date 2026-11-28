@@ -9,9 +9,13 @@ local addonName, ns = ...
 -- ReplicateItems, which the game allows once every 15 minutes) and keeps
 -- the lowest buyout per item. Every search you make there is noted too.
 -- Prices are kept per realm and faction, with the day they were seen, so a
--- tooltip can say how old a price is. With Auctionator installed, its
--- prices fill in items JunkMate hasn't seen, and JunkMate leaves the full
--- read to Auctionator so the two don't share the game's 15-minute limit.
+-- tooltip can say how old a price is.
+--
+-- With Auctionator installed, JunkMate stands aside: it reads nothing at
+-- the auction house (no second full read sharing the game's 15-minute
+-- limit, no second copy of the prices), takes its prices from Auctionator,
+-- and leaves the auction and disenchant lines on tooltips to Auctionator,
+-- adding only its "Worth most" line.
 
 local SCAN_WAIT = 15 * 60   -- the game's limit between full reads
 local CHUNK = 500           -- listings read per frame, so a big read doesn't stall the game
@@ -105,6 +109,10 @@ end
 -- Asks the game for every listing. `auto` when the auction house just
 -- opened, which says less.
 function ns.ScanAuctions(auto)
+    if ns.AuctionatorLoaded() then
+        if not auto then ns.Print("Auctionator is installed, so JunkMate uses its prices: use Auctionator's Full Scan button (its tab at the auction house).") end
+        return false
+    end
     if not ns.AuctionOpen() then
         ns.Print("Open the auction house first; JunkMate reads its prices there.")
         return false
@@ -159,14 +167,21 @@ end
 
 -- An item's auction price: copper each, how many seconds ago it was seen
 -- (nil when unknown), and where it came from ("JunkMate" or "Auctionator").
-function ns.AuctionPrice(itemID)
+local function OwnPrice(itemID)
     local store = ns.AuctionStore()
     local price = store.prices[itemID]
     if price then
         local seen = store.seen[itemID]
         return price, seen and math.max(0, time() - seen), "JunkMate"
     end
-    if ns.AuctionatorLoaded() and Auctionator.API.v1.GetAuctionPriceByItemID then
+end
+
+function ns.AuctionPrice(itemID)
+    -- Without Auctionator, JunkMate's own prices.
+    if not ns.AuctionatorLoaded() then return OwnPrice(itemID) end
+    -- With it, Auctionator's (kept fresh by its scans), then any JunkMate
+    -- read before Auctionator was installed.
+    if Auctionator.API.v1.GetAuctionPriceByItemID then
         local ok, value = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, addonName, itemID)
         if ok and Usable(value) and type(value) == "number" and value > 0 then
             local age
@@ -177,6 +192,7 @@ function ns.AuctionPrice(itemID)
             return value, age, "Auctionator"
         end
     end
+    return OwnPrice(itemID)
 end
 
 -- "today", "yesterday", "5 days ago".
@@ -235,13 +251,19 @@ function ns.AddAuctionPrice(tooltip, data)
     local itemID = data and data.id
     if not Usable(itemID) or type(itemID) ~= "number" then return end
     local added, disenchantValue = false, nil
-    if ns.db.auctionTooltip then
+    -- Auctionator puts its own auction and disenchant lines on tooltips.
+    local auctionator = ns.AuctionatorLoaded()
+    if ns.db.auctionTooltip and not auctionator then
         local text = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip))
         if text then tooltip:AddLine(text, 1, 0.82, 0.4); added = true end
     end
     if ns.db.disenchantTooltip and ns.DisenchantLine then
-        local text, value = ns.DisenchantLine(itemID)
-        if text then tooltip:AddLine(text, 0.75, 0.6, 1); added = true; disenchantValue = value end
+        if auctionator then
+            disenchantValue = ns.DisenchantValue(itemID)
+        else
+            local text, value = ns.DisenchantLine(itemID)
+            if text then tooltip:AddLine(text, 0.75, 0.6, 1); added = true; disenchantValue = value end
+        end
     end
     if ns.db.auctionTooltip or ns.db.disenchantTooltip then
         local best = ns.BestUse(itemID, Soulbound(data), disenchantValue)
@@ -265,11 +287,14 @@ for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "REPLICAT
 end
 frame:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
+    -- With Auctionator, it does the reading; nothing here.
+    if ns.AuctionatorLoaded() then
+        if event == "AUCTION_HOUSE_SHOW" then ns.auctionOpen = true elseif event == "AUCTION_HOUSE_CLOSED" then ns.auctionOpen = false end
+        return
+    end
     if event == "AUCTION_HOUSE_SHOW" then
         ns.auctionOpen = true
-        -- With Auctionator, its own read fills its prices, which JunkMate
-        -- uses; two full reads would share the game's 15-minute limit.
-        if ns.db.auctionScan and not ns.AuctionatorLoaded() then
+        if ns.db.auctionScan then
             C_Timer.After(1, function() pcall(ns.ScanAuctions, true) end)
         end
     elseif event == "AUCTION_HOUSE_CLOSED" then

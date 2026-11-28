@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.22.1
+
+- **With Auctionator installed, JunkMate stands aside at the auction house:** it reads nothing there (no second full read sharing the game's 15-minute limit, no second copy of the prices), takes its prices from Auctionator, and leaves the auction and disenchant lines on tooltips to Auctionator. Its "Worth most" line stays, using Auctionator's prices. `/junkmate scan` points to Auctionator's Full Scan button.
+
 ## 0.22.0
 
 - **New: disenchant values on gear tooltips.** Green, blue and purple weapons and armour show what they disenchant into and roughly what that's worth at the auction house ("Disenchant: about 6s 80c (Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard)"). The materials follow the classic disenchanting table by quality and item level; the worth averages over the chances, using JunkMate's auction prices for the materials. Until the materials have auction prices, the line names them without a worth.
