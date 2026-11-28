@@ -971,8 +971,9 @@ do
         return { lines = tip and { { leftText = tip } } or {} }
     end
     C_Item.GetItemStats = function(link)
-        if tostring(link):find("item:9072", 1, true) then return { ITEM_MOD_FIRE_RESISTANCE_SHORT = 10 } end
-        return {}
+        if tostring(link):find("item:9072", 1, true) then return { ITEM_MOD_FIRE_RESISTANCE_SHORT = 10, RESISTANCE0_NAME = 20 } end
+        -- Plain armor comes as "resistance 0": not a resistance.
+        return { RESISTANCE0_NAME = 20 }
     end
     C_EquipmentSet = { GetEquipmentSetIDs = function() return { 1 } end, GetItemIDs = function() return { [10] = 9073 } end }
     local function Item(id, count, bound)
@@ -985,10 +986,10 @@ do
 
     local names = {}
     for _, item in ipairs(ns.RoomCandidates()) do names[#names + 1] = item.name end
-    check(table.concat(names, ",") == "Tough Jerky,Cloth Gloves,Mail Chest", "never offered: equipment-set gear, special effects, resistances, bind-on-equip greens: " .. table.concat(names, ","))
+    check(table.concat(names, ",") == "Tough Jerky,Cloth Gloves,Mail Chest", "never offered: equipment-set gear, special effects, resistances, bind-on-equip greens (plain armor, which the game calls resistance 0, still is): " .. table.concat(names, ","))
     local reasons = ns.Survey(true).bySlot
     check(reasons["0:5"].reason:find("bind on equip", 1, true) and reasons["0:6"].reason == "it has a special effect"
-        and reasons["0:7"].reason == "it has a special effect" and reasons["0:8"].reason == "in an equipment set",
+        and reasons["0:7"].reason:find("resistance", 1, true) and reasons["0:8"].reason == "in an equipment set",
         "each kept for its own reason")
 
     -- The tooltip line.
@@ -1005,8 +1006,8 @@ do
     check(Why(1, 9010) == "JunkMate: sold at vendors; 1st to go if your bags fill (outgrown food or drink)", "outgrown food says it is sold and goes first: " .. Why(1, 9010))
     check(Why(4, 9022) == "JunkMate: 2nd to go if your bags fill (gear that's no upgrade)", "wearable gear that's no upgrade is not sold, only offered: " .. Why(4, 9022))
     check(Why(3, 9021) == "JunkMate: sold at vendors; 3rd to go if your bags fill (gear you can't use)", "gear this class can't use is sold: " .. Why(3, 9021))
-    check(Why(2, 9011) == "JunkMate keeps this: your best food or drink for your level", "kept items say why: " .. Why(2, 9011))
-    check(Why(6, 9071) == "JunkMate keeps this: it has a special effect", "Riding Gloves are kept for their effect")
+    check(Why(2, 9011) == "JunkMate won't sell this: your best food or drink for your level", "kept items say why: " .. Why(2, 9011))
+    check(Why(6, 9071) == "JunkMate won't sell this: it has a special effect", "Riding Gloves are kept for their effect")
     check(Why(6, 9999) == "", "nothing is said if the item there is not the one on the tooltip")
     owner.GetBagID = function() return 7 end
     check(Why(1, 9010) == "", "nor for anything that is not in the bags")

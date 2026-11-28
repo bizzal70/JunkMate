@@ -47,7 +47,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Sells more than junk, if you want.** Tick "Also sell outgrown food, unusable gear" in the options (it starts off) and at a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
 
-**Tooltips say what JunkMate does with an item.** Hover anything in your bags to see whether JunkMate keeps it and why ("JunkMate keeps this: in an equipment set"), or where it stands ("JunkMate: sold at vendors; 1st to go if your bags fill").
+**Tooltips say what JunkMate does with an item.** Hover anything in your bags to see whether JunkMate leaves it alone and why ("JunkMate won't sell this: in an equipment set"), or where it stands ("JunkMate: sold at vendors; 1st to go if your bags fill").
 
 **Vendor prices on tooltips:** hover over any item to see what it sells for at a vendor, and for a stack what the whole stack is worth ("Vendor: 13c each, 20 for 2s 60c"). Items a vendor will not buy say so. Handy for deciding what to vendor, auction or mail to your bank alt. Forever's own tooltip already shows the sell price of the whole stack; there JunkMate adds only what one is worth ("Sell price each: 3c"), for stacks.
 

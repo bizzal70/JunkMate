@@ -287,7 +287,9 @@ end
 
 -- Gear with a special effect: a "Use:", "Equip:" or "Chance on hit:" line
 -- (Riding Gloves, a Carrot on a Stick, a fishing hat), or resistances.
--- The game's own words for these, so it works in every language.
+-- The game's own words for these, so it works in every language. Returns
+-- the reason, or nil. Armor comes from the game as "resistance 0"
+-- (RESISTANCE0_NAME): that's plain armor, not a resistance.
 local function HasEffect(item)
     local triggers = {}
     for _, word in ipairs({ ITEM_SPELL_TRIGGER_ONUSE or "Use:", ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:",
@@ -296,7 +298,7 @@ local function HasEffect(item)
     end
     for _, text in ipairs(TooltipLines(item.bag, item.slot)) do
         for _, word in ipairs(triggers) do
-            if text:sub(1, #word) == word then return true end
+            if text:sub(1, #word) == word then return "it has a special effect" end
         end
     end
     local getStats = (C_Item and C_Item.GetItemStats) or GetItemStats
@@ -304,11 +306,13 @@ local function HasEffect(item)
         local ok, stats = pcall(getStats, item.link)
         if ok and type(stats) == "table" then
             for key in pairs(stats) do
-                if type(key) == "string" and key:find("RESISTANCE", 1, true) then return true end
+                if type(key) == "string" and key:find("RESISTANCE", 1, true) and not key:find("RESISTANCE0", 1, true) then
+                    return "it has a resistance (fire, frost, nature, shadow or arcane)"
+                end
             end
         end
     end
-    return false
+    return nil
 end
 
 -- Every item in the player's equipment sets.
@@ -511,7 +515,8 @@ function ns.Survey(fresh)
             if facts.classID == WEAPON and facts.subclassID == FISHING_POLE then return nil, "a profession tool" end
             if inSets[item.itemID] then return nil, "in an equipment set" end
             if quality >= 2 and item.bound ~= true then return nil, "bind on equip, worth more than a vendor pays" end
-            if HasEffect(item) then return nil, "it has a special effect" end
+            local effect = HasEffect(item)
+            if effect then return nil, effect end
             if ns.IsUpgrade(facts, context) then return nil, "an upgrade for you" end
             item.wearable = ns.CanWear(facts, context)
             if item.wearable then
@@ -648,7 +653,7 @@ function ns.WhyLine(bag, slot, itemID)
         local text = ("%s to go if your bags fill (%s)"):format(Ordinal(item.rank), item.reason)
         return "JunkMate: " .. (sold and ("sold at vendors; " .. text) or text)
     elseif item.reason then
-        return "JunkMate keeps this: " .. item.reason
+        return "JunkMate won't sell this: " .. item.reason
     end
 end
 

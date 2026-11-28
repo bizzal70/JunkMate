@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.25.3
+
+- **Fixed: plain armor counted as "a special effect".** The game reports armor as resistance 0, which JunkMate took for a real resistance, so almost any armor was kept and labelled "it has a special effect". Only gear with a Use:, Equip: or Chance on hit: line, or a real fire, frost, nature, shadow or arcane resistance, is kept for that now (and the tooltip says which).
+- The tooltip line for items JunkMate leaves alone now reads "JunkMate won't sell this: ..." instead of "JunkMate keeps this: ...", which was unclear.
+
 ## 0.25.2
 
 - The ammo lines say "vendor" rather than "seller", like the rest of JunkMate ("the nearest ammo vendor").
