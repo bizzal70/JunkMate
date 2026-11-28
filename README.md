@@ -77,7 +77,9 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Show the minimap button | `/junkmate button` |
 | Offer to make room when loot won't fit | (options window) |
 | Restack when bags get nearly full | (options window) |
-| Tidy the bank when it opens | (options window), or `/junkmate bank` to run it now |
+| Restack the bank when it opens | (options window), or `/junkmate bank` to run it now |
+| Show the bank tidy panel at the bank | `/junkmate tidy on` / `off`; `/junkmate tidy` opens it now |
+| Warn when ammo runs low | `/junkmate ammo` (`/junkmate ammo 300` sets the level) |
 | Also sell outgrown food and gear you can't use | (options window) |
 | Say on tooltips what JunkMate does with an item | (options window) |
 

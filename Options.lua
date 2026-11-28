@@ -194,7 +194,7 @@ local function CreateWindow()
         function() return ns.db.restack end,
         function() ns.db.restack = not ns.db.restack end)
     CreateRow(window, -436, true,
-        function() return "Tidy the bank when it opens" end,
+        function() return "Restack the bank when it opens" end,
         function() return ns.db.bankTidy end,
         function() ns.db.bankTidy = not ns.db.bankTidy end)
     CreateRow(window, -464, true,
@@ -285,7 +285,7 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
-        function() return "Plan a bank tidy when the bank opens" end,
+        function() return "Show the bank tidy panel at the bank" end,
         function() return ns.db.bankPlan ~= false end,
         function() ns.db.bankPlan = ns.db.bankPlan == false end)
 
@@ -322,8 +322,8 @@ local function CreateWindow()
         [11] = { RIGHT, -194 }, -- restack
         [15] = { RIGHT, -222 }, -- open clams
         [12] = { RIGHT, -250 }, -- tidy the bank
-        [26] = { RIGHT, -278 }, -- warn when ammo runs low
-        [27] = { RIGHT, -306 }, -- plan a bank tidy
+        [27] = { RIGHT, -278 }, -- show the bank tidy panel
+        [26] = { RIGHT, -306 }, -- warn when ammo runs low
         [8] = { RIGHT, -356 },  -- vendor prices on tooltips
         [22] = { RIGHT, -384 }, -- auction prices on tooltips
         [23] = { RIGHT, -412 }, -- read the auction house when it opens
