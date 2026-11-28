@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.23.3
+
+- **Less lag when the auction house opens:** reading every listing now happens once per read (the game can announce the list more than once, which started extra reads), wastes nothing per listing, and stops each frame after a few milliseconds so the game stays smooth however busy the auction house is.
+
 ## 0.23.2
 
 - The make-room window's footer speaks to mouse players in mouse terms ("Click Destroy, Not this one or Keep always") and shows the controller buttons only once you use a controller.

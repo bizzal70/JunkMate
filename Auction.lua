@@ -18,10 +18,10 @@ local addonName, ns = ...
 -- adding only its "Worth most" line.
 
 local SCAN_WAIT = 15 * 60   -- the game's limit between full reads
-local CHUNK = 500           -- listings read per frame, so a big read doesn't stall the game
+local BUDGET_MS = 6         -- reading listings stops for the frame after this long, so it never stalls the game
 local AH_CUT = 0.05         -- the auction house keeps 5% of a sale
 
-local scanning = false
+local scanning, reading = false, false
 
 local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
@@ -84,21 +84,32 @@ function ns.AuctionatorLoaded()
 end
 
 -- Reads every listing the game sent after ReplicateItems, a chunk a frame.
+local function Clock()
+    return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0
+end
+
 local function ReadReplicate()
     local total = C_AuctionHouse.GetNumReplicateItems()
-    if not Usable(total) or type(total) ~= "number" then scanning = false; return end
+    if not Usable(total) or type(total) ~= "number" then scanning, reading = false, false; return end
     local low, index = {}, 0
+    local get = C_AuctionHouse.GetReplicateItemInfo
     local function Step()
-        local last = math.min(total - 1, index + CHUNK - 1)
-        for i = index, last do
-            local ok, itemID, each = pcall(function() return Listing(C_AuctionHouse.GetReplicateItemInfo(i)) end)
-            if ok then Note(low, itemID, each) end
+        local started = Clock()
+        while index < total do
+            -- count is the 3rd value, the buyout the 10th, the item ID the 17th;
+            -- read straight off the call, with no function made per listing.
+            local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(get, index)
+            if ok and type(count) == "number" and count > 0 and type(buyout) == "number" and buyout > 0
+                    and Usable(count) and Usable(buyout) and Usable(itemID) then
+                Note(low, itemID, buyout / count)
+            end
+            index = index + 1
+            if index % 50 == 0 and Clock() - started > BUDGET_MS then break end
         end
-        index = last + 1
         if index < total then
             C_Timer.After(0, Step)
         else
-            scanning = false
+            scanning, reading = false, false
             local count = Keep(low)
             ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count))
         end
@@ -300,9 +311,11 @@ frame:SetScript("OnEvent", function(_, event)
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.auctionOpen = false
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
-        if scanning then
+        -- The game can say this more than once for one read: read it once.
+        if scanning and not reading then
+            reading = true
             local ok = pcall(ReadReplicate)
-            if not ok then scanning = false end
+            if not ok then scanning, reading = false, false end
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         pcall(NoteList)
