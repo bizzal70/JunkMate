@@ -15,7 +15,8 @@ local addonName, ns = ...
 -- JunkMate isn't sure about, stay where they are.
 
 local MOVE_INTERVAL = 0.2
-local ROW_HEIGHT, ROWS, WIDTH = 20, 14, 430
+local ROW_HEIGHT, ROWS, WIDTH = 20, 12, 430
+local INFO_HEIGHT = 112      -- the "what JunkMate sees" part at the top
 local FIRST_BAG, LAST_BAG = 0, 4
 
 local GROUPS = {
@@ -68,7 +69,7 @@ local function Decide(item)
             return "vendor", "none of your characters uses it, and the auction house pays no more than a vendor",
                 facts.price * count, true
         end
-        return nil
+        return "unpriced"
     end
     if reason == "a recipe" then return "bank", "a recipe" end
     if reason:find("^bind on equip") then
@@ -80,14 +81,34 @@ end
 
 -- The plan: a list of { item, group, why, worth, move ("toBank", "toBags"
 -- or nil), mark, alt, on }, sorted by group. Only lines with something to
--- do: a move, or marking for sale.
+-- do: a move, or marking for sale. Also what it saw, for the top of the
+-- window: { bankUsed, bankSlots, auction = { n, value }, vendor = { n,
+-- value }, disenchant, alts = { name = n }, unpriced }, bags and bank
+-- together, moves or not.
 function ns.TidyPlan()
-    local bankItems = ns.ContainerItems(ns.BankContainers())
+    local containers = ns.BankContainers()
+    local bankItems = ns.ContainerItems(containers)
     for _, item in ipairs(bankItems) do item.inBank = true end
+    local stats = { bankUsed = #bankItems, bankSlots = 0, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
+        disenchant = 0, alts = {}, unpriced = 0 }
+    for _, bag in ipairs(containers) do
+        local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
+        stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
+    end
     local survey = ns.Survey(true, bankItems)
     local rows = {}
     for _, item in pairs(survey.bySlot) do
         local group, why, worth, mark, alt = Decide(item)
+        if group == "auction" or group == "vendor" then
+            stats[group].n, stats[group].value = stats[group].n + 1, stats[group].value + (worth or 0)
+        elseif group == "disenchant" then
+            stats.disenchant = stats.disenchant + 1
+        elseif group == "alt" and alt then
+            stats.alts[alt.name] = (stats.alts[alt.name] or 0) + 1
+        elseif group == "unpriced" then
+            stats.unpriced = stats.unpriced + 1
+            group = nil
+        end
         if group then
             local move
             if group == "bank" then
@@ -109,7 +130,7 @@ function ns.TidyPlan()
         if a.item.bag ~= b.item.bag then return a.item.bag < b.item.bag end
         return a.item.slot < b.item.slot
     end)
-    return rows
+    return rows, stats
 end
 
 local function FreeSlots(bags)
@@ -123,6 +144,71 @@ local function FreeSlots(bags)
 end
 local BAG_IDS = {}
 for bag = FIRST_BAG, LAST_BAG do BAG_IDS[#BAG_IDS + 1] = bag end
+
+local function Money(copper) return ns.MoneyText and ns.MoneyText(copper) or ns.Money(copper) end
+
+-- What JunkMate sees, in a few plain lines with advice: { text, r, g, b }.
+function ns.TidyInsights(stats, moves)
+    local lines = {}
+    local function Add(text, r, g, b) lines[#lines + 1] = { text, r or 0.85, g or 0.85, b or 0.85 } end
+    local WARN, GOOD = { 1, 0.75, 0.3 }, { 0.45, 0.9, 0.45 }
+    local db = ns.db
+    -- Space.
+    local free = FreeSlots(BAG_IDS)
+    local bankFree = stats.bankSlots - stats.bankUsed
+    local tight = (stats.bankSlots > 0 and bankFree <= math.max(2, stats.bankSlots * 0.1)) or free <= 2
+    local space = ("Bank: %d of %d slots used.  Bags: %d free."):format(stats.bankUsed, stats.bankSlots, free)
+    if tight then Add(space, WARN[1], WARN[2], WARN[3]) else Add(space) end
+    -- Who JunkMate knows here, and what it still has to learn.
+    local _, _, realm = ns.MyCharacter()
+    local names, professions = {}, {}
+    for _, record in pairs(db and db.chars or {}) do
+        if record.realm == realm then
+            local list = {}
+            for _, profession in ipairs(record.professions or {}) do
+                list[#list + 1] = profession.name
+                professions[profession.name] = true
+            end
+            names[#names + 1] = record.name .. (#list > 0 and (" (" .. table.concat(list, ", ") .. ")") or " (no crafting)")
+        end
+    end
+    table.sort(names)
+    if #names <= 1 then
+        Add("Only this character is known so far. Log in once on each of your others, so JunkMate knows what they craft.",
+            WARN[1], WARN[2], WARN[3])
+    else
+        Add("Your characters here: " .. table.concat(names, "; ") .. ".")
+    end
+    local read = {}
+    for _, uses in pairs(db and db.reagentUse or {}) do
+        for name in pairs(uses) do read[name] = true end
+    end
+    local unread = {}
+    for name in pairs(professions) do if not read[name] then unread[#unread + 1] = name end end
+    table.sort(unread)
+    if #unread > 0 then
+        Add(("Open the %s window once (on whoever has it): JunkMate then knows exactly which materials it uses. Until then it goes by the kind of material."):format(
+            table.concat(unread, ", ")), WARN[1], WARN[2], WARN[3])
+    end
+    -- Worth.
+    local sell = {}
+    if stats.auction.n > 0 then sell[#sell + 1] = ("%d for the auction house (about %s)"):format(stats.auction.n, Money(stats.auction.value)) end
+    if stats.vendor.n > 0 then sell[#sell + 1] = ("%d for a vendor (about %s)"):format(stats.vendor.n, Money(stats.vendor.value)) end
+    if stats.disenchant > 0 then sell[#sell + 1] = ("%d to disenchant"):format(stats.disenchant) end
+    if #sell > 0 then Add("To sell: " .. table.concat(sell, ", ") .. ".") end
+    local alts = {}
+    for name, n in pairs(stats.alts) do alts[#alts + 1] = ("%s %d"):format(name, n) end
+    table.sort(alts)
+    if #alts > 0 then Add("Materials your alts need: " .. table.concat(alts, ", ") .. ". Mail them from a mailbox (JunkMate fills the mail).") end
+    if stats.unpriced > 0 then
+        Add(("%d stack%s of materials none of your characters uses %s no auction price yet. Open the auction house once and JunkMate can judge them."):format(
+            stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "has" or "have"), WARN[1], WARN[2], WARN[3])
+    end
+    if (moves or 0) == 0 then
+        Add("Nothing to move right now: your bags and bank are in order.", GOOD[1], GOOD[2], GOOD[3])
+    end
+    return lines
+end
 
 ----------------------------------------------------------------------------
 -- Doing it
@@ -212,13 +298,17 @@ end
 -- The window
 ----------------------------------------------------------------------------
 
-local window, rows, plan, offset, summary, goButton
+local window, rows, plan, offset, summary, goButton, info, emptyText, stats
 local display = {}
-
-local function Money(copper) return ns.MoneyText and ns.MoneyText(copper) or ns.Money(copper) end
 
 local function Refresh()
     if not window then return end
+    local lines = {}
+    for _, line in ipairs(ns.TidyInsights(stats, #(plan or {}))) do
+        lines[#lines + 1] = ("|cff%02x%02x%02x- %s|r"):format(line[2] * 255, line[3] * 255, line[4] * 255, line[1])
+    end
+    info:SetText(table.concat(lines, "\n"))
+    emptyText:SetShown(#(plan or {}) == 0)
     display = {}
     local counts, worth = {}, {}
     for _, row in ipairs(plan or {}) do
@@ -274,7 +364,7 @@ local function Refresh()
     local free = FreeSlots(BAG_IDS)
     summary:SetText(("%d to move. Your bags have %d free slot%s%s."):format(moves, free, free == 1 and "" or "s",
         toBags > free and (" |cffff8040(not enough for all %d coming out of the bank)|r"):format(toBags) or ""))
-    goButton:SetAlpha(ns.TidyBusy() and 0.4 or 1)
+    goButton:SetAlpha((ns.TidyBusy() or moves == 0) and 0.4 or 1)
 end
 ns.RefreshTidyWindow = Refresh
 
@@ -295,7 +385,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", "JunkMateTidy", UIParent)
-    window:SetSize(WIDTH, 74 + ROWS * ROW_HEIGHT + 56)
+    window:SetSize(WIDTH, 38 + INFO_HEIGHT + 30 + ROWS * ROW_HEIGHT + 56)
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
     window:EnableMouse(true)
@@ -325,17 +415,38 @@ local function CreateWindow()
     closeLabel:SetText("x")
     close:SetScript("OnClick", function() window:Hide() end)
 
+    -- What JunkMate sees, and what it suggests.
+    local seen = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    seen:SetPoint("TOPLEFT", 14, -38)
+    seen:SetText("What JunkMate sees")
+    info = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    info:SetPoint("TOPLEFT", 14, -56)
+    info:SetWidth(WIDTH - 28)
+    info:SetJustifyH("LEFT")
+    info:SetJustifyV("TOP")
+    info:SetHeight(INFO_HEIGHT - 18)
+    info:SetSpacing(2)
+    local divider = window:CreateTexture(nil, "ARTWORK")
+    divider:SetColorTexture(0.85, 0.63, 0.40, 0.35)
+    divider:SetHeight(1)
+    divider:SetPoint("TOPLEFT", 12, -38 - INFO_HEIGHT)
+    divider:SetPoint("TOPRIGHT", -12, -38 - INFO_HEIGHT)
     local intro = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    intro:SetPoint("TOPLEFT", 14, -38)
+    intro:SetPoint("TOPLEFT", 14, -38 - INFO_HEIGHT - 8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Nothing moves until you press Tidy now. Click a line to leave it out; hover it for why.")
+    intro:SetText("The plan: nothing moves until you press Tidy now. Click a line to leave it out; hover it for why.")
+    emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    emptyText:SetPoint("TOP", 0, -38 - INFO_HEIGHT - 60)
+    emptyText:SetWidth(WIDTH - 60)
+    emptyText:SetText("Nothing to move right now.")
+    emptyText:Hide()
 
     rows = {}
     for i = 1, ROWS do
         local line = CreateFrame("Button", nil, window)
         line:SetSize(WIDTH - 24, ROW_HEIGHT)
-        line:SetPoint("TOPLEFT", 12, -60 - (i - 1) * ROW_HEIGHT)
+        line:SetPoint("TOPLEFT", 12, -38 - INFO_HEIGHT - 26 - (i - 1) * ROW_HEIGHT)
         local hover = line:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints()
         hover:SetColorTexture(1, 1, 1, 0.06)
@@ -398,8 +509,8 @@ local function CreateWindow()
     goButton = Button(window, "Tidy now", 110, function()
         if ns.TidyBusy() then return end
         if ns.RunTidy(plan, function()
-            plan = ns.TidyPlan()
-            if #plan == 0 then window:Hide() else Refresh() end
+            plan, stats = ns.TidyPlan()
+            Refresh()
         end) then Refresh() end
     end)
     goButton:SetPoint("BOTTOMRIGHT", -14, 12)
@@ -414,18 +525,10 @@ function ns.ShowTidy(byHand)
         if byHand then ns.Print("Open your bank first.") end
         return false
     end
-    plan = ns.TidyPlan()
+    plan, stats = ns.TidyPlan()
     if ns.UpdateTidyButton then ns.UpdateTidyButton(#plan) end
-    if #plan == 0 then
-        if window then window:Hide() end
-        if byHand then
-            local db, known = ns.db, 0
-            for _ in pairs(db and db.chars or {}) do known = known + 1 end
-            ns.Print("The bank tidy has nothing to move: everything is where it should be." .. (known <= 1 and
-                " Tip: log in once on each of your characters, and open each profession's window once, so JunkMate knows what everyone uses." or ""))
-        end
-        return false
-    end
+    -- Shown even with nothing to move: it says what it saw and suggests
+    -- what to do, rather than staying silent.
     if not window then CreateWindow() end
     offset = 0
     window:ClearAllPoints()

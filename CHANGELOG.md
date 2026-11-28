@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.28.0
+
+- **"What JunkMate sees" at the top of the bank tidy:** how full the bank and bags are; which of your characters (and their professions) JunkMate knows on this realm; what's worth selling and roughly for how much (auction house, vendor, disenchanting); what your alts need; and plain advice where it would help, such as "log in once on each of your others", "open the Tailoring window once" or "open the auction house once and JunkMate can judge 8 stacks". Warnings in orange, good news in green.
+- The window now opens beside the bank every time (unless you turn the plan off), even when there's nothing to move: it says so instead of staying silent.
+
 ## 0.27.2
 
 - If the bank tidy ever can't make its plan, it says why in chat instead of doing nothing silently.

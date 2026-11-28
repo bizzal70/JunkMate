@@ -2254,6 +2254,12 @@ do
 
     -- Nothing marked to sell without a known auction price.
     store.prices[2589], store.seen[2589] = nil, nil
+    local _, unpricedStats = ns.TidyPlan()
+    local advice = {}
+    for _, line in ipairs(ns.TidyInsights(unpricedStats, 0)) do advice[#advice + 1] = line[1] end
+    advice = table.concat(advice, " | ")
+    check(advice:find("1 stack of materials none of your characters uses has no auction price yet", 1, true)
+        and advice:find("Nothing to move right now", 1, true), "and suggests what to do, even with nothing to move: " .. advice)
     local unpriced = true
     for _, row in ipairs(ns.TidyPlan()) do if row.item.itemID == 2589 then unpriced = false end end
     check(unpriced, "with no auction price yet, materials nobody uses stay put")
@@ -2263,6 +2269,13 @@ do
     ns.ShowTidy(true)
     local window = ns.TidyWindow()
     check(window and window:IsShown(), "the plan opens beside the bank")
+    local _, seenStats = ns.TidyPlan()
+    local insight = {}
+    for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end
+    insight = table.concat(insight, " | ")
+    check(insight:find("Bank: 4 of 10 slots used", 1, true) and insight:find("Your characters here: Bizzaal (Tailoring); Hordey (Blacksmithing); Shannizz (Alchemy).", 1, true)
+        and insight:find("Open the Alchemy, Tailoring window once", 1, true) == nil and insight:find("Materials your alts need: Shannizz 1", 1, true)
+        and insight:find("To sell:", 1, true), "the window says what JunkMate sees: " .. insight)
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())
     check(ns.TidyButton():IsShown() and ns.TidyButton().label:GetText() == "JunkMate: tidy (" .. #ns.CurrentTidyPlan() .. ")",
