@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.24.0
+
+- **Tidier price lines on tooltips:** Auction and Disenchant now read like the game's own lines, the label on the left and the worth on the right, so the tooltip stays narrow. Disenchant names just the main material ("mostly Strange Dust"); hold Shift to see every material and how many.
+- **One short verdict:** "Worth most: disenchanting it." is now a green "Best: disenchant it", "Best: sell at the auction house" or "Best: sell to a vendor". When disenchanting pays most but your character isn't an enchanter, it says "(needs an enchanter)".
+- **No more mixed messages:** a bind-on-equip item JunkMate won't sell now says it's "worth more than a vendor pays", instead of "worth more at the auction house" right under a line saying disenchanting pays more.
+
 ## 0.23.5
 
 - **Prices stay fresh while you shop:** with the auction house left open, JunkMate reads it again by itself as soon as the game allows (every 15 minutes), quietly, without lines in chat.

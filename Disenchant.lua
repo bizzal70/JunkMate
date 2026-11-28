@@ -143,10 +143,10 @@ local function Amount(result)
     return ("%s %d-%d"):format(name, result[2], result[3])
 end
 
--- The tooltip line: text, or nil for an item that can't be disenchanted.
-function ns.DisenchantLine(itemID)
-    local value, results = ns.DisenchantValue(itemID)
-    results = results or ns.DisenchantResults(itemID)
+-- The full list of what it turns into: "Strange Dust 4-6, sometimes
+-- Lesser Astral Essence or Small Glimmering Shard".
+function ns.DisenchantDetail(itemID)
+    local results = ns.DisenchantResults(itemID)
     if not results then return nil end
     local parts = { Amount(results[1]) }
     if results[2] then
@@ -154,9 +154,24 @@ function ns.DisenchantLine(itemID)
         for i = 2, #results do others[#others + 1] = ns.MaterialName(results[i][1]) end
         parts[#parts + 1] = "sometimes " .. table.concat(others, " or ")
     end
-    local what = table.concat(parts, ", ")
-    if value then
-        return "Disenchant: about " .. ns.MoneyText(value) .. "  |cff999999(" .. what .. ")|r", value
+    return table.concat(parts, ", ")
+end
+
+-- The tooltip line, kept short: a label naming the main material ("mostly
+-- Strange Dust"), the worth for the right-hand side, and the worth in
+-- copper (nil without prices); nil for an item that can't be disenchanted.
+-- Holding Shift shows every material instead.
+function ns.DisenchantLine(itemID)
+    local value, results = ns.DisenchantValue(itemID)
+    results = results or ns.DisenchantResults(itemID)
+    if not results then return nil end
+    local what
+    if IsShiftKeyDown and IsShiftKeyDown() then
+        what = ns.DisenchantDetail(itemID)
+    else
+        what = (results[2] and "mostly " or "") .. ns.MaterialName(results[1][1])
     end
-    return "Disenchant: " .. what .. "  |cff999999(no auction price for it yet)|r"
+    local label = "Disenchant  |cff999999" .. what .. "|r"
+    if value then return label, "about " .. ns.MoneyText(value), value end
+    return label, "|cff999999no price yet|r", nil
 end

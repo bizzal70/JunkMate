@@ -510,7 +510,7 @@ function ns.Survey(fresh)
         if facts.classID == WEAPON or facts.classID == ARMOR then
             if facts.classID == WEAPON and facts.subclassID == FISHING_POLE then return nil, "a profession tool" end
             if inSets[item.itemID] then return nil, "in an equipment set" end
-            if quality >= 2 and item.bound ~= true then return nil, "bind on equip, worth more at the auction house" end
+            if quality >= 2 and item.bound ~= true then return nil, "bind on equip, worth more than a vendor pays" end
             if HasEffect(item) then return nil, "it has a special effect" end
             if ns.IsUpgrade(facts, context) then return nil, "an upgrade for you" end
             item.wearable = ns.CanWear(facts, context)

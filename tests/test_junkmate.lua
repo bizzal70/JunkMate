@@ -294,6 +294,7 @@ end
 Fire("PLAYER_LOGIN")
 local lines = {}
 rawset(GameTooltip, "AddLine", function(_, text) lines[#lines + 1] = text end)
+rawset(GameTooltip, "AddDoubleLine", function(_, left, right) lines[#lines + 1] = left .. " = " .. right end)
 local owner = {}
 rawset(GameTooltip, "GetOwner", function() return owner end)
 local function Hover(id, count, data)
@@ -348,17 +349,17 @@ do
     Fire("REPLICATE_ITEM_LIST_UPDATE")
     Run()
     check(PRINTED[#PRINTED]:find("Auction prices read: 1202 items", 1, true), "every listing is read, a chunk at a time: " .. PRINTED[#PRINTED])
-    check(Hover(2589, 20):find("Auction: 80c each, 20 for 16s  |cff999999(today)|r", 1, true),
+    check(Hover(2589, 20):find("Auction  |cff999999today|r = 80c each, 20 for 16s", 1, true),
         "a tooltip shows the lowest buyout each, the stack's worth and how old the price is: " .. Hover(2589, 20))
-    check(Hover(6948, 1):find("Auction: 10c each", 1, true), "even for an item vendors won't buy")
+    check(Hover(6948, 1):find("= 10c each", 1, true), "even for an item vendors won't buy")
     PRICES[9001] = 6000
-    check(Hover(9001, 1):find("Worth most: selling it to a vendor.", 1, true), "it says when a vendor pays more, after the auction house's cut")
-    check(Hover(2589, 1):find("Worth most: selling it at the auction house", 1, true), "and when the auction house does")
-    check(not Hover(2589, 1, { id = 2589, lines = { { leftText = "Soulbound" } } }):find("Worth most", 1, true),
+    check(Hover(9001, 1):find("Best: sell to a vendor", 1, true), "it says when a vendor pays more, after the auction house's cut")
+    check(Hover(2589, 1):find("Best: sell at the auction house  |cff999999(after its 5% cut)|r", 1, true), "and when the auction house does")
+    check(not Hover(2589, 1, { id = 2589, lines = { { leftText = "Soulbound" } } }):find("Best:", 1, true),
         "a soulbound item isn't offered the auction house")
     Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     PRICES[4306] = 150
-    check(Hover(4306, 1):find("Auction: 2s 50c each", 1, true), "searches at the auction house are noted too: " .. Hover(4306, 1))
+    check(Hover(4306, 1):find("= 2s 50c each", 1, true), "searches at the auction house are noted too: " .. Hover(4306, 1))
     clock = clock + 600
     SlashCmdList.JUNKMATE("scan")
     check(asked == 1 and PRINTED[#PRINTED]:find("one full read every 15 minutes; the next in 5 min", 1, true),
@@ -375,7 +376,7 @@ do
     check(#PRINTED == said and not JunkMateScan.reading and JunkMateScan.finished == clock,
         "saying nothing in chat (the AuctionMate window shows it)")
     clock = clock + 3 * 86400
-    check(Hover(2589, 1):find("(3 days ago)", 1, true), "an old price says how old")
+    check(Hover(2589, 1):find("3 days ago|r", 1, true), "an old price says how old")
     Fire("AUCTION_HOUSE_CLOSED")
     AuctionHouseFrame:Hide()
     -- Auctionator: its prices fill in what JunkMate hasn't seen, and the
@@ -386,7 +387,7 @@ do
     } } }
     PRICES[2770] = 5
     check(not Hover(2770, 1):find("Auction:", 1, true), "with Auctionator installed, its tooltip lines are left to it: " .. Hover(2770, 1))
-    check(Hover(2770, 1):find("Worth most: selling it at the auction house", 1, true) and ns.AuctionPrice(2770) == 900,
+    check(Hover(2770, 1):find("Best: sell at the auction house", 1, true) and ns.AuctionPrice(2770) == 900,
         "but Worth most uses Auctionator's prices")
     local priceBefore = ns.AuctionStore().prices[4306]
     C_AuctionHouse.GetBrowseResults = function() return { { itemKey = { itemID = 4306 }, minPrice = 1 } } end
@@ -432,15 +433,25 @@ do
     check(r[1][1] == 10998 and r[1][4] == 0.75, "a green weapon mostly essence")
     check(ns.DisenchantResults(7002)[1][1] == 11138 and ns.DisenchantResults(7004)[1][1] == 20725, "blue gear a shard, purple Nexus Crystals")
     check(ns.DisenchantResults(7003) == nil and ns.DisenchantResults(2589) == nil, "shirts and things that aren't gear can't be disenchanted")
-    check(Hover(7000, 1):find("Disenchant: Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard  |cff999999(no auction price for it yet)|r", 1, true),
+    check(Hover(7000, 1):find("Disenchant  |cff999999mostly Strange Dust|r = |cff999999no price yet|r", 1, true),
         "without auction prices for the materials it names them only: " .. Hover(7000, 1))
     local store = ns.AuctionStore()
     store.prices[10940], store.prices[10998] = 100, 1000
-    check(Hover(7000, 1):find("Disenchant: about 6s  ", 1, true), "with prices for the likely ones it gives the worth: " .. Hover(7000, 1))
+    check(Hover(7000, 1):find("mostly Strange Dust|r = about 6s", 1, true), "with prices for the likely ones it gives the worth: " .. Hover(7000, 1))
     store.prices[10978] = 800
     -- 0.75*5*100 + 0.15*1.5*1000 + 0.10*800 = 375 + 225 + 80 = 680
-    check(Hover(7000, 1):find("Disenchant: about 6s 80c", 1, true) and Hover(7000, 1):find("Worth most: disenchanting it.", 1, true),
+    check(Hover(7000, 1):find("= about 6s 80c", 1, true) and Hover(7000, 1):find("Best: disenchant it  |cff999999(needs an enchanter)|r", 1, true),
         "and says when disenchanting pays most: " .. Hover(7000, 1))
+    local realKnown = IsPlayerSpell
+    IsPlayerSpell = function(id) return id == 13262 end
+    check(Hover(7000, 1):find("Best: disenchant it", 1, true) and not Hover(7000, 1):find("needs an enchanter", 1, true),
+        "an enchanter isn't told it needs one")
+    IsPlayerSpell = realKnown
+    local realShift = IsShiftKeyDown
+    IsShiftKeyDown = function() return true end
+    check(Hover(7000, 1):find("Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard", 1, true),
+        "holding Shift lists every material")
+    IsShiftKeyDown = realShift
     SlashCmdList.JUNKMATE("disenchant")
     check(not Hover(7000, 1):find("Disenchant", 1, true), "/junkmate disenchant turns it off")
     SlashCmdList.JUNKMATE("disenchant")

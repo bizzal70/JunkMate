@@ -248,19 +248,32 @@ function ns.Ago(seconds)
     return days .. " days ago"
 end
 
--- The auction line for an item and a stack of `count`, or nil when no
+-- The auction line for an item and a stack of `count`, as a label (with
+-- how old the price is) and a value for the right-hand side, or nil when no
 -- price is known.
 function ns.AuctionLines(itemID, count)
     local each, age, source = ns.AuctionPrice(itemID)
     if not each then return nil end
-    local text = "Auction: " .. ns.MoneyText(each) .. " each"
+    local value = ns.MoneyText(each) .. " each"
     if type(count) == "number" and count > 1 then
-        text = text .. (", %d for %s"):format(count, ns.MoneyText(each * count))
+        value = value .. (", %d for %s"):format(count, ns.MoneyText(each * count))
     end
     local when = ns.Ago(age)
     local note = when and (source == "Auctionator" and (when .. ", Auctionator") or when) or (source == "Auctionator" and "Auctionator")
-    if note then text = text .. "  |cff999999(" .. note .. ")|r" end
-    return text
+    return "Auction" .. (note and ("  |cff999999" .. note .. "|r") or ""), value
+end
+
+-- Whether this character can disenchant (knows Enchanting's Disenchant).
+function ns.CanDisenchant()
+    if IsPlayerSpell then
+        local ok, known = pcall(IsPlayerSpell, 13262)
+        if ok and known then return true end
+    end
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, "Disenchant")
+        if ok and type(info) == "table" then return true end
+    end
+    return false
 end
 
 -- Whether the tooltip says the item is soulbound (it can't be auctioned).
@@ -274,20 +287,23 @@ end
 ns.TooltipSoulbound = Soulbound
 
 -- Which pays most for one of an item: a vendor, the auction house (after
--- its cut; not for soulbound items) or disenchanting. A line saying so,
--- or nil with fewer than two known, or when two are within a tenth of
+-- its cut; not for soulbound items) or disenchanting. A short line saying
+-- so, or nil with fewer than two known, or when two are within a tenth of
 -- each other (too close to call on rough prices).
 function ns.BestUse(itemID, soulbound, disenchantValue)
     local options = {}
     local vendor = ns.SellPrice and ns.SellPrice(itemID)
-    if vendor and vendor > 0 then options[#options + 1] = { vendor, "selling it to a vendor" } end
+    if vendor and vendor > 0 then options[#options + 1] = { vendor, "sell to a vendor" } end
     local each = not soulbound and ns.db.auctionTooltip and ns.AuctionPrice(itemID)
-    if each then options[#options + 1] = { each * (1 - AH_CUT), "selling it at the auction house (after its 5% cut)" } end
-    if disenchantValue and disenchantValue > 0 then options[#options + 1] = { disenchantValue, "disenchanting it" } end
+    if each then options[#options + 1] = { each * (1 - AH_CUT), "sell at the auction house", "  |cff999999(after its 5% cut)|r" } end
+    if disenchantValue and disenchantValue > 0 then
+        options[#options + 1] = { disenchantValue, "disenchant it",
+            not ns.CanDisenchant() and "  |cff999999(needs an enchanter)|r" or nil }
+    end
     if #options < 2 then return nil end
     table.sort(options, function(a, b) return a[1] > b[1] end)
     if options[1][1] < options[2][1] * 1.1 then return nil end
-    return "Worth most: " .. options[1][2] .. "."
+    return "Best: " .. options[1][2] .. (options[1][3] or "")
 end
 
 function ns.AddAuctionPrice(tooltip, data)
@@ -297,21 +313,23 @@ function ns.AddAuctionPrice(tooltip, data)
     local added, disenchantValue = false, nil
     -- Auctionator puts its own auction and disenchant lines on tooltips.
     local auctionator = ns.AuctionatorLoaded()
+    -- Label on the left, worth on the right (like the game's own lines),
+    -- then one short verdict: the tooltip stays narrow.
     if ns.db.auctionTooltip and not auctionator then
-        local text = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip))
-        if text then tooltip:AddLine(text, 1, 0.82, 0.4); added = true end
+        local label, value = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip))
+        if label then tooltip:AddDoubleLine(label, value, 1, 0.82, 0.4, 1, 1, 1); added = true end
     end
     if ns.db.disenchantTooltip and ns.DisenchantLine then
         if auctionator then
             disenchantValue = ns.DisenchantValue(itemID)
         else
-            local text, value = ns.DisenchantLine(itemID)
-            if text then tooltip:AddLine(text, 0.75, 0.6, 1); added = true; disenchantValue = value end
+            local label, value, worth = ns.DisenchantLine(itemID)
+            if label then tooltip:AddDoubleLine(label, value, 0.75, 0.6, 1, 1, 1, 1); added = true; disenchantValue = worth end
         end
     end
     if ns.db.auctionTooltip or ns.db.disenchantTooltip then
         local best = ns.BestUse(itemID, Soulbound(data), disenchantValue)
-        if best then tooltip:AddLine(best, 0.6, 0.85, 0.6, true); added = true end
+        if best then tooltip:AddLine(best, 0.4, 0.9, 0.4); added = true end
     end
     if added then tooltip:Show() end
 end
