@@ -207,9 +207,10 @@ function ns.TidyInsights(stats, moves)
             elsewhere = elsewhere + 1
         end
     end
-    local away = elsewhere > 0 and (" (%d more on other realms)"):format(elsewhere) or ""
+    -- Other realms don't matter: nothing crosses realms in Forever.
+    local away = ""
     if #here <= 1 then
-        Add(("Only this character is known on this realm%s. Log in once on each of your others here, so JunkMate knows what they craft (banks and mail don't cross realms)."):format(away),
+        Add(("Only this character is known here%s. Log in once on each of your others on this realm, so JunkMate knows what they craft."):format(away),
             WARN[1], WARN[2], WARN[3])
     else
         local crafters, everyday = {}, {}
@@ -521,7 +522,6 @@ local function CreateWindow()
             GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.professions, 1, 1, 1, 0.8, 0.8, 0.8)
         end
         if #list == 0 then GameTooltip:AddLine("None known yet.", 0.7, 0.7, 0.7) end
-        GameTooltip:AddLine("Banks and mail don't cross realms, so only these count here.", 0.6, 0.6, 0.6, true)
         GameTooltip:Show()
     end)
     infoHover:SetScript("OnLeave", function() GameTooltip:Hide() end)

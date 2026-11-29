@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.29.6
+
+- The bank tidy no longer mentions characters on other realms: nothing crosses realms in Forever, so only this realm's characters are shown.
+
 ## 0.29.5
 
 - **Your characters, at a glance:** instead of every character and every profession in one long line, the bank tidy says how many characters you have here and who crafts what ("Crafters: Bizzaal (Blacksmithing), Shannbizz (you: Enchanting, Tailoring)"), with Cooking and First Aid as a count ("Cooking all, First Aid 9 of 10"). Hover it for everyone, with their profession levels.
