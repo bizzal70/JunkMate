@@ -2404,6 +2404,7 @@ do
     SendMail = function(to, subject) sent = { to = to, subject = subject } end
     SendMailFrame = CreateFrame("Frame"); SendMailFrame:Hide()
     check(not ns.SendMailTo(list[1]) and not sent, "Send needs the Send Mail tab open (JunkMate doesn't click the game's tabs)")
+    check(not ns.MailSendReady(), "and the panel's Send buttons are greyed out until then")
     SendMailFrame:Show()
     list[1].fullName = "Shannizz Wolfbane"
     check(ns.SendMailTo(list[1]) and #attached == 1 and sent.to == "Shannizz Wolfbane" and sent.subject == "Alchemy materials",

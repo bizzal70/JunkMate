@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.32.1
+
+- **Safer mail panel:** its Send buttons are greyed out until you're on the Send Mail tab (and during combat), with a line saying what to do, so a press can never land where the game would block it. JunkMate never types into the game's mail window.
+- The panel's title and hint no longer overlap, and it's as wide as AltGlance's "Send materials" panel when it sits under it.
+
 ## 0.32.0
 
 - **Mailing your alts works the way AltGlance does on Forever:** the "for your alts" panel at the mailbox now has a **Send** button that attaches up to 12 stacks and sends the mail itself, to the alt's full name (Forever characters have last names, and first names aren't unique). Before, "Fill mail" typed into the game's mail window, which in Forever marks it as touched by an addon so the game's own Send was blocked. Open the Send Mail tab, then press Send; press again for the next mail.

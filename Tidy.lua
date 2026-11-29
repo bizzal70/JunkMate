@@ -832,8 +832,9 @@ local function Attached()
 end
 
 function ns.SendMailTo(entry)
-    if not (SendMailFrame and SendMailFrame.IsShown and SendMailFrame:IsShown()) then
-        ns.Print("Open the mailbox's Send Mail tab first, then press Send again.")
+    local ready, hint = ns.MailSendReady()
+    if not ready then
+        ns.Print(hint)
         return false
     end
     if Attached() > 0 then
@@ -892,10 +893,21 @@ local function UpdateMailPanel()
         local title = mailPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOPLEFT", 10, -8)
         title:SetText("JunkMate: for your alts")
-        local how = mailPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        how:SetPoint("TOPRIGHT", -10, -10)
-        how:SetText("Send Mail tab, then Send")
+        -- What to do, on its own line under the title.
+        mailPanel.how = mailPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        mailPanel.how:SetPoint("TOPLEFT", 10, -26)
+        mailPanel.how:SetJustifyH("LEFT")
         mailPanel.title = title
+        -- Keeps the Send buttons honest as you switch tabs: they only work
+        -- on the Send Mail tab and out of combat, so a press can never land
+        -- where the game would block it.
+        local waited = 0
+        mailPanel:SetScript("OnUpdate", function(_, elapsed)
+            waited = waited + elapsed
+            if waited < 0.25 then return end
+            waited = 0
+            if ns.UpdateMailButtons then pcall(ns.UpdateMailButtons) end
+        end)
     end
     mailPanel:ClearAllPoints()
     -- AltGlance's "Send materials" panel sits beside the mailbox too: go
@@ -906,12 +918,18 @@ local function UpdateMailPanel()
     else
         mailPanel:SetPoint("TOPLEFT", mail, "TOPRIGHT", 8, 0)
     end
-    mailPanel:SetSize(250, 34 + #list * 26)
+    -- As wide as AltGlance's panel when under it, so the two line up.
+    local width = 280
+    if altGlance and altGlance.IsShown and altGlance:IsShown() and altGlance.GetWidth then
+        width = math.max(width, tonumber((altGlance:GetWidth())) or width)
+    end
+    mailPanel:SetSize(width, 50 + #list * 26)
+    mailPanel.how:SetWidth(width - 20)
     for i, entry in ipairs(list) do
         local line = mailLines[i]
         if not line then
             line = CreateFrame("Frame", nil, mailPanel)
-            line:SetSize(230, 24)
+            line:SetSize(width - 20, 24)
             line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             line.text:SetPoint("LEFT", 0, 0)
             line.text:SetPoint("RIGHT", -76, 0)
@@ -920,15 +938,40 @@ local function UpdateMailPanel()
             line.button:SetPoint("RIGHT")
             mailLines[i] = line
         end
-        line:SetPoint("TOPLEFT", mailPanel, "TOPLEFT", 10, -28 - (i - 1) * 26)
+        line:SetWidth(width - 20)
+        line:SetPoint("TOPLEFT", mailPanel, "TOPLEFT", 10, -44 - (i - 1) * 26)
         line.entry = entry
         line.text:SetText(("%s (%s): %d item%s"):format(entry.name, entry.profession, #entry.items, #entry.items == 1 and "" or "s"))
         line:Show()
     end
     for i = #list + 1, #mailLines do mailLines[i]:Hide() end
     mailPanel:Show()
+    ns.UpdateMailButtons()
 end
 ns.UpdateMailPanel = UpdateMailPanel
+
+-- Whether Send can be pressed now: on the Send Mail tab, out of combat.
+function ns.MailSendReady()
+    if InCombatLockdown and InCombatLockdown() then return false, "Not in combat: send once the fight is over." end
+    if not (SendMailFrame and SendMailFrame.IsShown and SendMailFrame:IsShown()) then
+        return false, "Open the Send Mail tab, then press Send."
+    end
+    return true, "Press Send: JunkMate attaches up to 12 stacks and sends it."
+end
+
+-- Greys the Send buttons out (and stops them) until a press is safe.
+function ns.UpdateMailButtons()
+    if not (mailPanel and mailPanel:IsShown()) then return end
+    local ready, hint = ns.MailSendReady()
+    mailPanel.how:SetText(hint)
+    if ready then mailPanel.how:SetTextColor(0.85, 0.85, 0.85) else mailPanel.how:SetTextColor(1, 0.75, 0.3) end
+    for _, line in ipairs(mailLines) do
+        if line.button then
+            line.button:SetAlpha(ready and 1 or 0.4)
+            if ready then line.button:Enable() else line.button:Disable() end
+        end
+    end
+end
 function ns.MailPanel() return mailPanel end
 
 ----------------------------------------------------------------------------
