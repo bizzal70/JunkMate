@@ -641,7 +641,14 @@ local function UpdateMailPanel()
         mailPanel.title = title
     end
     mailPanel:ClearAllPoints()
-    mailPanel:SetPoint("TOPLEFT", mail, "TOPRIGHT", 8, 0)
+    -- AltGlance's "Send materials" panel sits beside the mailbox too: go
+    -- under it rather than on top of it.
+    local altGlance = AltGlanceMailPanel
+    if altGlance and altGlance.IsShown and altGlance:IsShown() then
+        mailPanel:SetPoint("TOPLEFT", altGlance, "BOTTOMLEFT", 0, -6)
+    else
+        mailPanel:SetPoint("TOPLEFT", mail, "TOPRIGHT", 8, 0)
+    end
     mailPanel:SetSize(250, 34 + #list * 26)
     for i, entry in ipairs(list) do
         local line = mailLines[i]
@@ -726,6 +733,8 @@ events:SetScript("OnEvent", function(_, event)
         if tidyButton then tidyButton:Hide() end
     elseif event == "MAIL_SHOW" then
         C_Timer.After(0.3, function() pcall(UpdateMailPanel) end)
+        -- Again once AltGlance's panel has placed itself.
+        C_Timer.After(1.2, function() pcall(UpdateMailPanel) end)
     elseif event == "MAIL_CLOSED" then
         if mailPanel then mailPanel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then

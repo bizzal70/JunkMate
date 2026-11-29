@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.28.2
+
+- At the mailbox, JunkMate's "for your alts" panel goes under AltGlance's "Send materials" panel when both are installed, instead of on top of it.
+
 ## 0.28.1
 
 - Clearer options for the bank: "Restack the bank when it opens" (putting partial stacks together, as before) and, right under it, "Show the bank tidy panel at the bank" (the plan window; turn it off and the "JunkMate: tidy" button under the bank still opens it).

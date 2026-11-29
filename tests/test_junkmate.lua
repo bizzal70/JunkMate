@@ -2311,6 +2311,15 @@ do
     BAGS[0] = Bag({ Item(3355, 5), Item(2592, 3) }, 16)
     local list = ns.MailForAlts()
     check(#list == 1 and list[1].name == "Shannizz" and #list[1].items == 1, "at a mailbox, the alt's materials are listed for them")
+    MailFrame = CreateFrame("Frame"); MailFrame:Show()
+    AltGlanceMailPanel = CreateFrame("Frame"); AltGlanceMailPanel:Show()
+    ns.UpdateMailPanel()
+    check(ns.MailPanel():IsShown() and ns.MailPanel().__point[2] == AltGlanceMailPanel, "with AltGlance's Send materials panel there, JunkMate's goes under it")
+    AltGlanceMailPanel:Hide()
+    ns.UpdateMailPanel()
+    check(ns.MailPanel().__point[2] == MailFrame, "and beside the mailbox otherwise")
+    ns.MailPanel():Hide()
+    MailFrame, AltGlanceMailPanel = nil, nil
     SendMailNameEditBox, SendMailSubjectEditBox = CreateFrame("EditBox"), CreateFrame("EditBox")
     local attached = {}
     ClickSendMailItemButton = function(index) attached[#attached + 1] = index end
