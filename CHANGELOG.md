@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.40.1
+
+- **One realm name in all three addons:** when Forever gives an empty realm name and nothing else remembers it, the name is taken from AltGlance the way AltGlance itself does: the one most of that server's characters have, so a stray name saved by an old AltGlance can't split your prices into a second list. JunkMate also checks the name AuctionMate remembers.
+
 ## 0.40.0
 
 A check-up of how the newer features fit together.

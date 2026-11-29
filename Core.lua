@@ -178,13 +178,21 @@ local function RealmName(memory)
     if type(memory) == "table" and memory[server] then return memory[server] end
     local junk = type(JunkMateDB) == "table" and type(JunkMateDB.realmNames) == "table" and JunkMateDB.realmNames[server]
     if type(junk) == "string" then return junk end
+    local auction = type(AuctionMateDB) == "table" and type(AuctionMateDB.realmNames) == "table" and AuctionMateDB.realmNames[server]
+    if type(auction) == "string" then return auction end
+    -- AltGlance's records: the name most of this server's characters have
+    -- (its own rule, so one stray name can't win).
     local alts = type(AltGlanceDB) == "table" and type(AltGlanceDB.chars) == "table" and AltGlanceDB.chars or {}
+    local votes, best, most = {}, nil, 0
     for key, record in pairs(alts) do
         if type(key) == "string" and key:match("^Player%-(%d+)%-") == server and type(record) == "table"
                 and type(record.realm) == "string" and record.realm ~= "" then
-            return record.realm
+            local realm = record.realm
+            votes[realm] = (votes[realm] or 0) + 1
+            if votes[realm] > most or (votes[realm] == most and realm < best) then best, most = realm, votes[realm] end
         end
     end
+    if best then return best end
     return "Realm " .. server
 end
 function ns.RealmName()
