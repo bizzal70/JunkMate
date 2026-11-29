@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.35.0
+
+- **Straight to your bank:** talking to a banker opens the bank at once, without the "I would like to check my deposit box" step. A banker with anything else to offer (a quest, another choice) shows the chat as usual, and holding Shift always does. `/junkmate banker` switches it off or on.
+
 ## 0.34.0
 
 - **"To sell here" at vendors:** whatever the bank tidy said to sell at a vendor, and JunkMate's own selling didn't (Shift held, selling junk or extras switched off, or past the 12 a visit the Buyback tab can hold), is listed beside the vendor window with what it's worth. **Sell** sells one item, **Sell all** sells the lot (up to 12 stacks, so it can all be bought back), and **Keep** takes an item off the list for good. If some of it is still in your bank, the panel says so. Hover a row for the item and why it's there.

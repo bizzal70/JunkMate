@@ -173,3 +173,56 @@ end)
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }) do
     pcall(events.RegisterEvent, events, event)
 end
+
+----------------------------------------------------------------------------
+-- Straight to the bank (db.skipBanker): a banker whose only choice is the
+-- bank opens it at once, without the "I would like to check my deposit
+-- box" step. A banker with anything else to offer (a quest, another
+-- choice) shows the chat as usual, and so does any banker with Shift held.
+----------------------------------------------------------------------------
+
+local BANK_ICON = 132050    -- the game's banker chat icon
+
+local function IsBankOption(option)
+    if type(option) ~= "table" then return false end
+    if option.icon == BANK_ICON or option.type == "banker" then return true end
+    local text = type(option.name) == "string" and option.name:lower() or ""
+    return text:find("deposit box", 1, true) ~= nil or text:find("check my bank", 1, true) ~= nil
+        or text:find("my bank", 1, true) ~= nil and text:find("would like", 1, true) ~= nil
+end
+
+local function Count(fn)
+    if not fn then return 0 end
+    local ok, value = pcall(fn)
+    if not ok then return 0 end
+    if type(value) == "table" then return #value end
+    return tonumber(value) or 0
+end
+
+-- The banker's one choice to pick, or nil when there's more to the chat.
+function ns.BankerChoice()
+    local gossip = C_GossipInfo
+    if not (gossip and gossip.GetOptions) then return nil end
+    local ok, options = pcall(gossip.GetOptions)
+    if not ok or type(options) ~= "table" or #options ~= 1 or not IsBankOption(options[1]) then return nil end
+    if Count(gossip.GetAvailableQuests) > 0 or Count(gossip.GetActiveQuests) > 0 then return nil end
+    return options[1]
+end
+
+function ns.SkipBankerChat()
+    if not (ns.db and ns.db.skipBanker ~= false) then return false end
+    if IsShiftKeyDown and IsShiftKeyDown() then return false end
+    local option = ns.BankerChoice()
+    if not option then return false end
+    local gossip = C_GossipInfo
+    if option.gossipOptionID and gossip.SelectOption and pcall(gossip.SelectOption, option.gossipOptionID) then return true end
+    if option.orderIndex and gossip.SelectOptionByIndex and pcall(gossip.SelectOptionByIndex, option.orderIndex) then return true end
+    if SelectGossipOption and pcall(SelectGossipOption, 1) then return true end
+    return false
+end
+
+do
+    local gossipEvents = CreateFrame("Frame")
+    pcall(gossipEvents.RegisterEvent, gossipEvents, "GOSSIP_SHOW")
+    gossipEvents:SetScript("OnEvent", function() pcall(ns.SkipBankerChat) end)
+end

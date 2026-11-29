@@ -77,6 +77,8 @@ local defaults = {
     -- Price what you put up for sale (1c under the lowest) when AuctionMate
     -- isn't installed to do it (Tidy.lua).
     autoPrice = true,
+    -- A banker whose only choice is the bank opens it straight away (Bank.lua).
+    skipBanker = true,
 }
 
 -- Once, for a new install: what JunkMate does by itself, and where to change it.
@@ -503,6 +505,11 @@ SlashCmdList.JUNKMATE = function(msg)
         end
         if not any then ns.Print("Nothing on the keep list. Press Keep always in the make-room window to add an item.") end
         return
+    elseif command == "banker" then
+        ns.db.skipBanker = ns.db.skipBanker == false
+        ns.Print(ns.db.skipBanker and "Bankers open your bank straight away (hold Shift to talk to them instead)."
+            or "Bankers show their chat first, as usual.")
+        return
     elseif command == "ammo" then
         local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
         local level = tonumber(rest)
@@ -554,6 +561,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate learn - learn your target as a vendor, and say why if not")
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
         ns.Print("/junkmate bank - tidy the open bank now")
+        ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
         ns.Print("/junkmate tidy - the bank tidy plan: what goes to the bank, what to sell, what to mail your alts (tidy on/off; tidy clear unmarks)")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")

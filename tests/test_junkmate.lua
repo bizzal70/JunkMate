@@ -2354,6 +2354,31 @@ do
         "Tidy now moves each ticked line, and not the one left out: " .. used)
     check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
     check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    -- Straight to the bank: a banker with only the bank to offer opens it.
+    do
+        local picked
+        local realGossip = C_GossipInfo
+        local options = { { name = "I would like to check my deposit box.", icon = 132050, gossipOptionID = 77, orderIndex = 1 } }
+        C_GossipInfo = {
+            GetOptions = function() return options end,
+            GetAvailableQuests = function() return {} end,
+            GetActiveQuests = function() return {} end,
+            SelectOption = function(id) picked = id end,
+        }
+        check(ns.SkipBankerChat() and picked == 77, "a banker with only the bank to offer opens it straight away")
+        picked = nil
+        options[2] = { name = "Tell me about guilds.", icon = 132053, gossipOptionID = 78 }
+        check(not ns.SkipBankerChat() and not picked, "a banker with something else to say shows the chat")
+        options[2] = nil
+        C_GossipInfo.GetAvailableQuests = function() return { {} } end
+        check(not ns.SkipBankerChat() and not picked, "and so does one with a quest")
+        C_GossipInfo.GetAvailableQuests = function() return {} end
+        ns.db.skipBanker = false
+        check(not ns.SkipBankerChat() and not picked, "and every banker, once it's switched off")
+        ns.db.skipBanker = true
+        C_GossipInfo = realGossip
+    end
+
     -- The vendor half: what the tidy said to sell at a vendor is listed there.
     do
         local realMarked = ns.db.sellMarked
