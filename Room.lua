@@ -489,12 +489,16 @@ function ns.Survey(fresh, extra)
         local facts = item.facts
         if not facts or item.locked then return end
         if keep[item.itemID] then return nil, "on your keep list" end
-        -- Marked by the bank tidy: none of your characters uses it, and the
-        -- auction house pays no more than a vendor.
+        -- Marked by Tidy up: none of your characters uses it, and the
+        -- auction house pays no more than a vendor. Checked again each time:
+        -- once a character needs it (or JunkMate isn't sure), the mark goes.
         if ns.db and type(ns.db.sellMarked) == "table" and ns.db.sellMarked[item.itemID] then
-            item.marked = true
-            item.detail = "the bank tidy marked it to sell: none of your characters uses it"
-            return 2, "marked to sell by the bank tidy"
+            if not ns.MarkStillHolds or ns.MarkStillHolds(item.itemID) then
+                item.marked = true
+                item.detail = "Tidy up marked it to sell: none of your characters uses it"
+                return 2, "marked to sell by Tidy up"
+            end
+            ns.db.sellMarked[item.itemID] = nil
         end
         if item.opens then return nil, "it opens; JunkMate opens it when your bags get full" end
         if C_Container.GetContainerItemQuestInfo then
@@ -646,7 +650,7 @@ function ns.SellExtras()
     if extraTicker or not (ns.db and ns.merchantOpen) then return end
     local list = {}
     for _, item in ipairs(ns.Survey(true).list) do
-        -- What the bank tidy marked is sold even with selling extras off:
+        -- What Tidy up marked is sold even with selling extras off:
         -- you said so there.
         local sells = (ns.db.sellExtras and ns.IsExtraSale(item)) or (item.marked and (item.value or 0) > 0)
         if sells and #list < MAX_EXTRA_SALES then list[#list + 1] = item end
@@ -725,7 +729,7 @@ function ns.WhyLine(bag, slot, itemID)
         if not item or item.itemID ~= itemID then return end
     end
     if item.tier then
-        local sold = (item.tier == 1 and ns.db.sellJunk) or (ns.db.sellExtras and ns.IsExtraSale(item))
+        local sold = (item.tier == 1 and ns.db.sellJunk) or (ns.db.sellExtras and ns.IsExtraSale(item)) or item.marked
         local text = ("%s to go if your bags fill (%s)"):format(Ordinal(item.rank), item.reason)
         return "JunkMate: " .. (sold and ("sold at vendors; " .. text) or text)
     elseif item.reason then

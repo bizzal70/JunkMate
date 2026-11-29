@@ -93,6 +93,8 @@ visit()
 check(REPAIRS == 2, "a vendor who cannot repair is not asked to")
 CAN_REPAIR, REPAIR_COST = true, 0
 
+SlashCmdList.JUNKMATE("junkk")
+check(PRINTED[#PRINTED]:find("There's no /junkmate junkk", 1, true), "a mistyped command gets a one-line hint, not the whole list")
 SlashCmdList.JUNKMATE("junk")
 JUNK, JUNK_VALUE = 4, 400
 visit()
@@ -237,7 +239,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 27, "the options have twenty-seven controls")
+check(#rows == 31, "the options have thirty-one controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -863,7 +865,7 @@ do
         "and it says what it did: " .. Said())
     SlashCmdList.JUNKMATE("bank")
     RunTickers()
-    check(Said():find("already tidy", 1, true) ~= nil, "/junkmate bank with nothing to do says so")
+    check(Said():find("already neat", 1, true) ~= nil, "/junkmate bank with nothing to do says so")
     Fire("BANKFRAME_CLOSED")
     SlashCmdList.JUNKMATE("bank")
     check(Said() == "|cffd9a066JunkMate|r: Open your bank first.", "and with the bank closed, asks for it to be opened")
@@ -2265,6 +2267,26 @@ do
     check(#gaps.unread == 1 and gaps.unread[1].profession == "Engineering" and gaps.unread[1].names[1] == "Shannizz",
         "and it knows whose window to open")
     ns.db.chars["Forever-Shannizz"].professions[2] = nil
+    -- A guess from the kind of material is said as a guess and kept, never mailed.
+    ITEMS[90002] = { name = "Odd Herb", q = 1, stack = 20, price = 5, class = 7, sub = 9 }
+    local guessText, guessFirst, guessUnsure = ns.NeedText(90002)
+    check(guessUnsure and not guessFirst and guessText:find("guesses Shannizz's Alchemy may use it", 1, true),
+        "a guess from what kind of material it is stays a guess, so it's kept: " .. tostring(guessText))
+    -- Tidy up's "sell it" mark is checked again: it goes once someone needs it.
+    check(ns.MarkStillHolds(2589) and not ns.MarkStillHolds(3355) and not ns.MarkStillHolds(90002),
+        "a sell mark stands only while nobody uses the item and JunkMate is sure")
+    -- Mail only to a character known to be on your side.
+    ns.db.chars["Forever-Nofac"] = { name = "Nofac", realm = "Forever", professions = { { name = "Leatherworking", level = 50 } }, profVersion = 2 }
+    local nofac = ns.WhoNeeds(2318)[1]
+    check(nofac and nofac.name == "Nofac" and nofac.mailable == false, "a character whose faction isn't known isn't offered mail")
+    ns.db.chars["Forever-Nofac"] = nil
+    -- Forgotten in AltGlance: forgotten here too, unless played since.
+    ns.db.chars["Forever-Gone"] = { name = "Gone", realm = "Forever", faction = "Alliance", professions = {}, seen = 100, profVersion = 2 }
+    AltGlanceDB = { chars = {}, forgotten = { ["Forever-Gone"] = 200 } }
+    local goneSeen = false
+    for _, record in ipairs(ns.AllCharacters()) do if record.name == "Gone" then goneSeen = true end end
+    check(not goneSeen and ns.db.chars["Forever-Gone"] == nil, "a character forgotten in AltGlance is forgotten by JunkMate too")
+    AltGlanceDB = nil
     -- Older records (before Mining counted): stale until logged in.
     ns.db.chars["Forever-Shannizz"].profVersion = nil
     ns.db.chars[(ns.MyCharacter())].profVersion = 2
@@ -2409,6 +2431,10 @@ do
             inBank = { auction = 1, vendor = 0, disenchant = 0, alt = {} } }, 0)
         local line
         for _, item in ipairs(summary.todo) do if item.group == "auction" then line = item[1] end end
+        local marksOnly = ns.TidySummary({ bankUsed = 0, bankSlots = 28, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
+            disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0 }, 0, 2)
+        check(marksOnly.todo[1][1]:find("Press Tidy now: 2 to mark for selling", 1, true),
+            "with only things to mark, the to-do still says to press Tidy now: " .. marksOnly.todo[1][1])
         check(line and line:find("Silk Cloth x8, Iron Ore x5 (1 still in the bank", 1, true) and line:find("WHITE8X8", 1, true),
             "the auction to-do names its items, says what's in the bank, and has its colour: " .. tostring(line))
         ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1"); ContainerFrame1:Show()
@@ -2422,6 +2448,24 @@ do
         ns.SlotGroups = function() return {} end
         ns.RefreshTidyBorders()
         check(not button.jmBorder:IsShown(), "and goes once there's nothing to do with it")
+        -- The bank window too: its own slots, and a tabbed panel's slots found inside it.
+        BankFrame = CreateFrame("Frame", "BankFrame"); BankFrame:Show()
+        local own = CreateFrame("Button", "BankFrameItem2"); own:Show()
+        rawset(own, "GetID", function() return 2 end)
+        rawset(own, "GetBagID", function() return 0 end)
+        local holder = CreateFrame("Frame"); holder:Show()
+        rawset(holder, "GetBagID", false); rawset(holder, "GetBankTabID", false); rawset(holder, "GetObjectType", function() return "Frame" end)
+        local tabbed = CreateFrame("Button"); tabbed:Show()
+        rawset(tabbed, "GetBankTabID", function() return 6 end)
+        rawset(tabbed, "GetContainerSlotID", function() return 3 end)
+        rawset(holder, "GetChildren", function() return tabbed end)
+        rawset(BankFrame, "GetChildren", function() return holder end)
+        ns.SlotGroups = function() return { ["-1:2"] = "vendor", ["6:3"] = "alt", ["0:2"] = "auction" } end
+        check(ns.RefreshTidyBorders() == 2 and own.jmBorder:IsShown() and tabbed.jmBorder:IsShown(),
+            "borders mark the bank's own slots and a tabbed bank panel's slots")
+        local c = ns.TidyBorderCheck()
+        check(c.buttons == 3 and c.mapped == 3 and c.marked == 2 and c.bankMarked == 2, "and the border check counts them")
+        BankFrame:Hide(); BankFrame = nil; _G.BankFrameItem2 = nil
         ns.SlotGroups = realGroups
         ContainerFrame1:Hide()
     end
@@ -2456,6 +2500,9 @@ do
         local realMarked = ns.db.sellMarked
         ns.db.sellMarked = nil
         ns.db.toVendor = { [4306] = true }
+        -- What Tidy up says about it now decides (the keep list wins).
+        local realBagPlan, judged = ns.BagPlan, "vendor"
+        ns.BagPlan = function() if ns.db.keep[4306] then return {} end return { [4306] = { group = judged, why = "test" } } end
         BAGS[0] = Bag({ Item(4306, 5), Item(4306, 3) }, 16)
         local realCount = C_Item.GetItemCount
         C_Item.GetItemCount = function(_, bank) return bank and 10 or 8 end
@@ -2477,6 +2524,12 @@ do
         C_Item.GetItemCount = function() return 0 end
         ns.VendorToSell()
         check(ns.db.toVendor[4306] == nil, "once it's sold (in neither the bags nor the bank), it's forgotten")
+        ns.db.toVendor = { [4306] = true }
+        C_Item.GetItemCount = function(_, bank) return bank and 10 or 8 end
+        judged = "alt"
+        check(#(ns.VendorToSell()) == 0 and ns.db.toVendor[4306] == nil,
+            "once an alt needs it, it isn't offered at the vendor any more, and the old note is dropped")
+        ns.BagPlan = realBagPlan
         C_Item.GetItemCount, C_Container.UseContainerItem = realCount, realUse
         BAGS[0] = Bag({}, 16)
         ns.db.sellMarked = realMarked
@@ -2486,8 +2539,15 @@ do
     ns.db.toAuction = ns.db.toAuction or {}
     ns.db.toAuction[4306] = true
     BAGS[0] = Bag({ Item(4306, 5), Item(4306, 3) }, 16)
+    local realBagPlan, judgedAH = ns.BagPlan, "auction"
+    ns.BagPlan = function() return { [4306] = { group = judgedAH, why = "test" } } end
     local forSale = ns.AuctionToSell()
     check(#forSale == 1 and forSale[1].count == 8 and forSale[1].name == "Silk Cloth", "at the auction house, what the tidy set aside to sell is listed")
+    judgedAH = "unsure"
+    check(#(ns.AuctionToSell()) == 0 and ns.db.toAuction[4306] == nil, "but not once JunkMate isn't sure nobody needs it")
+    judgedAH = "auction"
+    ns.db.toAuction[4306] = true
+    forSale = ns.AuctionToSell()
     local posted
     AuctionHouseFrame = CreateFrame("Frame"); AuctionHouseFrame:Show()
     rawset(AuctionHouseFrame, "SetPostItem", function(_, location) posted = location end)
@@ -2531,6 +2591,8 @@ do
     C_AuctionHouse = realAH
     AuctionMateDB = {}
     check(not ns.PricesItself(), "with AuctionMate installed, it leaves the pricing to AuctionMate")
+    AuctionMateDB = { enabled = false }
+    check(ns.PricesItself(), "but prices again when AuctionMate is switched off")
     AuctionMateDB = nil
     Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() return 3000 end } } }
     check(ns.PricesItself(), "with Auctionator but not AuctionMate, JunkMate still prices it")
@@ -2542,6 +2604,7 @@ do
     check(ns.AuctionPanel():IsShown(), "and the panel shows beside the auction house")
     AuctionHouseFrame:Hide(); ns.UpdateAuctionPanel()
     check(not ns.AuctionPanel():IsShown(), "and goes with it")
+    ns.BagPlan = realBagPlan
     BAGS[0] = Bag({}, 16)
     local realCount = C_Item.GetItemCount
     C_Item.GetItemCount = function() return 0 end

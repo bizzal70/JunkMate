@@ -237,18 +237,22 @@ function ns.LearnReagents()
     if reading or not db then return end
     local profession = OpenProfession()
     if not profession or readThisSession[profession] then return end
-    readThisSession[profession] = true
-    db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
     -- What still levels this character in this profession: the materials of
     -- the recipes they know that aren't grey yet. Read from the game, so it
-    -- beats JunkMate's own levelling guide for them.
-    local myKey = ns.MyCharacter()
-    local me = myKey and type(db.chars) == "table" and db.chars[myKey]
+    -- beats JunkMate's own levelling guide for them. Only started once the
+    -- window has recipes in it (it can still be empty just after opening;
+    -- the game says again when they arrive), so an empty read is never saved.
     local levels
-    if me then
-        me.levelling = type(me.levelling) == "table" and me.levelling or {}
-        levels = {}
-        me.levelling[profession] = levels
+    local function Begin()
+        readThisSession[profession] = true
+        db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
+        local myKey = ns.MyCharacter()
+        local me = myKey and type(db.chars) == "table" and db.chars[myKey]
+        if me then
+            me.levelling = type(me.levelling) == "table" and me.levelling or {}
+            levels = {}
+            me.levelling[profession] = levels
+        end
     end
     local function Levels(itemID)
         itemID = Number(itemID)
@@ -264,6 +268,7 @@ function ns.LearnReagents()
     if api and api.GetAllRecipeIDs and api.GetRecipeSchematic then
         local ok, ids = pcall(api.GetAllRecipeIDs)
         if ok and type(ids) == "table" and #ids > 0 then
+            Begin()
             reading = true
             local index = 0
             local function Step()
@@ -300,6 +305,7 @@ function ns.LearnReagents()
     -- The older profession window.
     if GetNumTradeSkills and GetTradeSkillNumReagents and GetTradeSkillReagentItemLink then
         local ok, count = pcall(GetNumTradeSkills)
+        if (ok and Number(count) or 0) > 0 then Begin() end
         for index = 1, ok and Number(count) or 0 do
             local stillLevels = false
             if GetTradeSkillInfo then
@@ -339,16 +345,35 @@ function ns.AllCharacters()
     local function AltProfessions(record)
         local professions = {}
         for _, profession in ipairs(type(record.professions) == "table" and record.professions or {}) do
-            if Text(profession.name) and not GATHER_NAMES[profession.name] then
+            if Text(profession.name) and not GATHER_NAMES[profession.name] and not GATHER_LINES[Number(profession.line) or 0] then
                 professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
             end
         end
         return professions
     end
+    -- Characters forgotten in AltGlance (/alts forget) are dropped here too,
+    -- unless they've been played since.
+    local forgotten = alt and type(alt.forgotten) == "table" and alt.forgotten or {}
+    if db and type(db.chars) == "table" then
+        for key, record in pairs(db.chars) do
+            local when = Number(forgotten[key])
+            if when and (Number(record.seen) or 0) <= when then db.chars[key] = nil end
+        end
+    end
     for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
         if record.name then
             seen[key] = true
             local professions, stale = record.professions or {}, false
+            local fromAltRecord = type(altChars[key]) == "table" and altChars[key]
+            -- AltGlance saw them more recently: its professions are newer.
+            if fromAltRecord and type(fromAltRecord.professions) == "table"
+                    and (Number(fromAltRecord.seen) or 0) > (Number(record.seen) or 0) then
+                local newer = AltProfessions(fromAltRecord)
+                if #newer > 0 or #professions == 0 then
+                    professions = newer
+                    record = setmetatable({ profVersion = 2 }, { __index = record })
+                end
+            end
             -- Recorded before Mining counted: AltGlance's record fills it in
             -- if it has one; else it's out of date until they log in.
             if (record.profVersion or 0) < 2 then
@@ -373,14 +398,9 @@ function ns.AllCharacters()
         local name, realm = Text(record.name), Text(record.realm)
         local server = ServerOf(altKey)
         local key = server and altKey or (realm and name and (realm .. "-" .. name))
-        if key and name and not seen[key] then
+        if key and name and not seen[key] and not forgotten[altKey] then
             seen[key] = true
-            local professions = {}
-            for _, profession in ipairs(type(record.professions) == "table" and record.professions or {}) do
-                if Text(profession.name) and not GATHER_NAMES[profession.name] then
-                    professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
-                end
-            end
+            local professions = AltProfessions(record)
             list[#list + 1] = { key = key, name = name, fullName = Text(record.fullName), realm = realm, server = server,
                 faction = Text(record.faction), professions = professions }
         end
@@ -389,13 +409,16 @@ function ns.AllCharacters()
 end
 
 -- The materials in AltGlance's recorded recipes: itemID -> { profession = true }.
-local altUses, altUsesBuilt
+local altUses, altUsesBuilt, altUsesAt
 local function AltGlanceUses()
     local alt = AltGlanceData()
     if not alt or type(alt.recipes) ~= "table" then return nil end
-    if altUsesBuilt == alt.recipes then return altUses end
-    altUses, altUsesBuilt = {}, alt.recipes
-    for _, byProfession in pairs(alt.recipes) do
+    local now = GetTime and GetTime() or time()
+    if altUsesBuilt == alt.recipes and altUses and now - (altUsesAt or 0) < 10 then return altUses end
+    altUses, altUsesBuilt, altUsesAt = {}, alt.recipes, now
+    local forgotten = type(alt.forgotten) == "table" and alt.forgotten or {}
+    for key, byProfession in pairs(alt.recipes) do
+        if forgotten[key] then byProfession = nil end
         for profession, book in pairs(type(byProfession) == "table" and byProfession or {}) do
             for _, recipe in ipairs(type(book) == "table" and type(book.list) == "table" and book.list or {}) do
                 for _, reagent in ipairs(type(recipe.reagents) == "table" and recipe.reagents or {}) do
@@ -411,13 +434,13 @@ local function AltGlanceUses()
     return altUses
 end
 
--- The professions whose recipes have been read (by JunkMate or AltGlance).
+-- The professions whose recipes JunkMate has read in the game (every
+-- recipe, learned or not). AltGlance's records add what a character's
+-- learned recipes use, but they hold only those, so they can't show that
+-- nothing else uses a material: they don't count as read here.
 function ns.ProfessionsRead()
     local read = {}
     for _, uses in pairs(ns.db and type(ns.db.reagentUse) == "table" and ns.db.reagentUse or {}) do
-        for name in pairs(uses) do read[name] = true end
-    end
-    for _, uses in pairs(AltGlanceUses() or {}) do
         for name in pairs(uses) do read[name] = true end
     end
     return read
@@ -452,8 +475,10 @@ end
 -- { name, profession, me, mailable (same faction) }, you first.
 function ns.WhoNeeds(itemID)
     local list = {}
-    local using = ns.ProfessionsUsing(itemID)
+    local using, known = ns.ProfessionsUsing(itemID)
     if not using then return list end
+    -- Only guessed from the kind of material: said as a guess, never acted on.
+    list.guessed = not known or nil
     local caps = LEVELLING[itemID] or {}
     local myKey = ns.MyCharacter()
     local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
@@ -479,7 +504,7 @@ function ns.WhoNeeds(itemID)
                 end
                 if needs then
                     list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
-                        mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction),
+                        mailable = key ~= myKey and faction ~= nil and record.faction == faction,
                         levelsNow = now or nil, levelling = (not now and use ~= true and byGuide and cap < 300) or nil, level = level,
                         upTo = cap }
                     break
@@ -500,7 +525,18 @@ end
 -- it; stale: characters whose professions were recorded before Mining
 -- counted (log in on them once).
 local NOT_READ_NEEDED = { Cooking = true, ["First Aid"] = true, Mining = true }
+-- Worked out once per plan (ns.HoldGaps around it), not once per item.
+local gapsCache, gapsHeld = nil, 0
+function ns.HoldGaps(on)
+    gapsHeld = math.max(0, gapsHeld + (on and 1 or -1))
+    if gapsHeld == 0 then gapsCache = nil end
+end
 function ns.KnowledgeGaps()
+    if gapsHeld == 0 then return ns.ReadKnowledgeGaps() end
+    gapsCache = gapsCache or ns.ReadKnowledgeGaps()
+    return gapsCache
+end
+function ns.ReadKnowledgeGaps()
     local read = ns.ProfessionsRead()
     local unread, byProfession, stale = {}, {}, {}
     for _, record in ipairs(ns.AllCharacters()) do
@@ -529,6 +565,10 @@ end
 function ns.NeedText(itemID)
     local who = ns.WhoNeeds(itemID)
     local first = who[1]
+    if first and who.guessed then
+        local whose = first.me and ("your " .. first.profession) or ("%s's %s"):format(first.name, first.profession)
+        return ("JunkMate guesses %s may use it (from what kind of material it is); kept until it knows"):format(whose), nil, true
+    end
     if not first then
         -- Only said once this character's own professions are known: never
         -- call something unused on a guess.
@@ -567,6 +607,15 @@ function ns.NeedText(itemID)
         or ("%s needs it (%s)"):format(first.name, first.profession)
     if who[2] then text = text .. (" and %d more"):format(#who - 1) end
     return text, first
+end
+
+-- Whether Tidy up's "sell it" mark still holds: none of your characters
+-- uses it, and JunkMate is sure of that.
+function ns.MarkStillHolds(itemID)
+    local ok, text, first, unsure = pcall(ns.NeedText, itemID)
+    -- Can't tell yet (this character's professions aren't known): kept as is.
+    if not ok or text == nil then return true end
+    return first == nil and not unsure
 end
 
 local events = CreateFrame("Frame")

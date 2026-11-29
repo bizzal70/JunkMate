@@ -1,5 +1,21 @@
 # JunkMate
 
+## 0.40.0
+
+A check-up of how the newer features fit together.
+
+- **"Sell it" is checked again every time:** an item Tidy up once marked to sell is sold (or offered to destroy) only while it still holds. Once an alt with that profession logs in, or JunkMate isn't sure any more, the mark goes by itself. The auction house and vendor "to sell here" panels list only what Tidy up says now, so an item you've since kept, or an alt now needs, is no longer offered.
+- **The bank no longer undoes the tidy:** opening the bank used to top bank stacks up with materials Tidy up had just taken out to sell at the auction house. They now stay in your bags.
+- **Guesses stay guesses:** a material matched to a profession only by what kind of material it is (not by a recipe JunkMate has read) is kept, and its tooltip says it's a guess. It is no longer mailed or banked on a guess. Only profession windows JunkMate has read itself count as known: AltGlance remembers only a character's learned recipes, so it can't show that nothing else uses a material.
+- **Coloured borders in the bank:** the bank window's own slots and a tabbed bank's slots are found however the window is built. `/junkmate tidy borders check` says how many slots it sees and colours, for a bug report if the bank still shows none.
+- **One count on the Tidy up window:** "Press Tidy now: 3 moves and 2 to mark for selling", the same at the bottom, and the button is lit whenever pressing it does something.
+- **Fits a handheld:** the Tidy up window shows as many plan rows as the screen has room for (scroll for the rest), and a long to-do list ends with "+2 more once these are done" instead of dropping lines.
+- **Mail only to your own side:** a character whose faction isn't known isn't offered mail (the same rule as AltGlance). Two alts with the same first name get separate mail.
+- **Works with AltGlance and AuctionMate:** a character removed with `/alts forget` is forgotten by JunkMate too; AltGlance's newer profession levels are used when it saw a character more recently; switching AuctionMate off hands pricing back to JunkMate; the "to sell here" panel moves when AuctionMate's window opens, closes or is dragged.
+- **Settings for everything:** coloured borders, bankers opening the bank straight away, the click-to-open line and auction pricing have rows in the options window (in a new "Auction house" heading) and commands (`/junkmate autoprice` is new).
+- **Plain words:** "bank tidy" is now **Tidy up** everywhere, so it isn't confused with restacking the bank (`/junkmate bank`); "AH" is spelled out; the vendor panel says Sell sells every stack of that item; a mistyped command gets a one-line hint instead of the whole list.
+- **Lighter:** the borders redraw only when something changed, and JunkMate works out what it doesn't know once per plan, not once per item. A profession window that opens empty is no longer saved as "read".
+
 ## 0.39.0
 
 - **Learns levelling from your own game:** when a character opens a profession window, JunkMate notes which of their known recipes aren't grey yet; the materials of those count as "still levels with it" for that character, ahead of JunkMate's built-in levelling guide. The tooltip says "Shannizz still levels Alchemy with it".

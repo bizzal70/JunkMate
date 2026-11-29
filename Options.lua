@@ -79,7 +79,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", addonName .. "Options", UIParent)
-    window:SetSize(652, 568)
+    window:SetSize(652, 616)
     window:SetPoint("CENTER")
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
@@ -259,7 +259,7 @@ local function CreateWindow()
         function() ns.db.auctionTooltip = not ns.db.auctionTooltip end)
 
     CreateRow(window, 0, true,
-        function() return "Read auction prices when the AH opens" end,
+        function() return "Read prices when the auction house opens" end,
         function() return ns.db.auctionScan end,
         function() ns.db.auctionScan = not ns.db.auctionScan end)
 
@@ -285,9 +285,35 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
-        function() return "Show the bank tidy panel at the bank" end,
+        function() return "Show the Tidy up window at the bank" end,
         function() return ns.db.bankPlan ~= false end,
         function() ns.db.bankPlan = ns.db.bankPlan == false end)
+
+    CreateRow(window, 0, true,
+        function() return "Colour the borders of Tidy up's items" end,
+        function() return ns.db.tidyBorders ~= false end,
+        function()
+            ns.db.tidyBorders = ns.db.tidyBorders == false
+            if ns.RefreshTidyBorders then pcall(ns.RefreshTidyBorders) end
+        end)
+
+    CreateRow(window, 0, true,
+        function() return "Bankers open the bank straight away" end,
+        function() return ns.db.skipBanker ~= false end,
+        function() ns.db.skipBanker = ns.db.skipBanker == false end)
+
+    CreateRow(window, 0, true,
+        function() return "Show the click-to-open line for clams" end,
+        function() return ns.db.openBanner ~= false end,
+        function()
+            ns.db.openBanner = ns.db.openBanner == false
+            if ns.UpdateOpenBanner then pcall(ns.UpdateOpenBanner) end
+        end)
+
+    CreateRow(window, 0, true,
+        function() return "Price what I put up (without AuctionMate)" end,
+        function() return ns.db.autoPrice ~= false end,
+        function() ns.db.autoPrice = ns.db.autoPrice == false end)
 
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
@@ -301,7 +327,8 @@ local function CreateWindow()
     Heading("At a vendor", LEFT, -88)
     Heading("Worn gear", LEFT, -314)
     Heading("Bags", RIGHT, -88)
-    Heading("Tooltips and minimap", RIGHT, -336)
+    Heading("Tooltips and minimap", RIGHT, -420)
+    Heading("Auction house", LEFT, -508)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
         [13] = { LEFT, -136 },  -- also sell outgrown food, unusable gear
@@ -322,14 +349,18 @@ local function CreateWindow()
         [11] = { RIGHT, -194 }, -- restack
         [15] = { RIGHT, -222 }, -- open clams
         [12] = { RIGHT, -250 }, -- tidy the bank
-        [27] = { RIGHT, -278 }, -- show the bank tidy panel
+        [27] = { RIGHT, -278 }, -- show the Tidy up window
         [26] = { RIGHT, -306 }, -- warn when ammo runs low
-        [8] = { RIGHT, -356 },  -- vendor prices on tooltips
-        [22] = { RIGHT, -384 }, -- auction prices on tooltips
-        [23] = { RIGHT, -412 }, -- read the auction house when it opens
-        [24] = { RIGHT, -440 }, -- disenchant values on tooltips
-        [14] = { RIGHT, -468 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -496 },  -- the minimap button
+        [28] = { RIGHT, -334 }, -- coloured borders
+        [29] = { RIGHT, -362 }, -- bankers open the bank
+        [30] = { RIGHT, -390 }, -- the click-to-open line
+        [8] = { RIGHT, -440 },  -- vendor prices on tooltips
+        [22] = { RIGHT, -468 }, -- auction prices on tooltips
+        [24] = { RIGHT, -496 }, -- disenchant values on tooltips
+        [14] = { RIGHT, -524 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -552 },  -- the minimap button
+        [23] = { LEFT, -528 },  -- read the auction house when it opens
+        [31] = { LEFT, -556 },  -- price what I put up
     }
     for index, row in ipairs(controls) do
         local place = PLACES[index]

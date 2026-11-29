@@ -75,7 +75,7 @@ function ns.BankFillPlan()
     end
     local sources = {}
     for _, item in ipairs(ns.BagItems()) do
-        -- Not what the bank tidy took out for an alt or to sell.
+        -- Not what Tidy up took out for an alt or to sell.
         local wanted = ns.TidyKeepsInBags and ns.TidyKeepsInBags(item.itemID)
         if targets[item.itemID] and not item.locked and not wanted then
             local list = sources[item.itemID] or {}
@@ -136,7 +136,7 @@ function ns.TidyBank(byHand)
         elseif #said > 0 then
             ns.Print("At the bank: " .. table.concat(said, "; ") .. ".")
         elseif byHand then
-            ns.Print("The bank is already tidy: no partial stacks to put together or top up.")
+            ns.Print("The bank's stacks are already neat: nothing to put together or top up.")
         end
     end
     local function Fill(finished)

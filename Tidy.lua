@@ -16,7 +16,7 @@ local addonName, ns = ...
 
 local MOVE_INTERVAL = 0.2
 local ROW_HEIGHT, ROWS, WIDTH = 20, 12, 470
-local LABEL_WIDTH, MAX_TODO = 100, 8
+local LABEL_WIDTH, MAX_TODO = 100, 10
 local INFO_HEIGHT = 80       -- the "what JunkMate sees" part before its text is known
 local FIRST_BAG, LAST_BAG = 0, 4
 
@@ -25,7 +25,7 @@ local GROUPS = {
     { key = "alt", title = "Into your bags, to mail to your alts" },
     { key = "auction", title = "Into your bags, to sell at the auction house" },
     { key = "disenchant", title = "Into your bags, to disenchant" },
-    { key = "vendor", title = "To sell at a vendor (JunkMate sells them there)" },
+    { key = "vendor", title = "To sell at a vendor" },
 }
 local ORDER = {}
 for index, group in ipairs(GROUPS) do ORDER[group.key] = index end
@@ -217,8 +217,8 @@ for bag = FIRST_BAG, LAST_BAG do BAG_IDS[#BAG_IDS + 1] = bag end
 
 local function Money(copper) return ns.MoneyText and ns.MoneyText(copper) or ns.Money(copper) end
 
--- Cooking and First Aid: nearly everyone has them, so they're counted
--- rather than listed per character.
+-- Cooking, First Aid and Mining: nearly everyone has them (Mining counts
+-- for smelting), so they're counted rather than listed per character.
 local EVERYDAY = { Cooking = true, ["First Aid"] = true, Mining = true }
 
 -- Every character JunkMate knows on this realm, for the hover: { name,
@@ -237,7 +237,7 @@ function ns.TidyCharacters()
                     crafts[#crafts + 1] = profession.level and profession.level > 0 and ("%s %d"):format(profession.name, profession.level) or profession.name
                 end
             end
-            list[#list + 1] = { name = record.name, professions = #names > 0 and table.concat(names, ", ") or "no professions",
+            list[#list + 1] = { name = record.name, professions = #names > 0 and table.concat(names, ", ") or "no crafting professions",
                 crafts = #crafts > 0 and table.concat(crafts, ", ") or nil, you = record.key == myKey }
         end
     end
@@ -252,7 +252,7 @@ end
 -- What JunkMate sees, as a card: { space, spaceWarn, crafters, holds,
 -- todo = { { text, r, g, b } } }. Short, scannable rows; advice is a
 -- numbered to-do list, warnings in orange, good news in green.
-function ns.TidySummary(stats, moves)
+function ns.TidySummary(stats, moves, marks)
     local WARN, GOOD, PLAIN = { 1, 0.7, 0.25 }, { 0.45, 0.9, 0.45 }, { 0.9, 0.9, 0.9 }
     local summary = { todo = {} }
     local function Todo(text, color, group)
@@ -332,8 +332,12 @@ function ns.TidySummary(stats, moves)
         summary.holds = table.concat(parts, ", ") .. "."
     end
     -- To do.
-    if (moves or 0) > 0 then
-        Todo(("Press Tidy now: %d move%s, listed below."):format(moves, moves == 1 and "" or "s"), GOOD)
+    moves, marks = moves or 0, marks or 0
+    if moves + marks > 0 then
+        local parts = {}
+        if moves > 0 then parts[#parts + 1] = ("%d move%s"):format(moves, moves == 1 and "" or "s") end
+        if marks > 0 then parts[#parts + 1] = ("%d to mark for selling"):format(marks) end
+        Todo(("Press Tidy now: %s, listed below."):format(table.concat(parts, " and ")), GOOD)
     end
     local alts = {}
     for name, n in pairs(stats.alts) do alts[#alts + 1] = { name, n } end
@@ -347,7 +351,7 @@ function ns.TidySummary(stats, moves)
             ns.Money(stats.auction.value), Which(names.auction, inBank.auction)), nil, "auction")
     end
     if stats.vendor.n > 0 then
-        Todo(("Sell %d to a vendor (about %s)%s. JunkMate sells them at the next one."):format(stats.vendor.n,
+        Todo(("Sell %d to a vendor (about %s)%s. At the next one, JunkMate sells them or lists them on its panel there."):format(stats.vendor.n,
             ns.Money(stats.vendor.value), Which(names.vendor, inBank.vendor)), nil, "vendor")
     end
     if stats.disenchant > 0 then
@@ -364,7 +368,7 @@ function ns.TidySummary(stats, moves)
             ns.ItemNames(stats.unsure, 4), #stats.unsure == 1 and "it" or "them"), WARN)
     end
     if #gaps.stale > 0 then
-        Todo(("Log in once on %s, so JunkMate sees their professions (it now counts Mining, for smelting)."):format(Names(gaps.stale)), WARN)
+        Todo(("Log in once on %s, so JunkMate sees their current professions."):format(Names(gaps.stale)), WARN)
     end
     for _, entry in ipairs(gaps.unread) do
         Todo(("Open the %s window once on %s, so JunkMate learns exactly which materials it uses and which still level it."):format(
@@ -374,7 +378,7 @@ function ns.TidySummary(stats, moves)
         Todo(("Open the auction house once: %d stack%s of unused materials need%s a price."):format(
             stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "s" or ""), WARN)
     end
-    if tight and (moves or 0) == 0 then
+    if tight and moves == 0 then
         Todo("Space is tight: sell what you have most of, or buy a bank bag slot.", WARN)
     end
     if #summary.todo == 0 then Todo("Nothing to do: everything is where it should be.", GOOD) end
@@ -382,8 +386,8 @@ function ns.TidySummary(stats, moves)
 end
 
 -- The same as plain lines (for chat and tests).
-function ns.TidyInsights(stats, moves)
-    local summary, lines = ns.TidySummary(stats, moves), {}
+function ns.TidyInsights(stats, moves, marks)
+    local summary, lines = ns.TidySummary(stats, moves, marks), {}
     local function Add(text) lines[#lines + 1] = { (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " / ")), 0.9, 0.9, 0.9 } end
     Add("Space: " .. summary.space)
     Add("Crafters: " .. summary.crafters)
@@ -401,11 +405,17 @@ function ns.TidyBusy() return runner ~= nil end
 
 -- Whether an item belongs in the bags (for an alt's mail, or marked to
 -- sell), so the bank's own topping up (Bank.lua) leaves it there.
+local keepPlan, keepPlanAt
 function ns.TidyKeepsInBags(itemID)
     local db = ns.db
     if db and type(db.sellMarked) == "table" and db.sellMarked[itemID] then return true end
     local who = ns.WhoNeeds and ns.WhoNeeds(itemID) or {}
-    return who[1] ~= nil and not who[1].me and who[1].mailable == true
+    if not who.guessed and who[1] ~= nil and not who[1].me and who[1].mailable == true then return true end
+    -- To sell or disenchant: it's wanted in the bags, not topped up into the bank.
+    local now = GetTime and GetTime() or time()
+    if not keepPlan or now - (keepPlanAt or 0) > 2 then keepPlan, keepPlanAt = ns.BagPlan(), now end
+    local judged = keepPlan[itemID]
+    return judged ~= nil and (judged.group == "auction" or judged.group == "vendor" or judged.group == "disenchant")
 end
 
 -- Makes the ticked moves one at a time (with the bank open, using an item
@@ -418,7 +428,7 @@ function ns.RunTidy(rows, onDone)
         return false
     end
     if InCombatLockdown and InCombatLockdown() then
-        ns.Print("Not in combat: the bank tidy waits until the fight is over.")
+        ns.Print("Not in combat: Tidy up waits until the fight is over.")
         return false
     end
     local db = ns.db
@@ -455,7 +465,7 @@ function ns.RunTidy(rows, onDone)
         local alts = {}
         for name in pairs(done.alts) do alts[#alts + 1] = name end
         table.sort(alts)
-        local text = #said > 0 and ("Bank tidy: " .. table.concat(said, ", ") .. ".") or "Bank tidy: nothing was moved."
+        local text = #said > 0 and ("Tidy up: " .. table.concat(said, ", ") .. ".") or "Tidy up: nothing was moved."
         if #alts > 0 then text = text .. " Mail " .. table.concat(alts, ", ") .. " their materials from a mailbox: press Send on JunkMate's panel there." end
         if done.full then text = text .. " " .. done.full end
         ns.Print(text)
@@ -496,12 +506,37 @@ end
 
 local window, rows, plan, offset, summary, goButton, card, emptyText, stats, listTop, infoHover
 local display = {}
+local shownRows = ROWS
+
+-- What Tidy now would do: moves, and marks for selling with no move.
+local function Counts()
+    local moves, marks, toBags = 0, 0, 0
+    for _, row in ipairs(plan or {}) do
+        if row.on then
+            if row.move then
+                moves = moves + 1
+                if row.move == "toBags" then toBags = toBags + 1 end
+            elseif row.mark then
+                marks = marks + 1
+            end
+        end
+    end
+    return moves, marks, toBags
+end
 
 local function Refresh()
     if not window then return end
     -- The card: label on the left, what JunkMate sees on the right, each row
     -- as tall as its text; the plan goes under it and the window grows.
-    local seen = ns.TidySummary(stats, #(plan or {}))
+    local moveCount, markCount = Counts()
+    local seen = ns.TidySummary(stats, moveCount, markCount)
+    -- More to do than fits: the first ones, and how many more.
+    if #seen.todo > MAX_TODO then
+        local kept = {}
+        for index = 1, MAX_TODO - 1 do kept[index] = seen.todo[index] end
+        kept[MAX_TODO] = { ("+%d more once these are done."):format(#seen.todo - MAX_TODO + 1), 0.7, 0.7, 0.7 }
+        seen.todo = kept
+    end
     local y = -12
     local function Measure(text)
         text:SetHeight(1000)
@@ -560,7 +595,12 @@ local function Refresh()
     infoHover:SetHeight(craftersHeight + 8)
     listTop:ClearAllPoints()
     listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(40 + cardHeight + 8))
-    window:SetHeight(40 + cardHeight + 8 + 26 + ROWS * ROW_HEIGHT + 76)
+    -- As many plan rows as the screen has room for (a handheld's is short).
+    local fixed = 40 + cardHeight + 8 + 26 + 76
+    local screen = Number(UIParent and UIParent.GetHeight and UIParent:GetHeight())
+    if not screen or screen < 400 then screen = 768 end
+    shownRows = math.max(4, math.min(ROWS, math.floor((screen - 24 - fixed) / ROW_HEIGHT)))
+    window:SetHeight(fixed + shownRows * ROW_HEIGHT)
     emptyText:SetShown(#(plan or {}) == 0)
     display = {}
     local counts, worth = {}, {}
@@ -578,9 +618,9 @@ local function Refresh()
         end
         display[#display + 1] = row
     end
-    offset = math.max(0, math.min(offset or 0, #display - ROWS))
+    offset = math.max(0, math.min(offset or 0, #display - shownRows))
     for i = 1, ROWS do
-        local line, entry = rows[i], display[i + offset]
+        local line, entry = rows[i], i <= shownRows and display[i + offset] or nil
         line.entry = entry
         if not entry then
             line:Hide()
@@ -611,17 +651,12 @@ local function Refresh()
             line:Show()
         end
     end
-    local moves, toBags = 0, 0
-    for _, row in ipairs(plan or {}) do
-        if row.on and row.move then
-            moves = moves + 1
-            if row.move == "toBags" then toBags = toBags + 1 end
-        end
-    end
+    local moves, marks, toBags = Counts()
     local free = FreeSlots(BAG_IDS)
-    summary:SetText(("%d to move. Your bags have %d free slot%s%s."):format(moves, free, free == 1 and "" or "s",
+    summary:SetText(("%d to move%s. Your bags have %d free slot%s%s."):format(moves,
+        marks > 0 and (", %d to mark for selling"):format(marks) or "", free, free == 1 and "" or "s",
         toBags > free and (" |cffff8040(not enough for all %d coming out of the bank)|r"):format(toBags) or ""))
-    goButton:SetAlpha((ns.TidyBusy() or moves == 0) and 0.4 or 1)
+    goButton:SetAlpha((ns.TidyBusy() or moves + marks == 0) and 0.4 or 1)
 end
 ns.RefreshTidyWindow = Refresh
 
@@ -660,7 +695,7 @@ local function CreateWindow()
 
     local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("JunkMate: bank tidy")
+    title:SetText("JunkMate: Tidy up")
     local close = CreateFrame("Button", nil, window)
     close:SetSize(30, 30)
     close:SetPoint("TOPRIGHT", -2, -2)
@@ -795,7 +830,7 @@ local function CreateWindow()
             local ok = item.link and pcall(GameTooltip.SetHyperlink, GameTooltip, item.link)
             if not ok then GameTooltip:SetText(item.facts.name or "item", 1, 1, 1) end
             GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Bank tidy: " .. (entry.why or ""), 0.4, 0.9, 0.4, true)
+            GameTooltip:AddLine("Tidy up: " .. (entry.why or ""), 0.4, 0.9, 0.4, true)
             local where = entry.move == "toBank" and "Goes from your bags to the bank."
                 or entry.move == "toBags" and "Comes out of the bank into your bags."
                 or "Stays in your bags."
@@ -925,11 +960,12 @@ function ns.MailForAlts()
             local who = ns.WhoNeeds(item.itemID)
             if not (who[1] and who[1].me) then
                 for _, need in ipairs(who) do
-                    if need.mailable then
-                        local entry = byName[need.name]
+                    if need.mailable and not who.guessed then
+                        local id = need.fullName or need.name
+                        local entry = byName[id]
                         if not entry then
                             entry = { name = need.name, fullName = need.fullName, profession = need.profession, items = {} }
-                            byName[need.name] = entry
+                            byName[id] = entry
                             list[#list + 1] = entry
                         end
                         entry.items[#entry.items + 1] = item
@@ -1147,7 +1183,7 @@ function ns.UpdateTidyButton(count)
         tidyButton:SetFrameStrata("HIGH")
         tidyButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine("JunkMate: bank tidy", 1, 0.82, 0.2)
+            GameTooltip:AddLine("JunkMate: Tidy up", 1, 0.82, 0.2)
             GameTooltip:AddLine("What should go to the bank, what to sell, and what to mail your alts. Nothing moves until you press Tidy now.", 1, 1, 1, true)
             GameTooltip:Show()
         end)
@@ -1176,9 +1212,12 @@ function ns.AuctionToSell()
     local wanted = type(db.toAuction) == "table" and db.toAuction or {}
     local bagPlan = ns.BagPlan()
     local byID, list = {}, {}
+    local inBags = {}
     for _, item in ipairs(ns.BagItems()) do
+        inBags[item.itemID] = true
         local judged = bagPlan[item.itemID]
-        if (wanted[item.itemID] or (judged and judged.group == "auction")) and not item.locked then
+        -- What Tidy up says now: a keep, a new need or "not sure" takes it off.
+        if judged and judged.group == "auction" and not item.locked then
             local entry = byID[item.itemID]
             if not entry then
                 local facts = ns.ItemFacts(item.itemID)
@@ -1191,9 +1230,12 @@ function ns.AuctionToSell()
             entry.count = entry.count + (item.count or 1)
         end
     end
-    -- Gone from the bags and the bank too: posted or sold, so forgotten.
+    -- In the bags but no longer for the auction house, or gone from the bags
+    -- and the bank too (posted or sold): forgotten.
     for itemID in pairs(wanted) do
-        if not byID[itemID] and C_Item and C_Item.GetItemCount then
+        if inBags[itemID] and not byID[itemID] then
+            wanted[itemID] = nil
+        elseif not byID[itemID] and C_Item and C_Item.GetItemCount then
             local ok, total = pcall(C_Item.GetItemCount, itemID, true)
             if ok and tonumber(total) == 0 then wanted[itemID] = nil end
         end
@@ -1240,7 +1282,9 @@ end
 -- listing is yours. Never posts anything.
 ----------------------------------------------------------------------------
 
+-- Whether AuctionMate is installed and switched on (it prices then).
 function ns.AuctionMateLoaded()
+    if type(AuctionMateDB) == "table" and AuctionMateDB.enabled == false then return false end
     if C_AddOns and C_AddOns.IsAddOnLoaded then
         local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "AuctionMate")
         if ok and loaded then return true end
@@ -1464,9 +1508,12 @@ function ns.VendorToSell()
     if not db then return {}, 0 end
     local byID, list = {}, {}
     local bagPlan = ns.BagPlan()
+    local inBags = {}
     for _, item in ipairs(ns.BagItems()) do
         local judged = bagPlan[item.itemID]
-        if not item.locked and (ForVendor(item.itemID) or (judged and judged.group == "vendor")) then
+        inBags[item.itemID] = true
+        -- What Tidy up says now: a keep, a new need or "not sure" takes it off.
+        if not item.locked and judged and judged.group == "vendor" then
             local each = ns.SellPrice and ns.SellPrice(item.itemID) or 0
             if type(each) == "number" and each > 0 then
                 local entry = byID[item.itemID]
@@ -1495,7 +1542,9 @@ function ns.VendorToSell()
                     local okAll, all = pcall(C_Item.GetItemCount, itemID, true)
                     local okBags, bags = pcall(C_Item.GetItemCount, itemID, false)
                     all, bags = okAll and tonumber(all) or nil, okBags and tonumber(bags) or 0
-                    if all == 0 and type(db.toVendor) == "table" then db.toVendor[itemID] = nil end
+                    if (all == 0 or (inBags[itemID] and not byID[itemID])) and type(db.toVendor) == "table" then
+                        db.toVendor[itemID] = nil
+                    end
                     if all and all > bags then inBank = inBank + 1 end
                 end
             end
@@ -1601,7 +1650,7 @@ function ns.UpdateVendorPanel()
         vendorPanel.hint:SetWidth(310)
         vendorPanel.hint:SetJustifyH("LEFT")
         vendorPanel.hint:SetTextColor(0.8, 0.8, 0.8)
-        vendorPanel.hint:SetText("JunkMate's tidy says to sell these. Sell sells one; Keep keeps it for good. Anything sold is on the Buyback tab.")
+        vendorPanel.hint:SetText("Tidy up says to sell these. Sell sells all of that item; Keep keeps it for good. Anything sold is on the Buyback tab.")
         vendorPanel.footer = vendorPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         vendorPanel.footer:SetWidth(200)
         vendorPanel.footer:SetJustifyH("LEFT")
@@ -1611,7 +1660,7 @@ function ns.UpdateVendorPanel()
         vendorPanel.sellAll:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine("Sell all")
-            GameTooltip:AddLine(("Sells everything listed, up to %d stacks a visit: the Buyback tab holds %d, so any of it can be bought back."):format(MAX_SELL_ALL, MAX_SELL_ALL), 1, 1, 1, true)
+            GameTooltip:AddLine(("Sells everything listed, up to %d stacks a press: the Buyback tab holds the last %d sold, so any of it can be bought back."):format(MAX_SELL_ALL, MAX_SELL_ALL), 1, 1, 1, true)
             GameTooltip:Show()
         end)
         vendorPanel.sellAll:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1646,7 +1695,7 @@ function ns.UpdateVendorPanel()
             line.icon:SetPoint("LEFT", 0, 0)
             line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             line.text:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
-            line.text:SetPoint("RIGHT", -104, 0)
+            line.text:SetPoint("RIGHT", -118, 0)
             line.text:SetJustifyH("LEFT")
             line.text:SetWordWrap(false)
             line.keep = SmallButton(line, "Keep", 46, function() if line.entry then KeepEntry(line.entry) end end)
@@ -1656,7 +1705,7 @@ function ns.UpdateVendorPanel()
                     ns.Print(("Sold as the tidy suggested: %s x%d (%s)."):format(line.entry.name, line.entry.count, ns.Money(line.entry.value)))
                 end
             end)
-            line.sell:SetPoint("RIGHT", line.keep, "LEFT", -4, 0)
+            line.sell:SetPoint("RIGHT", line.keep, "LEFT", -18, 0)
             line:SetScript("OnEnter", function(self)
                 if not self.entry then return end
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1686,6 +1735,17 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "AUCTION_HOUSE_SHOW" then
+        -- Placed again whenever AuctionMate's window opens, closes or moves.
+        for _, name in ipairs({ "AuctionMateShopping", "AuctionMateMine" }) do
+            local frame = _G[name]
+            if frame and frame.HookScript and not frame.jmDockHooked then
+                frame.jmDockHooked = true
+                local function Again() C_Timer.After(0, function() pcall(ns.UpdateAuctionPanel) end) end
+                pcall(frame.HookScript, frame, "OnShow", Again)
+                pcall(frame.HookScript, frame, "OnHide", Again)
+                pcall(frame.HookScript, frame, "OnDragStop", Again)
+            end
+        end
         -- After AuctionMate's window has placed itself.
         C_Timer.After(0.4, function() pcall(ns.UpdateAuctionPanel) end)
         C_Timer.After(1.2, function() pcall(ns.UpdateAuctionPanel) end)
@@ -1790,14 +1850,24 @@ function ns.SlotGroups()
 end
 
 local function ButtonBagSlot(button)
+    -- The bank's tabbed panel names its slots itself.
+    if button.GetBankTabID and button.GetContainerSlotID then
+        local okBag, tab = pcall(button.GetBankTabID, button)
+        local okSlot, tabSlot = pcall(button.GetContainerSlotID, button)
+        if okBag and okSlot and type(tab) == "number" and type(tabSlot) == "number" then return tab, tabSlot end
+    end
     local slot = button.GetID and button:GetID()
+    local name = button.GetName and button:GetName()
+    -- The bank's own slots are always the bank container, whatever their
+    -- parent frame says.
+    if type(name) == "string" and name:find("^BankFrameItem%d+$") and type(slot) == "number" and slot >= 1 then
+        return BANK_CONTAINER or -1, slot
+    end
     local bag
     if button.GetBagID then
         local ok, id = pcall(button.GetBagID, button)
         if ok then bag = id end
     end
-    local name = button.GetName and button:GetName()
-    if bag == nil and type(name) == "string" and name:find("^BankFrameItem") then bag = BANK_CONTAINER or -1 end
     if bag == nil and button.GetParent then
         local parent = button:GetParent()
         if parent and parent.GetID then bag = parent:GetID() end
@@ -1806,6 +1876,7 @@ local function ButtonBagSlot(button)
 end
 
 -- The item buttons on screen: the bags (one by one, or all in one) and the bank.
+local bankWalk, bankWalkAt
 local function ItemButtons()
     local list = {}
     local function Add(button)
@@ -1820,14 +1891,61 @@ local function ItemButtons()
     for _, name in ipairs({ "ContainerFrameCombinedBags", "BankPanel", "AccountBankPanel" }) do
         local frame = _G[name]
         if frame and frame.IsShown and frame:IsShown() and frame.EnumerateValidItems then
-            local ok = pcall(function() for _, button in frame:EnumerateValidItems() do Add(button) end end)
-            if not ok then break end
+            pcall(function() for _, button in frame:EnumerateValidItems() do Add(button) end end)
         end
     end
     if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then
         for slot = 1, 40 do Add(_G["BankFrameItem" .. slot]) end
+        -- Whatever else the bank window holds that looks like an item slot
+        -- (bank windows differ between game versions), looked for again
+        -- every two seconds at most.
+        local now = GetTime and GetTime() or time()
+        if bankWalk and now - bankWalkAt < 2 then
+            for _, button in ipairs(bankWalk) do Add(button) end
+            return list
+        end
+        local before = #list
+        local seen = {}
+        for _, button in ipairs(list) do seen[button] = true end
+        local function Walk(frame, depth)
+            if depth > 4 or not (frame and frame.GetChildren) then return end
+            for _, child in ipairs({ frame:GetChildren() }) do
+                if child.IsShown and child:IsShown() then
+                    local isItem = child.GetBagID or child.GetBankTabID
+                        or (child.GetObjectType and child:GetObjectType() == "ItemButton")
+                    if isItem and not seen[child] then
+                        seen[child] = true
+                        list[#list + 1] = child
+                    elseif not isItem then
+                        Walk(child, depth + 1)
+                    end
+                end
+            end
+        end
+        pcall(Walk, BankFrame, 1)
+        bankWalk, bankWalkAt = {}, now
+        for index = before + 1, #list do bankWalk[#bankWalk + 1] = list[index] end
     end
     return list
+end
+
+-- What the borders can see, for "/junkmate tidy borders check".
+function ns.TidyBorderCheck()
+    local buttons = ItemButtons()
+    local mapped, marked, bankMarked = 0, 0, 0
+    for _, button in ipairs(buttons) do
+        local bag, slot = ButtonBagSlot(button)
+        if bag then
+            mapped = mapped + 1
+            if slotGroups[bag .. ":" .. slot] then marked = marked + 1 end
+        end
+    end
+    for key in pairs(slotGroups) do
+        local bag = tonumber(key:match("^(-?%d+):"))
+        if bag and (bag < 0 or bag > 5) then bankMarked = bankMarked + 1 end
+    end
+    return { buttons = #buttons, mapped = mapped, marked = marked, bankMarked = bankMarked,
+        bankOpen = ns.bankOpen and true or false }
 end
 
 local function Border(button)
@@ -1878,6 +1996,7 @@ function ns.ApplyTidyBorders()
 end
 
 function ns.RefreshTidyBorders()
+    bankWalk = nil
     if ns.db and ns.db.tidyBorders ~= false then
         slotGroups = ns.SlotGroups()
     else
@@ -1896,20 +2015,40 @@ do
             "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "AUCTION_HOUSE_CLOSED" }) do
         pcall(watch.RegisterEvent, watch, event)
     end
-    watch:SetScript("OnEvent", function() stale = true end)
+    watch:SetScript("OnEvent", function() stale = true; bankWalk = nil end)
+    local lastCount, sinceDrawn = -1, 0
     watch:SetScript("OnUpdate", function(_, elapsed)
         waited = waited + elapsed
         if waited < 0.5 then return end
+        sinceDrawn = sinceDrawn + waited
         waited = 0
         if not ns.db then return end
         local buttons = ItemButtons()
-        if #buttons == 0 and not next(bordered) then return end
+        if #buttons == 0 and not next(bordered) then lastCount = 0; return end
+        local changed = stale or #buttons ~= lastCount
         if stale then
             stale = false
             local ok, groups = pcall(ns.SlotGroups)
             slotGroups = ok and groups or {}
         end
-        pcall(ns.ApplyTidyBorders)
+        -- Redrawn when something changed, and every two seconds anyway
+        -- (bag windows reuse their buttons as they scroll).
+        if changed or sinceDrawn >= 2 then
+            lastCount, sinceDrawn = #buttons, 0
+            pcall(ns.ApplyTidyBorders)
+        end
     end)
 end
 
+-- The plans ask who needs what item by item: what JunkMate doesn't know yet
+-- is worked out once for each of them.
+for _, name in ipairs({ "TidyPlan", "BagPlan", "SlotGroups" }) do
+    local plain = ns[name]
+    ns[name] = function(...)
+        if ns.HoldGaps then ns.HoldGaps(true) end
+        local results = { pcall(plain, ...) }
+        if ns.HoldGaps then ns.HoldGaps(false) end
+        if not results[1] then error(results[2], 0) end
+        return (table.unpack or unpack)(results, 2)
+    end
+end

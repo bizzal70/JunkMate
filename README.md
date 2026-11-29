@@ -53,7 +53,11 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Auction prices on tooltips:** under the vendor price, an "Auction" line with how old the price is on the left and the lowest buyout each (and what your stack would fetch) on the right, so you can tell at a glance whether to vendor, auction, craft with or disenchant something. When one choice clearly pays most, a short green "Best:" line says which (for example "Best: sell to a vendor"). The prices come from the auction house itself: when you open it, JunkMate reads every listing (the game allows that once every 15 minutes) and keeps the lowest price per item for your realm and faction; your searches there update prices too. Visit the auction house now and then to keep them fresh. **With Auctionator installed, JunkMate stands aside:** it reads nothing at the auction house (Auctionator's Full Scan does that), shows no auction or disenchant lines of its own (Auctionator has them), and uses Auctionator's prices for its "Best:" line.
 
-**Bank tidy:** at the bank, a plan beside it shows what should go where: crafting materials your own professions use and recipes to the bank; materials an alt needs into your bags (a mailbox panel then fills the mail to them); and what to sell (auction house, disenchant, vendor) out of the bank into your bags. Nothing moves until you press Tidy now, and any line can be left out. JunkMate learns every character's professions, and which materials each profession uses from its recipes, so tooltips say who needs a material. `/junkmate tidy` shows it any time the bank is open.
+**Tidy up:** at the bank, a plan beside it shows what should go where: crafting materials your own professions use and recipes to the bank; materials an alt needs into your bags (a mailbox panel then fills the mail to them); and what to sell (auction house, disenchant, vendor) out of the bank into your bags. Nothing moves until you press Tidy now, and any line can be left out. JunkMate learns every character's professions, and which materials each profession uses from its recipes, so tooltips say who needs a material. `/junkmate tidy` shows it any time the bank is open. Its to-do list names the items in each job, and **coloured borders** mark them in your bags and bank: blue to mail an alt, gold for the auction house, red for a vendor, purple to disenchant, green into the bank. Anything JunkMate isn't sure about (a material no recipe it has read uses, or only a guess from what kind of material it is) is kept, and the to-do list says how to settle it ("Open the Alchemy window once on Shannizz"). Every "sell it" decision is checked again before anything is sold or listed: once an alt needs it, or you keep it, it's off.
+
+**To sell here:** at the auction house and at a vendor, a small JunkMate panel lists what Tidy up says to sell there. At the auction house, Sell puts it in the sell slot and you post it; at a vendor, Sell sells it and Keep keeps it for good.
+
+**Straight to your bank:** talking to a banker opens the bank at once, without the "deposit box" chat. A banker with anything else to say shows the chat as usual, and holding Shift always does.
 
 **Low on ammo:** with a bow, crossbow or gun, once your arrows or bullets drop below 200, an arrow or bullet shows on the minimap button (red and pulsing below 50), a line on screen says how many are left, and a map pin goes on the nearest vendor JunkMate knows who sells your kind (it learns them when you open their shop). Restock and it all goes away. `/junkmate ammo` turns it off; `/junkmate ammo 300` sets the level.
 
@@ -78,7 +82,11 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Offer to make room when loot won't fit | (options window) |
 | Restack when bags get nearly full | (options window) |
 | Restack the bank when it opens | (options window), or `/junkmate bank` to run it now |
-| Show the bank tidy panel at the bank | `/junkmate tidy on` / `off`; `/junkmate tidy` opens it now |
+| Show the Tidy up window at the bank | `/junkmate tidy on` / `off`; `/junkmate tidy` opens it now |
+| Colour the borders of Tidy up's items | `/junkmate tidy borders` (`/junkmate tidy borders check` says what it can see) |
+| Bankers open the bank straight away | `/junkmate banker` |
+| Show the click-to-open line for clams | `/junkmate open banner` |
+| Price what I put up (without AuctionMate) | `/junkmate autoprice` |
 | Warn when ammo runs low | `/junkmate ammo` (`/junkmate ammo 300` sets the level) |
 | Also sell outgrown food and gear you can't use | (options window) |
 | Say on tooltips what JunkMate does with an item | (options window) |

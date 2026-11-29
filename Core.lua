@@ -422,8 +422,16 @@ SlashCmdList.JUNKMATE = function(msg)
         local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
         if rest == "off" or rest == "on" then
             ns.db.bankPlan = rest == "on"
-            ns.Print("The bank tidy plan is " .. (ns.db.bankPlan and "on: it opens beside the bank when there's something to move." or "off. /junkmate tidy still shows it."))
+            ns.Print("The Tidy up window is " .. (ns.db.bankPlan and "on: it opens beside the bank." or "off. /junkmate tidy still shows it."))
             ns.RefreshOptions()
+        elseif rest == "borders check" then
+            pcall(ns.RefreshTidyBorders)
+            local c = ns.TidyBorderCheck()
+            ns.Print(("Borders: %d item slots on screen, %d understood, %d coloured. The tidy has jobs for %d bank slots%s."):format(
+                c.buttons, c.mapped, c.marked, c.bankMarked, c.bankOpen and "" or " (open the bank to see them)"))
+            if c.buttons > 0 and c.mapped < c.buttons then
+                ns.Print("Some slots weren't understood: a screenshot of this line with the bank open helps fix it.")
+            end
         elseif rest == "borders" then
             ns.db.tidyBorders = ns.db.tidyBorders == false
             ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
@@ -435,7 +443,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print("Nothing is marked to sell any more.")
         else
             local ok, problem = pcall(ns.ShowTidy, true)
-            if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
+            if not ok then ns.Print("Tidy up couldn't make its plan: " .. tostring(problem)) end
         end
         return
     elseif command == "restack" then
@@ -555,6 +563,16 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("The worn-gear warning is " .. (ns.db.durabilityWarn and ("on, below %d%%."):format(ns.db.durabilityLevel) or "off."))
         ns.RefreshOptions()
         return
+    elseif command == "autoprice" then
+        ns.db.autoPrice = ns.db.autoPrice == false
+        ns.Print("Pricing what you put up at the auction house is " .. (ns.db.autoPrice
+            and (ns.AuctionMateLoaded() and "on, but AuctionMate is on and does it." or "on: 1 copper under the lowest listing.")
+            or "off: the game's own price is left."))
+        ns.RefreshOptions()
+        return
+    elseif command ~= "help" and command ~= "?" then
+        ns.Print(("There's no /junkmate %s. Type /junkmate help for the list, or /junkmate for the options."):format(command))
+        return
     else
         ns.Print("/junkmate - open the options")
         ns.Print("/junkmate junk - sell grey items when a vendor opens, on or off")
@@ -578,9 +596,10 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate vendor - the nearest vendor you've used, with a map pin")
         ns.Print("/junkmate learn - learn your target as a vendor, and say why if not")
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
-        ns.Print("/junkmate bank - tidy the open bank now")
+        ns.Print("/junkmate bank - restack the open bank now (partial stacks put together, bag materials topped up)")
         ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
-        ns.Print("/junkmate tidy - the bank tidy plan: what goes to the bank, what to sell, what to mail your alts (tidy on/off; tidy borders: the coloured item borders on/off; tidy clear unmarks)")
+        ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy clear unmarks)")
+        ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")
