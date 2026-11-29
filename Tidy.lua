@@ -1076,7 +1076,7 @@ function ns.UpdateAuctionPanel()
         line.entry = entry
         line.icon:SetTexture(entry.icon or 134400)
         line.text:SetText(("%s  x%d%s"):format(entry.name, entry.count,
-            entry.each and ("  |cffbbbbbb~%s each|r"):format(ns.Money(entry.each)) or ""))
+            entry.each and ("  |cffbbbbbblowest seen %s each|r"):format(ns.Money(entry.each)) or ""))
         line:Show()
     end
     for i = shown + 1, #auctionLines do auctionLines[i]:Hide() end

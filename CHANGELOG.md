@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.31.1
+
+- The auction house "to sell here" panel says what its price is: "lowest seen 19s 95c each" (the cheapest listing at JunkMate's last read), not a suggested price. The price you post at is set when the item is in the sell slot.
+
 ## 0.31.0
 
 - **The bank tidy remembers what you took out to sell at the auction house.** At the auction house, a "JunkMate: to sell here" panel lists those items (with their usual price), each with a **Sell** button that puts it into the auction house's sell slot, ready for you to post (if the game won't take it straight in, it's put on your cursor to drop in). It sits under AuctionMate's window when that's open. Once an item is posted or sold, it drops off the list.
