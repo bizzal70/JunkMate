@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.44.0
+
+- **AltGlance keeps what you craft with:** AltGlance's Send materials panel asks JunkMate which materials this character's own professions use (now, to level, or for recipes still to learn) and keeps those in your bags instead of mailing them to your bank alt. The two addons no longer give opposite advice at the mailbox.
+- **The to-do list opens clear of the quest tracker:** the Tidy up to-do panel now opens left of the middle of the screen. Drag it anywhere; it stays where you put it.
+
 ## 0.43.0
 
 Scarce materials stay with you.

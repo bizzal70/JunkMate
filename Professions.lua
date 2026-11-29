@@ -673,6 +673,16 @@ function ns.ForgetCharacter(text)
     return found.name
 end
 
+-- For AltGlance's Send materials: which of this character's own professions
+-- uses an item (now, to level, or for a recipe still to learn), so it isn't
+-- mailed away; nil otherwise. One answer for both addons.
+function JunkMate_OwnUse(itemID)
+    if not (ns.db and type(itemID) == "number") then return nil end
+    local ok, _, first = pcall(ns.NeedText, itemID)
+    if ok and type(first) == "table" and first.me then return first.profession end
+    return nil
+end
+
 -- Whether Tidy up's "sell it" mark still holds: none of your characters
 -- uses it, and JunkMate is sure of that.
 function ns.MarkStillHolds(itemID)

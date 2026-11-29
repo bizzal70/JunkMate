@@ -268,7 +268,8 @@ function ns.ToggleTidyTodo()
         if type(saved) == "table" and saved[1] then
             panel:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
         else
-            panel:SetPoint("TOPRIGHT", Minimap, "BOTTOMLEFT", -10, -20)
+            -- Left of the middle, clear of the quest tracker and the minimap.
+            panel:SetPoint("LEFT", UIParent, "LEFT", 20, 40)
         end
         panel:Hide()
     end

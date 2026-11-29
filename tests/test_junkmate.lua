@@ -2245,6 +2245,8 @@ do
     ns.db.sellMarked, ns.db.keep = nil, {}
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
     check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
+    check(JunkMate_OwnUse(2592) == "Tailoring" and JunkMate_OwnUse(3355) == nil,
+        "AltGlance can ask which of your own professions uses an item (an alt's need isn't yours)")
     check(ns.NeedText(4306) == "your Tailoring needs it to level up (skill 130, useful until 225)",
         "cloth you'll need while levelling, before any recipe for it is known: " .. tostring(ns.NeedText(4306)))
     check(ns.NeedText(2589) == "none of your characters uses it", "and not once your skill is past where it helps (linen at 130)")
