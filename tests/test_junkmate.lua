@@ -2272,6 +2272,23 @@ do
     local guessText, guessFirst, guessUnsure = ns.NeedText(90002)
     check(guessUnsure and not guessFirst and guessText:find("guesses Shannizz's Alchemy may use it", 1, true),
         "a guess from what kind of material it is stays a guess, so it's kept: " .. tostring(guessText))
+    -- A material nothing JunkMate has read uses (a Forever-only one): kept, never sold on a guess.
+    ITEMS[90003] = { name = "Pyrite", q = 2, stack = 20, price = 5, class = 7, sub = 11 }
+    local pyText, pyFirst, pyUnsure, pyKept = ns.NeedText(90003)
+    check(pyKept and not pyFirst and not pyUnsure and pyText:find("kept in case a profession you take up later", 1, true),
+        "a material no recipe it has seen uses is kept, quietly: " .. tostring(pyText))
+    check(not ns.MarkStillHolds(90003), "and never stays marked to sell")
+    -- A recipe an alt hasn't learned yet uses it: kept for later, not sold.
+    ns.db.reagentUse[90004] = { Alchemy = true }
+    ITEMS[90004] = { name = "Odd Powder", q = 1, stack = 20, price = 5, class = 7, sub = 11 }
+    ns.db.chars["Forever-Shannizz"].levelling = { Alchemy = {} }
+    check(ns.NeedText(90004) == "none of your characters uses it", "a material only for recipes already grey isn't needed")
+    ns.db.chars["Forever-Shannizz"].laterUse = { Alchemy = { [90004] = true } }
+    local laterText, laterFirst = ns.NeedText(90004)
+    check(laterFirst and laterFirst.later and laterText:find("Shannizz's Alchemy has recipes still to learn that use it", 1, true),
+        "but one a recipe they haven't learned yet uses is kept for it: " .. tostring(laterText))
+    ns.db.chars["Forever-Shannizz"].levelling, ns.db.chars["Forever-Shannizz"].laterUse = nil, nil
+    ns.db.reagentUse[90004] = nil
     -- Tidy up's "sell it" mark is checked again: it goes once someone needs it.
     check(ns.MarkStillHolds(2589) and not ns.MarkStillHolds(3355) and not ns.MarkStillHolds(90002),
         "a sell mark stands only while nobody uses the item and JunkMate is sure")

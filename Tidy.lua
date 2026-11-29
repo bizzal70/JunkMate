@@ -77,17 +77,19 @@ local function Decide(item)
     end
     if reason:find("^worth more disenchanted") then return "disenchant", reason end
     if reason == "a crafting material" then
-        local text, first, unsure = ns.NeedText(item.itemID)
+        local text, first, unsure, kept = ns.NeedText(item.itemID)
         if first and first.me then return "bank", text, nil, nil, first end
+        -- An alt's recipes still to learn: kept, not mailed yet.
+        if first and first.later then return nil end
         if first and first.mailable then return "alt", text, nil, nil, first end
-        if first or not text then return nil end
+        if first or not text or kept then return nil end
         -- Not sure yet whether a character of yours uses it: kept, and the
         -- to-do list says how JunkMate can find out.
         if unsure then return "unsure", text end
         -- None of your characters uses it: sell it, where it's known to fetch more.
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
-        if facts.price > 0 and ns.FreshAuctionPrice(item.itemID) then
+        if facts.price > 0 and ns.FreshAuctionPrice(item.itemID) and (item.quality or facts.quality or 1) < 2 then
             return "vendor", "none of your characters uses it, and the auction house pays no more than a vendor",
                 facts.price * count, true
         end

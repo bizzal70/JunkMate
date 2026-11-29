@@ -242,7 +242,7 @@ function ns.LearnReagents()
     -- beats JunkMate's own levelling guide for them. Only started once the
     -- window has recipes in it (it can still be empty just after opening;
     -- the game says again when they arrive), so an empty read is never saved.
-    local levels
+    local levels, later
     local function Begin()
         readThisSession[profession] = true
         db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
@@ -252,7 +252,14 @@ function ns.LearnReagents()
             me.levelling = type(me.levelling) == "table" and me.levelling or {}
             levels = {}
             me.levelling[profession] = levels
+            me.laterUse = type(me.laterUse) == "table" and me.laterUse or {}
+            later = {}
+            me.laterUse[profession] = later
         end
+    end
+    local function Later(itemID)
+        itemID = Number(itemID)
+        if later and itemID then later[itemID] = true end
     end
     local function Levels(itemID)
         itemID = Number(itemID)
@@ -280,18 +287,21 @@ function ns.LearnReagents()
                         return
                     end
                     local okSchematic, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
-                    local stillLevels = false
+                    local stillLevels, notLearned = false, false
                     if api.GetRecipeInfo then
                         local okInfo, info = pcall(api.GetRecipeInfo, recipeID)
                         -- Known, and not grey (relativeDifficulty 3 is grey).
                         stillLevels = okInfo and type(info) == "table" and info.learned == true
                             and Number(info.relativeDifficulty) ~= nil and info.relativeDifficulty ~= 3
+                        -- Not learned yet: what it takes is wanted later.
+                        notLearned = okInfo and type(info) == "table" and info.learned == false
                     end
                     if okSchematic and type(schematic) == "table" then
                         for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
                             for _, reagent in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
                                 Note(reagent.itemID)
                                 if stillLevels then Levels(reagent.itemID) end
+                                if notLearned then Later(reagent.itemID) end
                             end
                         end
                     end
@@ -405,7 +415,8 @@ function ns.AllCharacters()
             end
             list[#list + 1] = { key = key, name = record.name, fullName = record.fullName, realm = record.realm,
                 server = record.server or ServerOf(key), faction = record.faction, professions = professions,
-                levelling = type(record.levelling) == "table" and record.levelling or nil, stale = stale }
+                levelling = type(record.levelling) == "table" and record.levelling or nil,
+                laterUse = type(record.laterUse) == "table" and record.laterUse or nil, stale = stale }
         end
     end
     for altKey, record in pairs(alt and type(alt.chars) == "table" and alt.chars or {}) do
@@ -511,16 +522,20 @@ function ns.WhoNeeds(itemID)
                 -- that aren't grey yet.
                 local read = record.levelling and type(record.levelling[profession.name]) == "table" and record.levelling[profession.name]
                 local now = read and read[itemID] == true
+                -- A recipe of theirs not learned yet uses it.
+                local laterList = record.laterUse and type(record.laterUse[profession.name]) == "table" and record.laterUse[profession.name]
+                local later = laterList and laterList[itemID] == true and not now and not byGuide
                 local needs
                 if read then
-                    needs = now or byGuide
+                    needs = now or byGuide or later
                 else
                     needs = use == true and cap == nil or byGuide
                 end
                 if needs then
                     list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
                         mailable = key ~= myKey and faction ~= nil and record.faction == faction,
-                        levelsNow = now or nil, levelling = (not now and use ~= true and byGuide and cap < 300) or nil, level = level,
+                        levelsNow = now or nil, later = later or nil,
+                        levelling = (not now and use ~= true and byGuide and cap < 300) or nil, level = level,
                         upTo = cap }
                     break
                 end
@@ -603,7 +618,18 @@ function ns.NeedText(itemID)
         if (LEVELLING[itemID] or {}).Mining and #gaps.stale > 0 then
             return "kept until JunkMate has seen whether your characters mine", nil, true
         end
+        -- Only sold on evidence: a recipe JunkMate has read, or its levelling
+        -- guide. A material known to nothing (a Forever-only one, or for a
+        -- profession none of your characters has) is kept.
+        local _, known = ns.ProfessionsUsing(itemID)
+        if not known then
+            return "no recipe JunkMate has seen uses it, so it's kept in case a profession you take up later does", nil, nil, true
+        end
         return "none of your characters uses it", nil
+    end
+    if first.later then
+        local whose = first.me and ("your " .. first.profession) or ("%s's %s"):format(first.name, first.profession)
+        return ("%s has recipes still to learn that use it; kept for those"):format(whose), first
     end
     if first.me and first.levelsNow then
         return ("your %s still levels with it (a recipe that isn't grey yet)"):format(first.profession), first
@@ -650,10 +676,10 @@ end
 -- Whether Tidy up's "sell it" mark still holds: none of your characters
 -- uses it, and JunkMate is sure of that.
 function ns.MarkStillHolds(itemID)
-    local ok, text, first, unsure = pcall(ns.NeedText, itemID)
+    local ok, text, first, unsure, kept = pcall(ns.NeedText, itemID)
     -- Can't tell yet (this character's professions aren't known): kept as is.
     if not ok or text == nil then return true end
-    return first == nil and not unsure
+    return first == nil and not unsure and not kept
 end
 
 local events = CreateFrame("Frame")

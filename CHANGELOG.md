@@ -1,5 +1,13 @@
 # JunkMate
 
+## 0.43.0
+
+Scarce materials stay with you.
+
+- **Kept for recipes you'll learn later:** when a character opens a profession window, JunkMate now also notes the recipes they haven't learned yet. Their materials are kept for that character ("Shannbizz's Tailoring has recipes still to learn that use it"), not sold. Before, only recipes already learned counted, so a material for later recipes looked unused.
+- **Never sold on a guess:** a crafting material no recipe JunkMate has read uses (like Forever's own Pyrite) is kept, quietly, in case a profession you take up later uses it. It isn't sold, marked or put on the to-do list. Sell it yourself whenever you like.
+- **Uncommon or better materials never go to a vendor:** when nobody uses a green-or-better material, Tidy up suggests the auction house if it fetches more there, and otherwise leaves it alone.
+
 ## 0.42.0
 
 - **Found a bug? Copy it:** when JunkMate hits a Lua error it now notes it (the last 25, repeats counted rather than repeated) and says so in chat once. `/junkmate errors` lists them, `/junkmate errors copy` opens them ready to copy into a comment on CurseForge or an issue on GitHub, and `/junkmate errors clear` empties the log. The game's own error handling is unchanged.
