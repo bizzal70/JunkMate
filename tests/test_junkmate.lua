@@ -2365,6 +2365,24 @@ do
     rawset(AuctionHouseFrame, "SetPostItem", function(_, location) posted = location end)
     ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
     check(ns.PutInSellSlot(forSale[1]) == "slot" and posted and posted.bag == 0 and posted.slot == 1, "Sell puts it into the sell slot")
+    -- Side panels: under the panel they dock to when there's room, else beside it.
+    do
+        local function Fake(bottom, right, w, h)
+            local f = CreateFrame("Frame")
+            f.GetBottom = function() return bottom end
+            f.GetRight = function() return right end
+            f.GetEffectiveScale = function() return 1 end
+            f.GetWidth = function() return w end
+            f.GetHeight = function() return h end
+            return f
+        end
+        local realRight, realScale = UIParent.GetRight, UIParent.GetEffectiveScale
+        UIParent.GetRight = function() return 1280 end
+        UIParent.GetEffectiveScale = function() return 1 end
+        check(ns.DockPanel(Fake(nil, nil, 280, 200), Fake(500, 700, 280, 300)) == "below", "a side panel goes under its dock when there's room")
+        check(ns.DockPanel(Fake(nil, nil, 280, 200), Fake(150, 700, 280, 300)) == "beside", "and beside it when there isn't (handheld)")
+        UIParent.GetRight, UIParent.GetEffectiveScale = realRight, realScale
+    end
     -- Without AuctionMate, JunkMate prices it: 1c under the game's live lowest.
     local typed
     AuctionHouseFrame.CommoditiesSellFrame = CreateFrame("Frame"); AuctionHouseFrame.CommoditiesSellFrame:Show()

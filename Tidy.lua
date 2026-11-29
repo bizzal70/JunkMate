@@ -784,6 +784,48 @@ function ns.CurrentTidyPlan() return plan end
 -- At a mailbox: fill the mail to an alt with the materials they need
 ----------------------------------------------------------------------------
 
+----------------------------------------------------------------------------
+-- Placing a side panel so it's always on screen: under the panel it docks to
+-- when there's room (big screens), else beside it (handhelds, high UI
+-- scale), and never past the screen's edge.
+----------------------------------------------------------------------------
+
+local function Number(frame, method)
+    if not (frame and frame[method]) then return nil end
+    local ok, value = pcall(frame[method], frame)
+    return ok and tonumber(value) or nil
+end
+
+-- Where it went: "below", "beside", "fallback".
+function ns.DockPanel(panel, dock, fallback)
+    panel:ClearAllPoints()
+    if panel.SetClampedToScreen then pcall(panel.SetClampedToScreen, panel, true) end
+    if dock then
+        local dockScale = Number(dock, "GetEffectiveScale") or 1
+        local scale = Number(panel, "GetEffectiveScale") or 1
+        local height, width = Number(panel, "GetHeight") or 0, Number(panel, "GetWidth") or 0
+        local bottom, right = Number(dock, "GetBottom"), Number(dock, "GetRight")
+        local screenRight = (Number(UIParent, "GetRight") or 0) * (Number(UIParent, "GetEffectiveScale") or 1)
+        if bottom and bottom * dockScale - (height + 6) * scale >= 4 then
+            panel:SetPoint("TOPLEFT", dock, "BOTTOMLEFT", 0, -6)
+            return "below"
+        end
+        if right and screenRight > 0 and right * dockScale + (width + 8) * scale <= screenRight then
+            panel:SetPoint("TOPLEFT", dock, "TOPRIGHT", 8, 0)
+            return "beside"
+        end
+        if not bottom then
+            panel:SetPoint("TOPLEFT", dock, "BOTTOMLEFT", 0, -6)
+            return "below"
+        end
+        -- No room under or beside it: as low as the screen allows, beside.
+        panel:SetPoint("TOPLEFT", dock, "TOPRIGHT", 8, 0)
+        return "beside"
+    end
+    panel:SetPoint("TOPLEFT", fallback, "TOPRIGHT", 8, 0)
+    return "fallback"
+end
+
 local mailPanel, mailLines = nil, {}
 local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
 
@@ -909,22 +951,21 @@ local function UpdateMailPanel()
             if ns.UpdateMailButtons then pcall(ns.UpdateMailButtons) end
         end)
     end
-    mailPanel:ClearAllPoints()
-    -- AltGlance's "Send materials" panel sits beside the mailbox too: go
-    -- under it rather than on top of it.
+    -- AltGlance's "Send materials" panel sits beside the mailbox too: dock
+    -- to it (under it, or beside it on a small screen), as wide as it.
     local altGlance = AltGlanceMailPanel
-    if altGlance and altGlance.IsShown and altGlance:IsShown() then
-        mailPanel:SetPoint("TOPLEFT", altGlance, "BOTTOMLEFT", 0, -6)
-    else
-        mailPanel:SetPoint("TOPLEFT", mail, "TOPRIGHT", 8, 0)
-    end
-    -- As wide as AltGlance's panel when under it, so the two line up.
+    if not (altGlance and altGlance.IsShown and altGlance:IsShown()) then altGlance = nil end
     local width = 280
-    if altGlance and altGlance.IsShown and altGlance:IsShown() and altGlance.GetWidth then
+    if altGlance and altGlance.GetWidth then
         width = math.max(width, tonumber((altGlance:GetWidth())) or width)
     end
-    mailPanel:SetSize(width, 50 + #list * 26)
+    -- The hint can wrap: the rows start under however tall it is.
+    ns.UpdateMailButtons(true)
     mailPanel.how:SetWidth(width - 20)
+    local hintHeight = math.max(12, math.ceil(tonumber((mailPanel.how:GetStringHeight())) or 12))
+    local top = 26 + hintHeight + 8
+    mailPanel:SetSize(width, top + #list * 26 + 6)
+    ns.DockPanel(mailPanel, altGlance, mail)
     for i, entry in ipairs(list) do
         local line = mailLines[i]
         if not line then
@@ -934,14 +975,28 @@ local function UpdateMailPanel()
             line.text:SetPoint("LEFT", 0, 0)
             line.text:SetPoint("RIGHT", -76, 0)
             line.text:SetJustifyH("LEFT")
+            -- One line per alt, never wrapped into the next row; hover for
+            -- the whole of it.
+            line.text:SetWordWrap(false)
+            line:EnableMouse(true)
+            line:SetScript("OnEnter", function(self)
+                if not self.entry then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(self.entry.fullName or self.entry.name)
+                GameTooltip:AddLine(("%d item%s for their %s."):format(#self.entry.items, #self.entry.items == 1 and "" or "s",
+                    self.entry.profession), 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            line:SetScript("OnLeave", function() GameTooltip:Hide() end)
             line.button = Button(line, "Send", 70, function() if line.entry then ns.SendMailTo(line.entry) end end)
             line.button:SetPoint("RIGHT")
             mailLines[i] = line
         end
         line:SetWidth(width - 20)
-        line:SetPoint("TOPLEFT", mailPanel, "TOPLEFT", 10, -44 - (i - 1) * 26)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", mailPanel, "TOPLEFT", 10, -top - (i - 1) * 26)
         line.entry = entry
-        line.text:SetText(("%s (%s): %d item%s"):format(entry.name, entry.profession, #entry.items, #entry.items == 1 and "" or "s"))
+        line.text:SetText(("%s  |cffbbbbbb%s, %d|r"):format(entry.name, entry.profession, #entry.items))
         line:Show()
     end
     for i = #list + 1, #mailLines do mailLines[i]:Hide() end
@@ -960,8 +1015,8 @@ function ns.MailSendReady()
 end
 
 -- Greys the Send buttons out (and stops them) until a press is safe.
-function ns.UpdateMailButtons()
-    if not (mailPanel and mailPanel:IsShown()) then return end
+function ns.UpdateMailButtons(evenHidden)
+    if not mailPanel or not (evenHidden or mailPanel:IsShown()) then return end
     local ready, hint = ns.MailSendReady()
     mailPanel.how:SetText(hint)
     if ready then mailPanel.how:SetTextColor(0.85, 0.85, 0.85) else mailPanel.how:SetTextColor(1, 0.75, 0.3) end
@@ -1244,24 +1299,26 @@ function ns.UpdateAuctionPanel()
         local title = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOPLEFT", 10, -8)
         title:SetText("JunkMate: to sell here")
-        local hint = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        local hint = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         hint:SetPoint("TOPLEFT", 10, -26)
+        hint:SetWidth(310)
+        hint:SetJustifyH("LEFT")
+        hint:SetTextColor(0.8, 0.8, 0.8)
         hint:SetText("Set aside by the bank tidy. Sell puts it in the sell slot; you post it.")
+        auctionPanel.hint = hint
     end
-    -- Under AuctionMate's window when it's open, else beside the auction house.
-    auctionPanel:ClearAllPoints()
+    -- Docked to AuctionMate's window when it's open (under it, or beside it
+    -- on a small screen), else beside the auction house.
     local dock
     for _, name in ipairs({ "AuctionMateShopping", "AuctionMateMine" }) do
         local frame = _G[name]
         if frame and frame.IsShown and frame:IsShown() then dock = frame end
     end
-    if dock then
-        auctionPanel:SetPoint("TOPLEFT", dock, "BOTTOMLEFT", 0, -6)
-    else
-        auctionPanel:SetPoint("TOPLEFT", house, "TOPRIGHT", 8, 0)
-    end
     local shown = math.min(#list, 10)
-    auctionPanel:SetSize(330, 46 + shown * 24)
+    local hintHeight = math.max(12, math.ceil(tonumber((auctionPanel.hint:GetStringHeight())) or 12))
+    local top = 26 + hintHeight + 8
+    auctionPanel:SetSize(330, top + shown * 24 + 6)
+    ns.DockPanel(auctionPanel, dock, house)
     for i = 1, shown do
         local entry, line = list[i], auctionLines[i]
         if not line then
@@ -1279,7 +1336,8 @@ function ns.UpdateAuctionPanel()
             line.button:SetPoint("RIGHT")
             auctionLines[i] = line
         end
-        line:SetPoint("TOPLEFT", auctionPanel, "TOPLEFT", 10, -42 - (i - 1) * 24)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", auctionPanel, "TOPLEFT", 10, -top - (i - 1) * 24)
         line.entry = entry
         line.icon:SetTexture(entry.icon or 134400)
         line.text:SetText(("%s  x%d%s"):format(entry.name, entry.count,

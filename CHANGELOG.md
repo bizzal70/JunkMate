@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.33.2
+
+- **The mailbox and auction house panels always fit on screen:** they sit under AltGlance's "Send materials" panel or AuctionMate's window when there's room, and beside it on smaller screens and handhelds (and never past the screen's edge), so the Send and Sell buttons can always be reached.
+- **No more overlapping text in the "for your alts" panel:** each alt is one line ("Bizzall  Alchemy, 3"; hover for the full name and what it's for), and the rows start under the hint however many lines it takes.
+
 ## 0.33.1
 
 - With Auctionator installed (and not AuctionMate), JunkMate prices what you sell too, falling back to Auctionator's price when the game's look-up gives none.
