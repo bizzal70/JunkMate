@@ -30,6 +30,24 @@ local GROUPS = {
 local ORDER = {}
 for index, group in ipairs(GROUPS) do ORDER[group.key] = index end
 
+-- One colour per thing to do: the to-do list's square, and the border on
+-- those items in your bags and bank, match.
+local COLORS = {
+    alt = { 0.30, 0.62, 1.00 },        -- blue: mail to an alt
+    auction = { 1.00, 0.80, 0.10 },    -- gold: sell at the auction house
+    vendor = { 1.00, 0.32, 0.30 },     -- red: sell to a vendor
+    disenchant = { 0.75, 0.45, 1.00 }, -- purple: disenchant
+    bank = { 0.35, 0.90, 0.45 },       -- green: into the bank
+}
+ns.TIDY_COLORS = COLORS
+
+-- A small coloured square for text.
+function ns.Swatch(group)
+    local c = COLORS[group]
+    if not c then return "" end
+    return ("|TInterface\\Buttons\\WHITE8X8:10:10:0:0:8:8:0:8:0:8:%d:%d:%d|t "):format(c[1] * 255, c[2] * 255, c[3] * 255)
+end
+
 local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
 end
@@ -91,7 +109,9 @@ function ns.TidyPlan()
     local bankItems = ns.ContainerItems(containers)
     for _, item in ipairs(bankItems) do item.inBank = true end
     local stats = { bankUsed = #bankItems, bankSlots = 0, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
-        disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0 }
+        disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0,
+        -- What each to-do is: names and counts, and how many are in the bank.
+        names = { auction = {}, vendor = {}, disenchant = {}, alt = {} }, inBank = { auction = 0, vendor = 0, disenchant = 0, alt = {} } }
     for _, bag in ipairs(containers) do
         local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
         stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
@@ -100,6 +120,17 @@ function ns.TidyPlan()
     local rows = {}
     for _, item in pairs(survey.bySlot) do
         local group, why, worth, mark, alt = Decide(item)
+        local named = { item.facts and item.facts.name or ("item " .. item.itemID), item.count or 1 }
+        if group == "auction" or group == "vendor" or group == "disenchant" then
+            local names = stats.names[group]
+            names[#names + 1] = named
+            if item.inBank then stats.inBank[group] = stats.inBank[group] + 1 end
+        elseif group == "alt" and alt then
+            stats.names.alt[alt.name] = stats.names.alt[alt.name] or {}
+            local names = stats.names.alt[alt.name]
+            names[#names + 1] = named
+            if item.inBank then stats.inBank.alt[alt.name] = (stats.inBank.alt[alt.name] or 0) + 1 end
+        end
         if group == "auction" or group == "vendor" then
             stats[group].n, stats[group].value = stats[group].n + 1, stats[group].value + (worth or 0)
         elseif group == "disenchant" then
@@ -217,9 +248,19 @@ end
 function ns.TidySummary(stats, moves)
     local WARN, GOOD, PLAIN = { 1, 0.7, 0.25 }, { 0.45, 0.9, 0.45 }, { 0.9, 0.9, 0.9 }
     local summary = { todo = {} }
-    local function Todo(text, color)
+    local function Todo(text, color, group)
         color = color or PLAIN
-        summary.todo[#summary.todo + 1] = { text, color[1], color[2], color[3] }
+        summary.todo[#summary.todo + 1] = { (group and ns.Swatch(group) or "") .. text, color[1], color[2], color[3], group = group }
+    end
+    -- "Silk Cloth x8, Copper Ore x3 and 2 more", and where they are.
+    local names, inBank = stats.names or {}, stats.inBank or { alt = {} }
+    local function Which(list, banked)
+        if not list or #list == 0 then return "" end
+        local text = ": " .. ns.ItemNames(list, 4)
+        if (banked or 0) > 0 then
+            text = text .. (" (%d still in the bank: Tidy now takes %s out)"):format(banked, banked == 1 and "it" or "them")
+        end
+        return text
     end
     -- Space.
     local free = FreeSlots(BAG_IDS)
@@ -291,15 +332,20 @@ function ns.TidySummary(stats, moves)
     for name, n in pairs(stats.alts) do alts[#alts + 1] = { name, n } end
     table.sort(alts, function(a, b) return a[1] < b[1] end)
     for _, alt in ipairs(alts) do
-        Todo(("Mail %s %d material%s: at a mailbox, press Send on JunkMate's panel."):format(alt[1], alt[2], alt[2] == 1 and "" or "s"))
+        Todo(("Mail %s %d material%s%s. At a mailbox, press Send on JunkMate's panel."):format(alt[1], alt[2], alt[2] == 1 and "" or "s",
+            Which(names.alt and names.alt[alt[1]], inBank.alt and inBank.alt[alt[1]])), nil, "alt")
     end
     if stats.auction.n > 0 then
-        Todo(("Sell %d at the auction house (about %s)."):format(stats.auction.n, ns.Money(stats.auction.value)))
+        Todo(("Sell %d at the auction house (about %s)%s. There, press Sell on JunkMate's panel."):format(stats.auction.n,
+            ns.Money(stats.auction.value), Which(names.auction, inBank.auction)), nil, "auction")
     end
     if stats.vendor.n > 0 then
-        Todo(("Sell %d to a vendor (about %s): JunkMate does it at the next one."):format(stats.vendor.n, ns.Money(stats.vendor.value)))
+        Todo(("Sell %d to a vendor (about %s)%s. JunkMate sells them at the next one."):format(stats.vendor.n,
+            ns.Money(stats.vendor.value), Which(names.vendor, inBank.vendor)), nil, "vendor")
     end
-    if stats.disenchant > 0 then Todo(("Disenchant %d."):format(stats.disenchant)) end
+    if stats.disenchant > 0 then
+        Todo(("Disenchant %d%s."):format(stats.disenchant, Which(names.disenchant, inBank.disenchant)), nil, "disenchant")
+    end
     local read, unread = ns.ProfessionsRead(), {}
     for name in pairs(professions) do if not read[name] and not EVERYDAY[name] then unread[#unread + 1] = name end end
     table.sort(unread)
@@ -682,7 +728,7 @@ local function CreateWindow()
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Untick what you don't want; hover one for why.")
+    intro:SetText("Untick what you don't want; hover one for why. Coloured borders mark the items in your bags and bank.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)
@@ -1695,3 +1741,157 @@ for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "M
         "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
     pcall(events.RegisterEvent, events, event)
 end
+
+----------------------------------------------------------------------------
+-- Coloured borders on the items each to-do is about (db.tidyBorders), in
+-- your bags anywhere and in the bank while it's open: blue to mail to an
+-- alt, gold for the auction house, red for a vendor, purple to disenchant,
+-- green into the bank. In the bank, only what should come out is marked.
+----------------------------------------------------------------------------
+
+local slotGroups = {}
+local bordered = {}
+
+-- bag:slot -> group, for everything the tidy has a job for.
+function ns.SlotGroups()
+    local map = {}
+    local bankItems
+    if ns.bankOpen then
+        bankItems = ns.ContainerItems(ns.BankContainers())
+        for _, item in ipairs(bankItems) do item.inBank = true end
+    end
+    local ok, survey = pcall(ns.Survey, true, bankItems)
+    if not ok or type(survey) ~= "table" then return map end
+    for key, item in pairs(survey.bySlot or {}) do
+        local okDecide, group = pcall(Decide, item)
+        if okDecide and group and COLORS[group] and not (item.inBank and group == "bank") then map[key] = group end
+    end
+    -- The bags-only judgement is what everything else reads.
+    if bankItems and ns.InvalidateSurvey then ns.InvalidateSurvey() end
+    return map
+end
+
+local function ButtonBagSlot(button)
+    local slot = button.GetID and button:GetID()
+    local bag
+    if button.GetBagID then
+        local ok, id = pcall(button.GetBagID, button)
+        if ok then bag = id end
+    end
+    local name = button.GetName and button:GetName()
+    if bag == nil and type(name) == "string" and name:find("^BankFrameItem") then bag = BANK_CONTAINER or -1 end
+    if bag == nil and button.GetParent then
+        local parent = button:GetParent()
+        if parent and parent.GetID then bag = parent:GetID() end
+    end
+    if type(bag) == "number" and type(slot) == "number" and slot >= 1 then return bag, slot end
+end
+
+-- The item buttons on screen: the bags (one by one, or all in one) and the bank.
+local function ItemButtons()
+    local list = {}
+    local function Add(button)
+        if button and button.IsShown and button:IsShown() then list[#list + 1] = button end
+    end
+    for index = 1, 13 do
+        local frame = _G["ContainerFrame" .. index]
+        if frame and frame.IsShown and frame:IsShown() then
+            for slot = 1, 40 do Add(_G["ContainerFrame" .. index .. "Item" .. slot]) end
+        end
+    end
+    for _, name in ipairs({ "ContainerFrameCombinedBags", "BankPanel", "AccountBankPanel" }) do
+        local frame = _G[name]
+        if frame and frame.IsShown and frame:IsShown() and frame.EnumerateValidItems then
+            local ok = pcall(function() for _, button in frame:EnumerateValidItems() do Add(button) end end)
+            if not ok then break end
+        end
+    end
+    if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then
+        for slot = 1, 40 do Add(_G["BankFrameItem" .. slot]) end
+    end
+    return list
+end
+
+local function Border(button)
+    if button.jmBorder then return button.jmBorder end
+    local border = CreateFrame("Frame", nil, button)
+    border:SetAllPoints()
+    border:SetFrameLevel((button.GetFrameLevel and button:GetFrameLevel() or 1) + 5)
+    border.edges = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local edge = border:CreateTexture(nil, "OVERLAY")
+        edge:SetColorTexture(1, 1, 1, 1)
+        if side == "TOP" or side == "BOTTOM" then
+            edge:SetPoint(side .. "LEFT", border, side .. "LEFT", 0, 0)
+            edge:SetPoint(side .. "RIGHT", border, side .. "RIGHT", 0, 0)
+            edge:SetHeight(2)
+        else
+            edge:SetPoint("TOP" .. side, border, "TOP" .. side, 0, 0)
+            edge:SetPoint("BOTTOM" .. side, border, "BOTTOM" .. side, 0, 0)
+            edge:SetWidth(2)
+        end
+        border.edges[#border.edges + 1] = edge
+    end
+    button.jmBorder = border
+    return border
+end
+
+-- Puts the borders on what's shown now; how many.
+function ns.ApplyTidyBorders()
+    for button in pairs(bordered) do
+        if button.jmBorder then button.jmBorder:Hide() end
+        bordered[button] = nil
+    end
+    if not (ns.db and ns.db.tidyBorders ~= false) then return 0 end
+    local count = 0
+    for _, button in ipairs(ItemButtons()) do
+        local bag, slot = ButtonBagSlot(button)
+        local group = bag and slotGroups[bag .. ":" .. slot]
+        local color = group and COLORS[group]
+        if color then
+            local border = Border(button)
+            for _, edge in ipairs(border.edges) do edge:SetVertexColor(color[1], color[2], color[3], 1) end
+            border:Show()
+            bordered[button] = true
+            count = count + 1
+        end
+    end
+    return count
+end
+
+function ns.RefreshTidyBorders()
+    if ns.db and ns.db.tidyBorders ~= false then
+        slotGroups = ns.SlotGroups()
+    else
+        slotGroups = {}
+    end
+    return ns.ApplyTidyBorders()
+end
+
+do
+    -- Work it out again when the bags or bank change; put the borders back
+    -- every half second while a bag or the bank is open (bag windows redraw
+    -- their buttons as they open and scroll).
+    local watch = CreateFrame("Frame")
+    local stale, waited = true, 0
+    for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
+            "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "AUCTION_HOUSE_CLOSED" }) do
+        pcall(watch.RegisterEvent, watch, event)
+    end
+    watch:SetScript("OnEvent", function() stale = true end)
+    watch:SetScript("OnUpdate", function(_, elapsed)
+        waited = waited + elapsed
+        if waited < 0.5 then return end
+        waited = 0
+        if not ns.db then return end
+        local buttons = ItemButtons()
+        if #buttons == 0 and not next(bordered) then return end
+        if stale then
+            stale = false
+            local ok, groups = pcall(ns.SlotGroups)
+            slotGroups = ok and groups or {}
+        end
+        pcall(ns.ApplyTidyBorders)
+    end)
+end
+

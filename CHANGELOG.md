@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.37.0
+
+- **The bank tidy's to-do list says exactly what:** each item names the items ("Sell 4 at the auction house (about 22s 90c): Silk Cloth x8, Iron Ore x5 and 2 more"), says if any are still in the bank, and where to do it.
+- **Coloured borders on those items**, in your bags anywhere and in the bank: **blue** to mail to an alt, **gold** for the auction house, **red** for a vendor, **purple** to disenchant, **green** into the bank. Each to-do has a square of its colour, so they match at a glance. `/junkmate tidy borders` switches them off or on.
+
 ## 0.36.0
 
 - **The tidy works on your bags too, anywhere:** at the auction house and at vendors, JunkMate's "to sell here" panels now list what's in your bags that the tidy says to sell there (what fetches clearly more at the auction house; junk and unused materials a vendor should have), not only what the bank tidy took out of the bank. Hover a vendor row for why. **Keep** on the vendor panel puts the item on your keep list, so it's never suggested again.

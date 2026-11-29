@@ -2342,7 +2342,7 @@ do
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
-    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material: at a mailbox", 1, true)
+    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material: Wild Steelbloom x5 (1 still in the bank", 1, true)
         and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
@@ -2373,6 +2373,31 @@ do
     check(ns.ItemNames({ { "Silk Cloth", 5 }, { "Copper Ore", 1 }, { "Silk Cloth", 3 } }) == "Silk Cloth x8, Copper Ore",
         "chat names what was sold, same items added together")
     check(ns.ItemNames({ { "A" }, { "B" }, { "C" } }, 2) == "A, B and 1 more", "and a long list ends with how many more")
+
+    -- To-do lines name the items, with their colour; borders mark them in the bags.
+    do
+        local summary = ns.TidySummary({ bankUsed = 0, bankSlots = 28, auction = { n = 2, value = 500 }, vendor = { n = 0, value = 0 },
+            disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0,
+            names = { auction = { { "Silk Cloth", 8 }, { "Iron Ore", 5 } }, vendor = {}, disenchant = {}, alt = {} },
+            inBank = { auction = 1, vendor = 0, disenchant = 0, alt = {} } }, 0)
+        local line
+        for _, item in ipairs(summary.todo) do if item.group == "auction" then line = item[1] end end
+        check(line and line:find("Silk Cloth x8, Iron Ore x5 (1 still in the bank", 1, true) and line:find("WHITE8X8", 1, true),
+            "the auction to-do names its items, says what's in the bank, and has its colour: " .. tostring(line))
+        ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1"); ContainerFrame1:Show()
+        rawset(ContainerFrame1, "GetID", function() return 0 end)
+        local button = CreateFrame("Button", "ContainerFrame1Item1", ContainerFrame1); button:Show()
+        rawset(button, "GetID", function() return 1 end)
+        rawset(button, "GetParent", function() return ContainerFrame1 end)
+        local realGroups = ns.SlotGroups
+        ns.SlotGroups = function() return { ["0:1"] = "auction" } end
+        check(ns.RefreshTidyBorders() == 1 and button.jmBorder and button.jmBorder:IsShown(), "and a coloured border marks that item in the bags")
+        ns.SlotGroups = function() return {} end
+        ns.RefreshTidyBorders()
+        check(not button.jmBorder:IsShown(), "and goes once there's nothing to do with it")
+        ns.SlotGroups = realGroups
+        ContainerFrame1:Hide()
+    end
 
     -- Straight to the bank: a banker with only the bank to offer opens it.
     do

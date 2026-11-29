@@ -77,6 +77,8 @@ local defaults = {
     -- Price what you put up for sale (1c under the lowest) when AuctionMate
     -- isn't installed to do it (Tidy.lua).
     autoPrice = true,
+    -- Coloured borders on the items the tidy has a job for (Tidy.lua).
+    tidyBorders = true,
     -- A banker whose only choice is the bank opens it straight away (Bank.lua).
     skipBanker = true,
 }
@@ -422,6 +424,12 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.db.bankPlan = rest == "on"
             ns.Print("The bank tidy plan is " .. (ns.db.bankPlan and "on: it opens beside the bank when there's something to move." or "off. /junkmate tidy still shows it."))
             ns.RefreshOptions()
+        elseif rest == "borders" then
+            ns.db.tidyBorders = ns.db.tidyBorders == false
+            ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
+                and "on: blue to mail an alt, gold for the auction house, red for a vendor, purple to disenchant, green into the bank."
+                or "off."))
+            pcall(ns.RefreshTidyBorders)
         elseif rest == "clear" then
             ns.db.sellMarked = nil
             ns.Print("Nothing is marked to sell any more.")
@@ -572,7 +580,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
         ns.Print("/junkmate bank - tidy the open bank now")
         ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
-        ns.Print("/junkmate tidy - the bank tidy plan: what goes to the bank, what to sell, what to mail your alts (tidy on/off; tidy clear unmarks)")
+        ns.Print("/junkmate tidy - the bank tidy plan: what goes to the bank, what to sell, what to mail your alts (tidy on/off; tidy borders: the coloured item borders on/off; tidy clear unmarks)")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")
