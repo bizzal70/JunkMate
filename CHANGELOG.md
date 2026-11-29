@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.30.3
+
+- **The bank tidy opens with the bank**, not a second later: it appears right away and updates itself in place once JunkMate has finished restacking the bank.
+
 ## 0.30.2
 
 - **Crafters is one short line** ("6 characters, 2 crafters"); hover it to see who crafts what (with levels), then everyone on your realm and faction.

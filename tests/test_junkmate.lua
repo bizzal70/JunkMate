@@ -2308,6 +2308,14 @@ do
     ns.ShowTidy(true)
     local window = ns.TidyWindow()
     check(window and window:IsShown(), "the plan opens beside the bank")
+    window:Hide()
+    AFTERS = {}
+    Fire("BANKFRAME_OPENED")
+    local pending = AFTERS
+    AFTERS = {}
+    for _, fn in ipairs(pending) do fn() end
+    check(window:IsShown(), "it opens with the bank (the next frame), not after the bank's restacking")
+    AFTERS = {}
     local _, seenStats = ns.TidyPlan()
     local insight = {}
     for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end

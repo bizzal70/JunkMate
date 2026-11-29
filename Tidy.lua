@@ -331,6 +331,10 @@ end
 -- says what was done. onDone(summary) when finished.
 function ns.RunTidy(rows, onDone)
     if runner or not ns.bankOpen then return false end
+    if ns.Restacking and ns.Restacking() then
+        ns.Print("One moment: JunkMate is still restacking the bank. Press Tidy now again in a second.")
+        return false
+    end
     if InCombatLockdown and InCombatLockdown() then
         ns.Print("Not in combat: the bank tidy waits until the fight is over.")
         return false
@@ -712,6 +716,16 @@ function ns.ShowTidy(byHand)
 end
 
 function ns.TidyWindow() return window end
+
+-- Makes the plan again and updates the open window where it is (after the
+-- bank's restacking has moved things).
+function ns.ReplanTidy()
+    if not (window and window:IsShown() and ns.bankOpen) or ns.TidyBusy() then return false end
+    plan, stats = ns.TidyPlan()
+    if ns.UpdateTidyButton then ns.UpdateTidyButton(#plan) end
+    Refresh()
+    return true
+end
 function ns.CurrentTidyPlan() return plan end
 
 ----------------------------------------------------------------------------
@@ -892,21 +906,28 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "BANKFRAME_OPENED" then
-        pcall(ns.UpdateTidyButton)
-        if ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown()) then return end
-        -- After the bank's own restacking (Bank.lua) has finished, however
-        -- long a big bank takes.
+        -- Opens with the bank (the next frame, once the bank window is up
+        -- to sit beside), then brings itself up to date in place once the
+        -- bank's own restacking (Bank.lua) has finished.
+        local skip = ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown())
+        C_Timer.After(0, function()
+            if not ns.bankOpen then return end
+            pcall(ns.UpdateTidyButton)
+            if not skip then SafeShow(false) end
+        end)
+        if skip then return end
         local tries = 0
-        local function Try()
+        local function Again()
             tries = tries + 1
             if not ns.bankOpen then return end
             if (ns.Restacking and ns.Restacking()) and tries < 60 then
-                C_Timer.After(0.5, Try)
+                C_Timer.After(0.5, Again)
                 return
             end
-            SafeShow(false)
+            local ok, problem = pcall(ns.ReplanTidy)
+            if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
         end
-        C_Timer.After(1, Try)
+        C_Timer.After(0.8, Again)
     elseif event == "BANKFRAME_CLOSED" then
         if window then window:Hide() end
         if tidyButton then tidyButton:Hide() end
