@@ -2227,7 +2227,7 @@ do
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
     check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
     check(ns.NeedText(4306) == "your Tailoring uses it", "cloth no recipe has been read for yet: the kind of material stands in")
-    check(#ns.WhoNeeds(2770) == 1 and ns.WhoNeeds(2770)[1].mailable == false, "an alt of the other faction needs it but can't be mailed; another realm's doesn't count")
+    check(#ns.WhoNeeds(2770) == 0, "alts of the other faction, or on another realm, don't count at all (nothing crosses them in Forever)")
     check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
     local savedMe = ns.db.chars[(ns.MyCharacter())]
     ns.db.chars[(ns.MyCharacter())] = nil
@@ -2300,7 +2300,7 @@ do
     local advice = {}
     for _, item in ipairs(ns.TidySummary(unpricedStats, 0).todo) do advice[#advice + 1] = item[1] end
     advice = table.concat(advice, " | ")
-    check(advice:find("Open the auction house once: 1 stack of unused materials needs a price.", 1, true)
+    check(advice:find("Open the auction house once: 2 stacks of unused materials need a price.", 1, true)
         and not advice:find("Press Tidy now", 1, true), "with nothing to move it still says what to do: " .. advice)
     store.prices[2589], store.seen[2589] = 10, now
 
@@ -2314,7 +2314,7 @@ do
     insight = table.concat(insight, " | ")
     local card = ns.TidySummary(seenStats, 5)
     check(card.space == "Bank 4 / 10     Bags 13 free" and card.crafters:find("Bizzaal |cff999999(you)|r: Tailoring", 1, true)
-        and card.crafters:find("Shannizz: Alchemy", 1, true) and not card.crafters:find("Faraway", 1, true),
+        and card.crafters:find("Shannizz: Alchemy", 1, true) and not card.crafters:find("Faraway", 1, true) and not card.crafters:find("Hordey", 1, true),
         "the card: space, and one line per crafter on this realm, you first: " .. card.crafters)
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
@@ -2323,7 +2323,7 @@ do
         and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
-    check(#everyone == 3 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100",
+    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100",
         "hovering it lists everyone here, you first, with profession levels")
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())

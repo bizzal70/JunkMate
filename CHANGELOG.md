@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.30.1
+
+- **Only your realm and faction:** characters of the other faction are left out everywhere (the bank tidy's crafters and hover list, "for your alts", and who uses a material on tooltips), as nothing crosses factions in Forever either.
+
 ## 0.30.0
 
 - **The bank tidy, easier to read:** the top is now a card of labelled rows instead of a paragraph.

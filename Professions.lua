@@ -67,6 +67,15 @@ function ns.OnMyRealm(record)
     return realm ~= nil and record.realm == realm
 end
 
+-- Whether a known character counts: on your realm and your faction.
+-- Nothing crosses realms or factions in Forever (no shared bank, and mail
+-- doesn't cross factions), so the others are left out everywhere.
+function ns.OnMySide(record)
+    if not ns.OnMyRealm(record) then return false end
+    local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
+    return not (faction and record.faction and record.faction ~= faction)
+end
+
 function ns.RecordCharacter()
     local db = ns.db
     if not db then return end
@@ -277,7 +286,7 @@ function ns.WhoNeeds(itemID)
     local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
     for _, record in ipairs(ns.AllCharacters()) do
         local key = record.key
-        if ns.OnMyRealm(record) then
+        if ns.OnMySide(record) then
             for _, profession in ipairs(record.professions or {}) do
                 if using[profession.name] then
                     list[#list + 1] = { name = record.name, profession = profession.name, me = key == myKey,

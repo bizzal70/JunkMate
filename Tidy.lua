@@ -170,7 +170,7 @@ local EVERYDAY = { Cooking = true, ["First Aid"] = true }
 function ns.TidyCharacters()
     local list, myKey = {}, ns.MyCharacter()
     for _, record in ipairs(ns.AllCharacters()) do
-        if ns.OnMyRealm(record) then
+        if ns.OnMySide(record) then
             local names = {}
             for _, profession in ipairs(record.professions or {}) do
                 names[#names + 1] = profession.level and profession.level > 0 and ("%s %d"):format(profession.name, profession.level) or profession.name
@@ -206,7 +206,7 @@ function ns.TidySummary(stats, moves)
     local here, professions = {}, {}
     local myKey = ns.MyCharacter()
     for _, record in ipairs(ns.AllCharacters()) do
-        if ns.OnMyRealm(record) then
+        if ns.OnMySide(record) then
             here[#here + 1] = record
             for _, profession in ipairs(record.professions or {}) do professions[profession.name] = true end
         end
@@ -569,7 +569,7 @@ local function CreateWindow()
     infoHover:EnableMouse(true)
     infoHover:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Your characters on this realm", 1, 0.82, 0.2)
+        GameTooltip:AddLine("Your characters on this realm and faction", 1, 0.82, 0.2)
         local list = ns.TidyCharacters()
         for _, character in ipairs(list) do
             GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.professions, 1, 1, 1, 0.8, 0.8, 0.8)
