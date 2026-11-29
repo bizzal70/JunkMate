@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.38.0
+
+- **Your alts' levelling comes before the auction house:** the tidy now knows which materials each profession needs while levelling (cloth for tailoring and first aid, leather and hides, ore for mining's smelting, bars, stone and gems for blacksmithing and engineering, herbs for alchemy, enchanting dusts, essences and shards), and up to what skill. If one of your characters on this realm and side is still below that skill, the material is kept for them (to mail, or to bank for yourself) instead of being suggested for the auction house or a vendor, even before they know a recipe that uses it. The tooltip says so: "Shannizz needs it to level Mining (skill 80, useful until 115)". Once their skill is past it, it's free to sell.
+- Mining now counts as a profession that uses ore (smelting), so miners get their ore.
+
 ## 0.37.0
 
 - **The bank tidy's to-do list says exactly what:** each item names the items ("Sell 4 at the auction house (about 22s 90c): Silk Cloth x8, Iron Ore x5 and 2 more"), says if any are still in the bank, and where to do it.

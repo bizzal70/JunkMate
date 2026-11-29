@@ -2233,7 +2233,7 @@ do
         return bag
     end
     ns.db.chars = {
-        [(ns.MyCharacter())] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 100 } } },
+        [(ns.MyCharacter())] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 130 } } },
         ["Forever-Shannizz"] = { name = "Shannizz", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 50 } } },
         ["Forever-Hordey"] = { name = "Hordey", realm = "Forever", faction = "Horde", professions = { { name = "Blacksmithing", level = 50 } } },
         ["Other-Faraway"] = { name = "Faraway", realm = "Other", faction = "Alliance", professions = { { name = "Blacksmithing", level = 50 } } },
@@ -2242,7 +2242,14 @@ do
     ns.db.sellMarked, ns.db.keep = nil, {}
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
     check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
-    check(ns.NeedText(4306) == "your Tailoring uses it", "cloth no recipe has been read for yet: the kind of material stands in")
+    check(ns.NeedText(4306) == "your Tailoring needs it to level up (skill 130, useful until 225)",
+        "cloth you'll need while levelling, before any recipe for it is known: " .. tostring(ns.NeedText(4306)))
+    check(ns.NeedText(2589) == "none of your characters uses it", "and not once your skill is past where it helps (linen at 130)")
+    check(ns.NeedText(2771) == nil or ns.NeedText(2771) == "none of your characters uses it", "ore with no miner")
+    ns.db.chars["Forever-Shannizz"].professions[2] = { name = "Mining", level = 80 }
+    check(ns.NeedText(2771) == "Shannizz needs it to level Mining (skill 80, useful until 115)", "an alt's mining levels on ore (smelting): " .. tostring(ns.NeedText(2771)))
+    ns.db.chars["Forever-Shannizz"].professions[2] = nil
+    check(ns.NeedText(14256) == nil or ns.NeedText(14256):find("Tailoring"), "felcloth for a tailor")
     check(#ns.WhoNeeds(2770) == 0, "alts of the other faction, or on another realm, don't count at all (nothing crosses them in Forever)")
     check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
     local savedMe = ns.db.chars[(ns.MyCharacter())]
@@ -2346,7 +2353,7 @@ do
         and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
-    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100" and everyone[1].crafts == "Tailoring 100",
+    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 130" and everyone[1].crafts == "Tailoring 130",
         "hovering it lists everyone here, you first, with profession levels")
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())

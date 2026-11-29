@@ -8,7 +8,12 @@ local addonName, ns = ...
 --     so it covers recipes you haven't learned yet too;
 --   * until a profession's window has been opened once, the kind of
 --     material stands in (cloth for tailors, herbs for alchemists...).
--- Gathering professions (mining, herbalism, skinning, fishing) use nothing.
+--   * materials a profession uses while levelling it (ores for smelting,
+--     cloth for tailoring...) count for a character still below the skill
+--     where that material stops being useful, even before they know the
+--     recipes that use it (LEVELLING below).
+-- Gathering professions (herbalism, skinning, fishing) use nothing; mining
+-- uses ore, for smelting.
 
 local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
@@ -20,8 +25,9 @@ local function Text(value)
     return Usable(value) and type(value) == "string" and value ~= "" and value or nil
 end
 
-local GATHER_LINES = { [182] = true, [186] = true, [393] = true, [356] = true }
-local GATHER_NAMES = { Herbalism = true, Mining = true, Skinning = true, Fishing = true }
+-- Mining stays: smelting ore into bars is how it levels.
+local GATHER_LINES = { [182] = true, [393] = true, [356] = true }
+local GATHER_NAMES = { Herbalism = true, Skinning = true, Fishing = true }
 
 -- Crafting materials by kind (the item's subclass), when no recipe has
 -- been read yet. English profession names: on other clients this part
@@ -31,6 +37,96 @@ local BY_KIND = {
     [6] = { "Leatherworking" }, [7] = { "Blacksmithing", "Engineering", "Jewelcrafting" },
     [8] = { "Cooking" }, [9] = { "Alchemy", "Inscription" }, [12] = { "Enchanting" }, [16] = { "Inscription" },
 }
+
+-- What each profession uses while levelling it: itemID -> { profession =
+-- the skill from which it's no longer needed to level }. A character below
+-- that skill needs it, whether or not they know a recipe for it yet.
+local LEVELLING = {}
+local function Uses(profession, until_, ids)
+    for _, id in ipairs(ids) do
+        LEVELLING[id] = LEVELLING[id] or {}
+        LEVELLING[id][profession] = math.max(LEVELLING[id][profession] or 0, until_)
+    end
+end
+-- Cloth (tailoring, first aid; engineering uses some).
+Uses("Tailoring", 125, { 2589 })            -- Linen Cloth
+Uses("Tailoring", 175, { 2592, 2996 })      -- Wool Cloth, Bolt of Linen Cloth
+Uses("Tailoring", 225, { 4306, 2997 })      -- Silk Cloth, Bolt of Woolen Cloth
+Uses("Tailoring", 285, { 4338, 4305 })      -- Mageweave Cloth, Bolt of Silk Cloth
+Uses("Tailoring", 300, { 14047, 14256, 4339, 14048 }) -- Runecloth, Felcloth, Bolts of Mageweave and Runecloth
+Uses("First Aid", 115, { 2589 })
+Uses("First Aid", 150, { 2592 })
+Uses("First Aid", 210, { 4306 })
+Uses("First Aid", 260, { 4338 })
+Uses("First Aid", 300, { 14047 })
+Uses("Engineering", 75, { 2589 })
+Uses("Engineering", 150, { 2592 })
+Uses("Engineering", 200, { 4306 })
+Uses("Engineering", 260, { 4338 })
+Uses("Engineering", 300, { 14047 })
+-- Leather and hides (leatherworking).
+Uses("Leatherworking", 100, { 2934, 783 })   -- Ruined Leather Scraps, Light Hide
+Uses("Leatherworking", 125, { 2318 })        -- Light Leather
+Uses("Leatherworking", 150, { 4232 })        -- Medium Hide
+Uses("Leatherworking", 175, { 2319 })        -- Medium Leather
+Uses("Leatherworking", 200, { 4235 })        -- Heavy Hide
+Uses("Leatherworking", 225, { 4234 })        -- Heavy Leather
+Uses("Leatherworking", 250, { 8169 })        -- Thick Hide
+Uses("Leatherworking", 275, { 4304 })        -- Thick Leather
+Uses("Leatherworking", 300, { 8170, 8171 })  -- Rugged Leather, Rugged Hide
+-- Ore (mining: smelting).
+Uses("Mining", 75, { 2770 })     -- Copper Ore
+Uses("Mining", 115, { 2771 })    -- Tin Ore
+Uses("Mining", 125, { 2775 })    -- Silver Ore
+Uses("Mining", 175, { 2772 })    -- Iron Ore
+Uses("Mining", 185, { 2776 })    -- Gold Ore
+Uses("Mining", 225, { 3858 })    -- Mithril Ore
+Uses("Mining", 250, { 7911 })    -- Truesilver Ore
+Uses("Mining", 300, { 10620 })   -- Thorium Ore
+-- Bars and stone (blacksmithing, engineering).
+for _, profession in ipairs({ "Blacksmithing", "Engineering" }) do
+    Uses(profession, 75, { 2835 })            -- Rough Stone
+    Uses(profession, 125, { 2840 })           -- Copper Bar
+    Uses(profession, 150, { 2836, 3576, 2842 }) -- Coarse Stone, Tin Bar, Silver Bar
+    Uses(profession, 175, { 2841 })           -- Bronze Bar
+    Uses(profession, 200, { 2838 })           -- Heavy Stone
+    Uses(profession, 215, { 3577 })           -- Gold Bar
+    Uses(profession, 225, { 3575 })           -- Iron Bar
+    Uses(profession, 250, { 3859, 7912 })     -- Steel Bar, Solid Stone
+    Uses(profession, 275, { 3860 })           -- Mithril Bar
+    Uses(profession, 300, { 6037, 12359, 12365 }) -- Truesilver Bar, Thorium Bar, Dense Stone
+    -- Gems.
+    Uses(profession, 150, { 818, 774 })       -- Tigerseye, Malachite
+    Uses(profession, 175, { 1210 })           -- Shadowgem
+    Uses(profession, 200, { 1206, 1705 })     -- Moss Agate, Lesser Moonstone
+    Uses(profession, 250, { 1529, 3864 })     -- Jade, Citrine
+    Uses(profession, 300, { 7909, 7910 })     -- Aquamarine, Star Ruby
+end
+-- Herbs (alchemy).
+Uses("Alchemy", 60, { 2447, 765 })            -- Peacebloom, Silverleaf
+Uses("Alchemy", 75, { 2449 })                 -- Earthroot
+Uses("Alchemy", 135, { 785 })                 -- Mageroyal
+Uses("Alchemy", 150, { 2450, 2452 })          -- Briarthorn, Swiftthistle
+Uses("Alchemy", 165, { 2453, 3820 })          -- Bruiseweed, Stranglekelp
+Uses("Alchemy", 185, { 3369 })                -- Grave Moss
+Uses("Alchemy", 210, { 3355, 3356, 3357 })    -- Wild Steelbloom, Kingsblood, Liferoot
+Uses("Alchemy", 230, { 3818, 3821 })          -- Fadeleaf, Goldthorn
+Uses("Alchemy", 240, { 3358, 3819 })          -- Khadgar's Whisker, Wintersbite
+Uses("Alchemy", 270, { 4625, 8831 })          -- Firebloom, Purple Lotus
+Uses("Alchemy", 285, { 8836, 8838, 8839 })    -- Arthas' Tears, Sungrass, Blindweed
+Uses("Alchemy", 300, { 8845, 8846, 13463, 13464, 13465, 13466, 13467, 13468 })
+-- Enchanting materials.
+Uses("Enchanting", 120, { 10938 })            -- Lesser Magic Essence
+Uses("Enchanting", 150, { 10939 })            -- Greater Magic Essence
+Uses("Enchanting", 160, { 10978 })            -- Small Glimmering Shard
+Uses("Enchanting", 175, { 10940 })            -- Strange Dust
+Uses("Enchanting", 200, { 10998 })            -- Lesser Astral Essence
+Uses("Enchanting", 210, { 11083 })            -- Soul Dust
+Uses("Enchanting", 225, { 11082, 11084 })     -- Greater Astral Essence, Large Glimmering Shard
+Uses("Enchanting", 250, { 11134, 11138 })     -- Lesser Mystic Essence, Small Glowing Shard
+Uses("Enchanting", 265, { 11135, 11137 })     -- Greater Mystic Essence, Vision Dust
+Uses("Enchanting", 300, { 11139, 11174, 11175, 11176, 11177, 11178, 14343, 14344, 16202, 16203, 16204 })
+ns.LEVELLING = LEVELLING
 
 -- The server number in a character's GUID ("Player-6928-01D85467"):
 -- characters on the same realm share it.
@@ -270,18 +366,21 @@ end
 
 -- The professions that use an item: a set of names, and whether that comes
 -- from recipes (true) or only from the kind of material (false).
+-- Which professions use an item: profession -> true (a recipe uses it, at
+-- any skill) or a number (needed for levelling below that skill). Second
+-- result: whether it's known rather than guessed from its kind.
 function ns.ProfessionsUsing(itemID)
     local db = ns.db
     local own = db and type(db.reagentUse) == "table" and db.reagentUse[itemID]
     local fromAlt = (AltGlanceUses() or {})[itemID]
-    if own and fromAlt then
+    local levelling = LEVELLING[itemID]
+    if own or fromAlt or levelling then
         local set = {}
-        for name in pairs(own) do set[name] = true end
-        for name in pairs(fromAlt) do set[name] = true end
+        for name, until_ in pairs(levelling or {}) do set[name] = until_ end
+        for name in pairs(own or {}) do set[name] = true end
+        for name in pairs(fromAlt or {}) do set[name] = true end
         return set, true
     end
-    local known = own or fromAlt
-    if known then return known, true end
     local facts = ns.ItemFacts and ns.ItemFacts(itemID)
     local kinds = facts and facts.classID == 7 and BY_KIND[facts.subclassID]
     if not kinds then return nil end
@@ -302,9 +401,14 @@ function ns.WhoNeeds(itemID)
         local key = record.key
         if ns.OnMySide(record) then
             for _, profession in ipairs(record.professions or {}) do
-                if using[profession.name] then
+                local use = using[profession.name]
+                -- Levelling: only while their skill is below where it stops helping.
+                local level = Number(profession.level) or 0
+                local needs = use == true or (type(use) == "number" and level < use)
+                if needs then
                     list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
-                        mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction) }
+                        mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction),
+                        levelling = use ~= true, level = level, upTo = type(use) == "number" and use or nil }
                     break
                 end
             end
@@ -331,8 +435,13 @@ function ns.NeedText(itemID)
         end
         return nil
     end
-    if first.me then return ("your %s uses it"):format(first.profession), first end
-    local text = ("%s needs it (%s)"):format(first.name, first.profession)
+    if first.me then
+        if first.levelling then return ("your %s needs it to level up (skill %d, useful until %d)"):format(first.profession, first.level, first.upTo), first end
+        return ("your %s uses it"):format(first.profession), first
+    end
+    local text = first.levelling
+        and ("%s needs it to level %s (skill %d, useful until %d)"):format(first.name, first.profession, first.level, first.upTo)
+        or ("%s needs it (%s)"):format(first.name, first.profession)
     if who[2] then text = text .. (" and %d more"):format(#who - 1) end
     return text, first
 end

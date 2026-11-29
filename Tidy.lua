@@ -212,7 +212,7 @@ local function Money(copper) return ns.MoneyText and ns.MoneyText(copper) or ns.
 
 -- Cooking and First Aid: nearly everyone has them, so they're counted
 -- rather than listed per character.
-local EVERYDAY = { Cooking = true, ["First Aid"] = true }
+local EVERYDAY = { Cooking = true, ["First Aid"] = true, Mining = true }
 
 -- Every character JunkMate knows on this realm, for the hover: { name,
 -- professions text, you }, you first.
