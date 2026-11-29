@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.31.0
+
+- **The bank tidy remembers what you took out to sell at the auction house.** At the auction house, a "JunkMate: to sell here" panel lists those items (with their usual price), each with a **Sell** button that puts it into the auction house's sell slot, ready for you to post (if the game won't take it straight in, it's put on your cursor to drop in). It sits under AuctionMate's window when that's open. Once an item is posted or sold, it drops off the list.
+- At a mailbox, the "for your alts" panel already lists what each alt needs, with Fill mail.
+
 ## 0.30.4
 
 - **Easier to read bank tidy:** a dark, neutral card with thin lines between rows; larger, brighter text with calm gold labels; money as plain text ("76s 59c") so lines don't break up; and each to-do item on its own line with its number in a column, so wrapped text lines up under its words. The window is a little wider, so less wraps.

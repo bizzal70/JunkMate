@@ -350,6 +350,11 @@ function ns.RunTidy(rows, onDone)
                 db.sellMarked[row.item.itemID] = true
                 done.marked = done.marked + 1
             end
+            -- Remembered for the auction house (ns.UpdateAuctionPanel).
+            if row.group == "auction" then
+                db.toAuction = type(db.toAuction) == "table" and db.toAuction or {}
+                db.toAuction[row.item.itemID] = true
+            end
             if row.move then list[#list + 1] = row end
         end
     end
@@ -949,9 +954,148 @@ function ns.UpdateTidyButton(count)
 end
 function ns.TidyButton() return tidyButton end
 
+----------------------------------------------------------------------------
+-- At the auction house: what the bank tidy took out to sell there
+----------------------------------------------------------------------------
+
+local auctionPanel, auctionLines = nil, {}
+
+-- What's in your bags that the bank tidy set aside for the auction house:
+-- a list of { itemID, name, count (in the bags), each (usual price), bag,
+-- slot (the first stack) }. What's no longer anywhere (sold, posted) is
+-- forgotten.
+function ns.AuctionToSell()
+    local db = ns.db
+    local wanted = db and type(db.toAuction) == "table" and db.toAuction
+    if not wanted or not next(wanted) then return {} end
+    local byID, list = {}, {}
+    for _, item in ipairs(ns.BagItems()) do
+        if wanted[item.itemID] and not item.locked then
+            local entry = byID[item.itemID]
+            if not entry then
+                local facts = ns.ItemFacts(item.itemID)
+                entry = { itemID = item.itemID, name = facts and facts.name or ("item " .. item.itemID), count = 0,
+                    each = ns.AuctionPrice and ns.AuctionPrice(item.itemID), bag = item.bag, slot = item.slot, icon = item.icon }
+                byID[item.itemID] = entry
+                list[#list + 1] = entry
+            end
+            entry.count = entry.count + (item.count or 1)
+        end
+    end
+    -- Gone from the bags and the bank too: posted or sold, so forgotten.
+    for itemID in pairs(wanted) do
+        if not byID[itemID] and C_Item and C_Item.GetItemCount then
+            local ok, total = pcall(C_Item.GetItemCount, itemID, true)
+            if ok and tonumber(total) == 0 then wanted[itemID] = nil end
+        end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+-- Puts one stack into the auction house's sell slot: the game's own ways
+-- first; else on the cursor, to drop into the slot. Never posts anything.
+function ns.PutInSellSlot(entry)
+    local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
+    if type(info) ~= "table" or info.itemID ~= entry.itemID then
+        -- Moved since the list was made: find it again.
+        for _, item in ipairs(ns.BagItems()) do
+            if item.itemID == entry.itemID and not item.locked then entry.bag, entry.slot = item.bag, item.slot break end
+        end
+    end
+    local house = AuctionHouseFrame
+    if house and house.SetPostItem and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+        local okLocation, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, entry.bag, entry.slot)
+        if okLocation and location and pcall(house.SetPostItem, house, location) then return "slot" end
+    end
+    if ClickAuctionSellItemButton and C_Container.PickupContainerItem then
+        C_Container.PickupContainerItem(entry.bag, entry.slot)
+        if pcall(ClickAuctionSellItemButton) and not (CursorHasItem and CursorHasItem()) then return "slot" end
+    elseif C_Container.PickupContainerItem then
+        C_Container.PickupContainerItem(entry.bag, entry.slot)
+    end
+    ns.Print(("%s is on your cursor: drop it into the auction house's sell slot."):format(entry.name))
+    return "cursor"
+end
+
+function ns.UpdateAuctionPanel()
+    local house = AuctionHouseFrame or AuctionFrame
+    if not (house and house.IsShown and house:IsShown()) then
+        if auctionPanel then auctionPanel:Hide() end
+        return
+    end
+    local list = ns.AuctionToSell()
+    if #list == 0 then
+        if auctionPanel then auctionPanel:Hide() end
+        return
+    end
+    if not auctionPanel then
+        auctionPanel = CreateFrame("Frame", "JunkMateAuctionHelp", UIParent)
+        auctionPanel:SetFrameStrata("HIGH")
+        ns.Fill(auctionPanel, 0.08, 0.08, 0.09, 0.97)
+        ns.Outline(auctionPanel, 0.55)
+        local title = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 10, -8)
+        title:SetText("JunkMate: to sell here")
+        local hint = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hint:SetPoint("TOPLEFT", 10, -26)
+        hint:SetText("Set aside by the bank tidy. Sell puts it in the sell slot; you post it.")
+    end
+    -- Under AuctionMate's window when it's open, else beside the auction house.
+    auctionPanel:ClearAllPoints()
+    local dock
+    for _, name in ipairs({ "AuctionMateShopping", "AuctionMateMine" }) do
+        local frame = _G[name]
+        if frame and frame.IsShown and frame:IsShown() then dock = frame end
+    end
+    if dock then
+        auctionPanel:SetPoint("TOPLEFT", dock, "BOTTOMLEFT", 0, -6)
+    else
+        auctionPanel:SetPoint("TOPLEFT", house, "TOPRIGHT", 8, 0)
+    end
+    local shown = math.min(#list, 10)
+    auctionPanel:SetSize(330, 46 + shown * 24)
+    for i = 1, shown do
+        local entry, line = list[i], auctionLines[i]
+        if not line then
+            line = CreateFrame("Frame", nil, auctionPanel)
+            line:SetSize(310, 22)
+            line.icon = line:CreateTexture(nil, "ARTWORK")
+            line.icon:SetSize(18, 18)
+            line.icon:SetPoint("LEFT", 0, 0)
+            line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            line.text:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
+            line.text:SetPoint("RIGHT", -64, 0)
+            line.text:SetJustifyH("LEFT")
+            line.text:SetWordWrap(false)
+            line.button = Button(line, "Sell", 56, function() if line.entry then ns.PutInSellSlot(line.entry) end end)
+            line.button:SetPoint("RIGHT")
+            auctionLines[i] = line
+        end
+        line:SetPoint("TOPLEFT", auctionPanel, "TOPLEFT", 10, -42 - (i - 1) * 24)
+        line.entry = entry
+        line.icon:SetTexture(entry.icon or 134400)
+        line.text:SetText(("%s  x%d%s"):format(entry.name, entry.count,
+            entry.each and ("  |cffbbbbbb~%s each|r"):format(ns.Money(entry.each)) or ""))
+        line:Show()
+    end
+    for i = shown + 1, #auctionLines do auctionLines[i]:Hide() end
+    auctionPanel:Show()
+end
+function ns.AuctionPanel() return auctionPanel end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
+    if event == "AUCTION_HOUSE_SHOW" then
+        -- After AuctionMate's window has placed itself.
+        C_Timer.After(0.4, function() pcall(ns.UpdateAuctionPanel) end)
+        C_Timer.After(1.2, function() pcall(ns.UpdateAuctionPanel) end)
+        return
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        if auctionPanel then auctionPanel:Hide() end
+        return
+    end
     if event == "BANKFRAME_OPENED" then
         -- Opens with the bank (the next frame, once the bank window is up
         -- to sit beside), then brings itself up to date in place once the
@@ -986,8 +1130,10 @@ events:SetScript("OnEvent", function(_, event)
         if mailPanel then mailPanel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then
         if mailPanel and mailPanel:IsShown() then pcall(UpdateMailPanel) end
+        if auctionPanel and auctionPanel:IsShown() then pcall(ns.UpdateAuctionPanel) end
     end
 end)
-for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BAG_UPDATE_DELAYED" }) do
+for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BAG_UPDATE_DELAYED",
+        "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
     pcall(events.RegisterEvent, events, event)
 end

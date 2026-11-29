@@ -2354,6 +2354,28 @@ do
         "Tidy now moves each ticked line, and not the one left out: " .. used)
     check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
     check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    -- The auction house half: what was taken out to sell there is remembered.
+    ns.db.toAuction = ns.db.toAuction or {}
+    ns.db.toAuction[4306] = true
+    BAGS[0] = Bag({ Item(4306, 5), Item(4306, 3) }, 16)
+    local forSale = ns.AuctionToSell()
+    check(#forSale == 1 and forSale[1].count == 8 and forSale[1].name == "Silk Cloth", "at the auction house, what the tidy set aside to sell is listed")
+    local posted
+    AuctionHouseFrame = CreateFrame("Frame"); AuctionHouseFrame:Show()
+    rawset(AuctionHouseFrame, "SetPostItem", function(_, location) posted = location end)
+    ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+    check(ns.PutInSellSlot(forSale[1]) == "slot" and posted and posted.bag == 0 and posted.slot == 1, "Sell puts it into the sell slot")
+    ns.UpdateAuctionPanel()
+    check(ns.AuctionPanel():IsShown(), "and the panel shows beside the auction house")
+    AuctionHouseFrame:Hide(); ns.UpdateAuctionPanel()
+    check(not ns.AuctionPanel():IsShown(), "and goes with it")
+    BAGS[0] = Bag({}, 16)
+    local realCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function() return 0 end
+    ns.AuctionToSell()
+    check(ns.db.toAuction[4306] == nil, "once it's posted (in neither the bags nor the bank), it's forgotten")
+    C_Item.GetItemCount, AuctionHouseFrame, ItemLocation = realCount, nil, nil
+
     -- Marked items are sold at the next vendor, even with selling extras off.
     BAGS[-1] = {}
     BAGS[0] = Bag({ Item(2589, 20) }, 16)
