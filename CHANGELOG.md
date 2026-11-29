@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.29.4
+
+- The bank tidy's "What JunkMate sees" part grows to fit what it has to say (it was cut off), and the plan's group headings show in full.
+
 ## 0.29.3
 
 - **Auction prices stay together when Forever forgets the realm's name:** JunkMate keeps prices per realm, and on the odd login where the game gives an empty realm name it used to start a second, empty price list. It now uses the name last seen for that server, the same rule as AltGlance (and now AuctionMate and SwiftQuest), so all of them read the same prices.

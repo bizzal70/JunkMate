@@ -16,7 +16,7 @@ local addonName, ns = ...
 
 local MOVE_INTERVAL = 0.2
 local ROW_HEIGHT, ROWS, WIDTH = 20, 12, 430
-local INFO_HEIGHT = 112      -- the "what JunkMate sees" part at the top
+local INFO_HEIGHT = 80       -- the "what JunkMate sees" part before its text is known
 local FIRST_BAG, LAST_BAG = 0, 4
 
 local GROUPS = {
@@ -323,7 +323,7 @@ end
 -- The window
 ----------------------------------------------------------------------------
 
-local window, rows, plan, offset, summary, goButton, info, emptyText, stats
+local window, rows, plan, offset, summary, goButton, info, emptyText, stats, listTop
 local display = {}
 
 local function Refresh()
@@ -333,6 +333,12 @@ local function Refresh()
         lines[#lines + 1] = ("|cff%02x%02x%02x- %s|r"):format(line[2] * 255, line[3] * 255, line[4] * 255, line[1])
     end
     info:SetText(table.concat(lines, "\n"))
+    -- The "what JunkMate sees" part is as tall as its text; the plan goes
+    -- under it, and the window grows to fit.
+    local infoHeight = math.max(40, math.ceil(tonumber((info:GetStringHeight())) or 80))
+    listTop:ClearAllPoints()
+    listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(56 + infoHeight + 8))
+    window:SetHeight(56 + infoHeight + 8 + 26 + ROWS * ROW_HEIGHT + 56)
     emptyText:SetShown(#(plan or {}) == 0)
     display = {}
     local counts, worth = {}, {}
@@ -358,7 +364,9 @@ local function Refresh()
             line:Hide()
         elseif entry.header then
             line.box:Hide(); line.icon:Hide(); line.right:SetText("")
+            line.name:ClearAllPoints()
             line.name:SetPoint("LEFT", 4, 0)
+            line.name:SetPoint("RIGHT", -4, 0)
             line.name:SetText(entry.header)
             line.name:SetTextColor(0.85, 0.63, 0.40)
             line:Show()
@@ -367,7 +375,9 @@ local function Refresh()
             line.box:Show(); line.icon:Show()
             line.tick:SetShown(entry.on)
             line.icon:SetTexture(item.icon or 134400)
+            line.name:ClearAllPoints()
             line.name:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
+            line.name:SetPoint("RIGHT", -110, 0)
             local name = item.facts.name or ("item " .. item.itemID)
             line.name:SetText(name .. ((item.count or 1) > 1 and ("  x" .. item.count) or ""))
             if entry.on then line.name:SetTextColor(1, 1, 1) else line.name:SetTextColor(0.5, 0.5, 0.5) end
@@ -410,7 +420,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", "JunkMateTidy", UIParent)
-    window:SetSize(WIDTH, 38 + INFO_HEIGHT + 30 + ROWS * ROW_HEIGHT + 56)
+    window:SetSize(WIDTH, 56 + INFO_HEIGHT + 8 + 26 + ROWS * ROW_HEIGHT + 56)
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
     window:EnableMouse(true)
@@ -449,20 +459,22 @@ local function CreateWindow()
     info:SetWidth(WIDTH - 28)
     info:SetJustifyH("LEFT")
     info:SetJustifyV("TOP")
-    info:SetHeight(INFO_HEIGHT - 18)
     info:SetSpacing(2)
+    -- Everything below moves down as the text above grows (Refresh).
+    listTop = CreateFrame("Frame", nil, window)
+    listTop:SetSize(WIDTH, 1)
+    listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(56 + INFO_HEIGHT))
     local divider = window:CreateTexture(nil, "ARTWORK")
     divider:SetColorTexture(0.85, 0.63, 0.40, 0.35)
-    divider:SetHeight(1)
-    divider:SetPoint("TOPLEFT", 12, -38 - INFO_HEIGHT)
-    divider:SetPoint("TOPRIGHT", -12, -38 - INFO_HEIGHT)
+    divider:SetSize(WIDTH - 24, 1)
+    divider:SetPoint("TOPLEFT", listTop, "TOPLEFT", 12, 0)
     local intro = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    intro:SetPoint("TOPLEFT", 14, -38 - INFO_HEIGHT - 8)
+    intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
     intro:SetText("The plan: nothing moves until you press Tidy now. Click a line to leave it out; hover it for why.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    emptyText:SetPoint("TOP", 0, -38 - INFO_HEIGHT - 60)
+    emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)
     emptyText:SetText("Nothing to move right now.")
     emptyText:Hide()
@@ -471,7 +483,7 @@ local function CreateWindow()
     for i = 1, ROWS do
         local line = CreateFrame("Button", nil, window)
         line:SetSize(WIDTH - 24, ROW_HEIGHT)
-        line:SetPoint("TOPLEFT", 12, -38 - INFO_HEIGHT - 26 - (i - 1) * ROW_HEIGHT)
+        line:SetPoint("TOPLEFT", listTop, "TOPLEFT", 12, -26 - (i - 1) * ROW_HEIGHT)
         local hover = line:CreateTexture(nil, "HIGHLIGHT")
         hover:SetAllPoints()
         hover:SetColorTexture(1, 1, 1, 0.06)
