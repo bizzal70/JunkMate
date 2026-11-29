@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.30.4
+
+- **Easier to read bank tidy:** a dark, neutral card with thin lines between rows; larger, brighter text with calm gold labels; money as plain text ("76s 59c") so lines don't break up; and each to-do item on its own line with its number in a column, so wrapped text lines up under its words. The window is a little wider, so less wraps.
+
 ## 0.30.3
 
 - **The bank tidy opens with the bank**, not a second later: it appears right away and updates itself in place once JunkMate has finished restacking the bank.

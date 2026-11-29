@@ -15,7 +15,8 @@ local addonName, ns = ...
 -- JunkMate isn't sure about, stay where they are.
 
 local MOVE_INTERVAL = 0.2
-local ROW_HEIGHT, ROWS, WIDTH = 20, 12, 430
+local ROW_HEIGHT, ROWS, WIDTH = 20, 12, 470
+local LABEL_WIDTH, MAX_TODO = 100, 8
 local INFO_HEIGHT = 80       -- the "what JunkMate sees" part before its text is known
 local FIRST_BAG, LAST_BAG = 0, 4
 
@@ -276,10 +277,10 @@ function ns.TidySummary(stats, moves)
         Todo(("Mail %s %d material%s at a mailbox (JunkMate fills the mail)."):format(alt[1], alt[2], alt[2] == 1 and "" or "s"))
     end
     if stats.auction.n > 0 then
-        Todo(("Sell %d at the auction house (about %s)."):format(stats.auction.n, Money(stats.auction.value)))
+        Todo(("Sell %d at the auction house (about %s)."):format(stats.auction.n, ns.Money(stats.auction.value)))
     end
     if stats.vendor.n > 0 then
-        Todo(("Sell %d to a vendor (about %s): JunkMate does it at the next one."):format(stats.vendor.n, Money(stats.vendor.value)))
+        Todo(("Sell %d to a vendor (about %s): JunkMate does it at the next one."):format(stats.vendor.n, ns.Money(stats.vendor.value)))
     end
     if stats.disenchant > 0 then Todo(("Disenchant %d."):format(stats.disenchant)) end
     local read, unread = ns.ProfessionsRead(), {}
@@ -410,29 +411,57 @@ local function Refresh()
     -- The card: label on the left, what JunkMate sees on the right, each row
     -- as tall as its text; the plan goes under it and the window grows.
     local seen = ns.TidySummary(stats, #(plan or {}))
-    local todo = {}
-    for index, item in ipairs(seen.todo) do
-        todo[#todo + 1] = ("|cff%02x%02x%02x%d.  %s|r"):format(item[2] * 255, item[3] * 255, item[4] * 255, index, item[1])
+    local y = -12
+    local function Measure(text)
+        text:SetHeight(1000)
+        local height = math.max(14, math.ceil(tonumber((text:GetStringHeight())) or 14))
+        text:SetHeight(height + 1)
+        return height
     end
-    local y = -10
-    local function Row(row, text, warn)
-        row.value:SetText(text)
-        if warn then row.value:SetTextColor(1, 0.7, 0.25) else row.value:SetTextColor(0.92, 0.92, 0.92) end
-        row.value:SetHeight(1000)
-        local height = math.max(14, math.ceil(tonumber((row.value:GetStringHeight())) or 14))
-        row.value:SetHeight(height + 1)
+    local function Row(row, value, warn, divider)
+        if divider then
+            row.divider:ClearAllPoints()
+            row.divider:SetPoint("TOPLEFT", card, "TOPLEFT", 10, y + 6)
+            row.divider:Show()
+        end
         row.label:ClearAllPoints()
-        row.label:SetPoint("TOPLEFT", card, "TOPLEFT", 10, y)
-        row.value:ClearAllPoints()
-        row.value:SetPoint("TOPLEFT", card, "TOPLEFT", 92, y)
-        local top = y
-        y = y - height - 9
+        row.label:SetPoint("TOPLEFT", card, "TOPLEFT", 12, y)
+        local top, height = y, 14
+        if value then
+            row.value:SetText(value)
+            if warn then row.value:SetTextColor(1, 0.72, 0.3) else row.value:SetTextColor(1, 1, 1) end
+            row.value:ClearAllPoints()
+            row.value:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + 12, y)
+            height = Measure(row.value)
+        end
+        y = y - height - 12
         return top, height
     end
-    Row(card.space, seen.space, seen.spaceWarn)
-    local craftersTop, craftersHeight = Row(card.crafters, seen.crafters)
-    Row(card.holds, seen.holds)
-    Row(card.todo, table.concat(todo, "\n"))
+    Row(card.space, seen.space, seen.spaceWarn, false)
+    local craftersTop, craftersHeight = Row(card.crafters, seen.crafters, false, true)
+    Row(card.holds, seen.holds, false, true)
+    -- To do: each item on its own line, its number in a column of its own,
+    -- so a long item wraps under its words, not under the number.
+    Row(card.todo, nil, false, true)
+    y = y + 14 + 12
+    for index = 1, MAX_TODO do
+        local item, line = seen.todo[index], card.todoLines[index]
+        if item then
+            line.number:SetText(index .. ".")
+            line.text:SetText(item[1])
+            line.number:SetTextColor(item[2], item[3], item[4])
+            line.text:SetTextColor(item[2], item[3], item[4])
+            line.number:ClearAllPoints()
+            line.number:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + 12, y)
+            line.text:ClearAllPoints()
+            line.text:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + 30, y)
+            line.number:Show(); line.text:Show()
+            y = y - Measure(line.text) - 6
+        else
+            line.number:Hide(); line.text:Hide()
+        end
+    end
+    y = y - 6
     local cardHeight = -y
     card:SetHeight(cardHeight)
     infoHover:ClearAllPoints()
@@ -556,19 +585,37 @@ local function CreateWindow()
     card = CreateFrame("Frame", nil, window)
     card:SetPoint("TOPLEFT", 12, -40)
     card:SetSize(WIDTH - 24, INFO_HEIGHT)
-    ns.Fill(card, 0.12, 0.09, 0.06, 0.9)
-    ns.Outline(card, 0.3)
+    -- Dark and neutral, so white text and the gold labels read clearly.
+    ns.Fill(card, 0.08, 0.08, 0.09, 0.98)
+    ns.Outline(card, 0.25)
+    local valueWidth = WIDTH - 24 - LABEL_WIDTH - 24
     for _, key in ipairs({ "space", "crafters", "holds", "todo" }) do
         local row = {}
-        row.label = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.label = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         row.label:SetText(({ space = "Space", crafters = "Crafters", holds = "In your bank", todo = "To do" })[key])
+        row.label:SetTextColor(0.85, 0.68, 0.42)
         row.label:SetJustifyH("LEFT")
-        row.value = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        row.value:SetWidth(WIDTH - 24 - 92 - 10)
+        row.value = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        row.value:SetWidth(valueWidth)
         row.value:SetJustifyH("LEFT")
         row.value:SetJustifyV("TOP")
         row.value:SetSpacing(3)
+        row.divider = card:CreateTexture(nil, "ARTWORK")
+        row.divider:SetColorTexture(1, 1, 1, 0.08)
+        row.divider:SetSize(WIDTH - 24 - 20, 1)
+        row.divider:Hide()
         card[key] = row
+    end
+    card.todoLines = {}
+    for index = 1, MAX_TODO do
+        local line = {}
+        line.number = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        line.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        line.text:SetWidth(valueWidth - 18)
+        line.text:SetJustifyH("LEFT")
+        line.text:SetJustifyV("TOP")
+        line.text:SetSpacing(3)
+        card.todoLines[index] = line
     end
     -- Hovering the crafters lists every character here and their professions.
     infoHover = CreateFrame("Frame", nil, card)
