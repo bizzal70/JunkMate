@@ -84,6 +84,19 @@ function ns.RecordCharacter()
     db.chars = type(db.chars) == "table" and db.chars or {}
     local record = db.chars[key] or {}
     record.name, record.realm, record.server = name, realm or record.realm, server or record.server
+    -- Forever characters have a first and a last name, and first names
+    -- aren't unique: mail goes to the full name ("Shannizz Wolfbane"), read
+    -- the way AltGlance does.
+    local full
+    if GetUnitName then
+        local okFull, text = pcall(GetUnitName, "player", true)
+        full = okFull and Text(text) or nil
+    end
+    if not full and UnitName then
+        local first, second = UnitName("player")
+        if Text(first) and Text(second) then full = first .. " " .. second end
+    end
+    record.fullName = full or record.fullName
     record.faction = Text(UnitFactionGroup and UnitFactionGroup("player")) or record.faction
     if GetProfessions and GetProfessionInfo then
         local ok, a, b, c, d, e = pcall(GetProfessions)
@@ -196,8 +209,8 @@ function ns.AllCharacters()
     for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
         if record.name then
             seen[key] = true
-            list[#list + 1] = { key = key, name = record.name, realm = record.realm, server = record.server or ServerOf(key),
-                faction = record.faction, professions = record.professions or {} }
+            list[#list + 1] = { key = key, name = record.name, fullName = record.fullName, realm = record.realm,
+                server = record.server or ServerOf(key), faction = record.faction, professions = record.professions or {} }
         end
     end
     local alt = AltGlanceData()
@@ -213,7 +226,8 @@ function ns.AllCharacters()
                     professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
                 end
             end
-            list[#list + 1] = { key = key, name = name, realm = realm, server = server, faction = Text(record.faction), professions = professions }
+            list[#list + 1] = { key = key, name = name, fullName = Text(record.fullName), realm = realm, server = server,
+                faction = Text(record.faction), professions = professions }
         end
     end
     return list
@@ -289,7 +303,7 @@ function ns.WhoNeeds(itemID)
         if ns.OnMySide(record) then
             for _, profession in ipairs(record.professions or {}) do
                 if using[profession.name] then
-                    list[#list + 1] = { name = record.name, profession = profession.name, me = key == myKey,
+                    list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
                         mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction) }
                     break
                 end

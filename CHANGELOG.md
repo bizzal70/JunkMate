@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.32.0
+
+- **Mailing your alts works the way AltGlance does on Forever:** the "for your alts" panel at the mailbox now has a **Send** button that attaches up to 12 stacks and sends the mail itself, to the alt's full name (Forever characters have last names, and first names aren't unique). Before, "Fill mail" typed into the game's mail window, which in Forever marks it as touched by an addon so the game's own Send was blocked. Open the Send Mail tab, then press Send; press again for the next mail.
+
 ## 0.31.1
 
 - The auction house "to sell here" panel says what its price is: "lowest seen 19s 95c each" (the cheapest listing at JunkMate's last read), not a suggested price. The price you post at is set when the item is in the sell slot.

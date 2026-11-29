@@ -274,7 +274,7 @@ function ns.TidySummary(stats, moves)
     for name, n in pairs(stats.alts) do alts[#alts + 1] = { name, n } end
     table.sort(alts, function(a, b) return a[1] < b[1] end)
     for _, alt in ipairs(alts) do
-        Todo(("Mail %s %d material%s at a mailbox (JunkMate fills the mail)."):format(alt[1], alt[2], alt[2] == 1 and "" or "s"))
+        Todo(("Mail %s %d material%s: at a mailbox, press Send on JunkMate's panel."):format(alt[1], alt[2], alt[2] == 1 and "" or "s"))
     end
     if stats.auction.n > 0 then
         Todo(("Sell %d at the auction house (about %s)."):format(stats.auction.n, ns.Money(stats.auction.value)))
@@ -800,7 +800,7 @@ function ns.MailForAlts()
                     if need.mailable then
                         local entry = byName[need.name]
                         if not entry then
-                            entry = { name = need.name, profession = need.profession, items = {} }
+                            entry = { name = need.name, fullName = need.fullName, profession = need.profession, items = {} }
                             byName[need.name] = entry
                             list[#list + 1] = entry
                         end
@@ -815,42 +815,61 @@ function ns.MailForAlts()
     return list
 end
 
--- Switches to the Send Mail tab, fills in the alt's name and a subject, and
--- attaches their materials (up to the game's 12). You press Send.
-function ns.FillMailFor(entry)
-    if not (SendMailNameEditBox and SendMailNameEditBox.SetText) then
-        ns.Print("The mail window isn't open.")
+-- Sends one mail of an alt's materials, the way AltGlance does on Forever
+-- (proven there): from this button's own click, attach up to 12 stacks and
+-- send it to the alt's full name. Nothing is typed into the game's mail
+-- boxes and its tabs aren't clicked: in Forever that marks the mail window
+-- as touched by an addon, and the game's own Send is then blocked. Open the
+-- Send Mail tab first; press again for the next mail.
+local function Attached()
+    local count = 0
+    if not GetSendMailItem then return 0 end
+    for index = 1, MAX_ATTACH do
+        local ok, name = pcall(GetSendMailItem, index)
+        if ok and name then count = count + 1 end
+    end
+    return count
+end
+
+function ns.SendMailTo(entry)
+    if not (SendMailFrame and SendMailFrame.IsShown and SendMailFrame:IsShown()) then
+        ns.Print("Open the mailbox's Send Mail tab first, then press Send again.")
         return false
     end
-    if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, nil, 2)
-    elseif MailFrameTab2 and MailFrameTab2.Click then pcall(MailFrameTab2.Click, MailFrameTab2) end
-    SendMailNameEditBox:SetText(entry.name)
-    if SendMailSubjectEditBox and SendMailSubjectEditBox.SetText then
-        SendMailSubjectEditBox:SetText(entry.profession .. " materials")
+    if Attached() > 0 then
+        ns.Print("This mail already has items on it: send or clear it with the mailbox's own buttons, then press Send again.")
+        return false
     end
-    local items, index = entry.items, 0
-    local count = math.min(#items, MAX_ATTACH)
-    C_Timer.NewTicker(0.15, function(ticker)
-        index = index + 1
-        local item = items[index]
-        if not item or index > count then
-            ticker:Cancel()
-            ns.Print(("Mail to %s filled with %d item%s for their %s. Check it, then press Send.%s"):format(entry.name, count,
-                count == 1 and "" or "s", entry.profession,
-                #items > count and (" %d more need another mail."):format(#items - count) or ""))
-            return
-        end
+    local to = entry.fullName or entry.name
+    local attached = 0
+    for _, item in ipairs(entry.items) do
+        if attached >= MAX_ATTACH then break end
         local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
         if type(info) == "table" and info.itemID == item.itemID and not info.isLocked then
-            if ClickSendMailItemButton and C_Container.PickupContainerItem then
-                C_Container.PickupContainerItem(item.bag, item.slot)
-                pcall(ClickSendMailItemButton, index)
-                if CursorHasItem and CursorHasItem() and ClearCursor then ClearCursor() end
+            if ClearCursor then ClearCursor() end
+            C_Container.PickupContainerItem(item.bag, item.slot)
+            ClickSendMailItemButton(attached + 1)
+            if CursorHasItem and CursorHasItem() then
+                ClearCursor()
             else
-                C_Container.UseContainerItem(item.bag, item.slot)
+                attached = attached + 1
             end
         end
-    end)
+    end
+    if attached == 0 then
+        ns.Print("The game wouldn't put the materials on a mail.")
+        return false
+    end
+    local okPrice, price = pcall(GetSendMailPrice or function() return 0 end)
+    if okPrice and type(price) == "number" and GetMoney and price > GetMoney() then
+        if ClearSendMail then pcall(ClearSendMail) end
+        ns.Print(("Not enough money for the postage (%s)."):format(ns.Money(price)))
+        return false
+    end
+    SendMail(to, entry.profession .. " materials", "")
+    local left = #entry.items - attached
+    ns.Print(("Sent %d stack%s to %s for their %s.%s"):format(attached, attached == 1 and "" or "s", to, entry.profession,
+        left > 0 and (" %d more: press Send again."):format(left) or ""))
     return true
 end
 
@@ -873,6 +892,9 @@ local function UpdateMailPanel()
         local title = mailPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         title:SetPoint("TOPLEFT", 10, -8)
         title:SetText("JunkMate: for your alts")
+        local how = mailPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        how:SetPoint("TOPRIGHT", -10, -10)
+        how:SetText("Send Mail tab, then Send")
         mailPanel.title = title
     end
     mailPanel:ClearAllPoints()
@@ -894,7 +916,7 @@ local function UpdateMailPanel()
             line.text:SetPoint("LEFT", 0, 0)
             line.text:SetPoint("RIGHT", -76, 0)
             line.text:SetJustifyH("LEFT")
-            line.button = Button(line, "Fill mail", 70, function() if line.entry then ns.FillMailFor(line.entry) end end)
+            line.button = Button(line, "Send", 70, function() if line.entry then ns.SendMailTo(line.entry) end end)
             line.button:SetPoint("RIGHT")
             mailLines[i] = line
         end

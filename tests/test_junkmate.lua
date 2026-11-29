@@ -2326,7 +2326,7 @@ do
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
-    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material at a mailbox", 1, true)
+    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material: at a mailbox", 1, true)
         and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
@@ -2398,17 +2398,17 @@ do
     check(ns.MailPanel().__point[2] == MailFrame, "and beside the mailbox otherwise")
     ns.MailPanel():Hide()
     MailFrame, AltGlanceMailPanel = nil, nil
-    SendMailNameEditBox, SendMailSubjectEditBox = CreateFrame("EditBox"), CreateFrame("EditBox")
-    local attached = {}
+    local attached, sent = {}, nil
     ClickSendMailItemButton = function(index) attached[#attached + 1] = index end
     C_Container.PickupContainerItem = function() end
-    made = {}
-    C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
-    ns.FillMailFor(list[1])
-    for _ = 1, 5 do for _, fn in ipairs(made) do fn({ Cancel = function() end }) end end
-    C_Timer.NewTicker = realTicker
-    check(SendMailNameEditBox:GetText() == "Shannizz" and SendMailSubjectEditBox:GetText() == "Alchemy materials" and #attached == 1,
-        "Fill mail addresses it to the alt and attaches their materials; you press Send")
+    SendMail = function(to, subject) sent = { to = to, subject = subject } end
+    SendMailFrame = CreateFrame("Frame"); SendMailFrame:Hide()
+    check(not ns.SendMailTo(list[1]) and not sent, "Send needs the Send Mail tab open (JunkMate doesn't click the game's tabs)")
+    SendMailFrame:Show()
+    list[1].fullName = "Shannizz Wolfbane"
+    check(ns.SendMailTo(list[1]) and #attached == 1 and sent.to == "Shannizz Wolfbane" and sent.subject == "Alchemy materials",
+        "Send attaches the alt's materials and sends the mail itself, to their full name")
+    SendMail, SendMailFrame = nil, nil
 
     GetRealmName, UNITS.player, C_Container.UseContainerItem, C_Container.PickupContainerItem, CursorHasItem = realRealm, realPlayer, realUse, realPickup, realCursor
     SendMailNameEditBox, SendMailSubjectEditBox, ClickSendMailItemButton = nil, nil, nil
