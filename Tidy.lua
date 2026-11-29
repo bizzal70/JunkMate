@@ -90,7 +90,7 @@ function ns.TidyPlan()
     local bankItems = ns.ContainerItems(containers)
     for _, item in ipairs(bankItems) do item.inBank = true end
     local stats = { bankUsed = #bankItems, bankSlots = 0, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
-        disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0 }
+        disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0 }
     for _, bag in ipairs(containers) do
         local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
         stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
@@ -115,6 +115,10 @@ function ns.TidyPlan()
                 stats.mine[alt.profession] = (stats.mine[alt.profession] or 0) + 1
             elseif group == "bank" then
                 stats.recipes = stats.recipes + 1
+            elseif group == "alt" then
+                stats.bankAlt = stats.bankAlt + 1
+            elseif group == "auction" or group == "vendor" or group == "disenchant" then
+                stats.bankSell = stats.bankSell + 1
             elseif not group and not Decide(item) then
                 stats.bankOther = stats.bankOther + 1
             end
@@ -182,101 +186,123 @@ function ns.TidyCharacters()
 end
 
 -- What JunkMate sees, in a few plain lines with advice: { text, r, g, b }.
-function ns.TidyInsights(stats, moves)
-    local lines = {}
-    local function Add(text, r, g, b) lines[#lines + 1] = { text, r or 0.85, g or 0.85, b or 0.85 } end
-    local WARN, GOOD = { 1, 0.75, 0.3 }, { 0.45, 0.9, 0.45 }
-    local db = ns.db
+-- What JunkMate sees, as a card: { space, spaceWarn, crafters, holds,
+-- todo = { { text, r, g, b } } }. Short, scannable rows; advice is a
+-- numbered to-do list, warnings in orange, good news in green.
+function ns.TidySummary(stats, moves)
+    local WARN, GOOD, PLAIN = { 1, 0.7, 0.25 }, { 0.45, 0.9, 0.45 }, { 0.9, 0.9, 0.9 }
+    local summary = { todo = {} }
+    local function Todo(text, color)
+        color = color or PLAIN
+        summary.todo[#summary.todo + 1] = { text, color[1], color[2], color[3] }
+    end
     -- Space.
     local free = FreeSlots(BAG_IDS)
     local bankFree = stats.bankSlots - stats.bankUsed
     local tight = (stats.bankSlots > 0 and bankFree <= math.max(2, stats.bankSlots * 0.1)) or free <= 2
-    local space = ("Bank: %d of %d slots used.  Bags: %d free."):format(stats.bankUsed, stats.bankSlots, free)
-    if tight then Add(space, WARN[1], WARN[2], WARN[3]) else Add(space) end
-    -- Who JunkMate knows here, and what it still has to learn.
-    -- Your characters here, summed up by what matters for materials: who
-    -- crafts what. Cooking and First Aid (which nearly everyone has) are a
-    -- count. The full list is on the hover (ns.TidyCharacters).
-    local here, professions, elsewhere = {}, {}, 0
+    summary.space = ("Bank %d / %d     Bags %d free"):format(stats.bankUsed, stats.bankSlots, free)
+    summary.spaceWarn = tight
+    -- Crafters on this realm (other realms don't matter in Forever).
+    local here, professions = {}, {}
     local myKey = ns.MyCharacter()
     for _, record in ipairs(ns.AllCharacters()) do
         if ns.OnMyRealm(record) then
             here[#here + 1] = record
             for _, profession in ipairs(record.professions or {}) do professions[profession.name] = true end
-        else
-            elsewhere = elsewhere + 1
         end
     end
-    -- Other realms don't matter: nothing crosses realms in Forever.
-    local away = ""
+    local crafters, everyday = {}, {}
+    for _, record in ipairs(here) do
+        local crafts = {}
+        for _, profession in ipairs(record.professions or {}) do
+            if EVERYDAY[profession.name] then
+                everyday[profession.name] = (everyday[profession.name] or 0) + 1
+            else
+                crafts[#crafts + 1] = profession.name
+            end
+        end
+        if #crafts > 0 then
+            crafters[#crafters + 1] = { record.key == myKey, ("%s%s: %s"):format(record.name,
+                record.key == myKey and " |cff999999(you)|r" or "", table.concat(crafts, ", ")) }
+        end
+    end
+    table.sort(crafters, function(a, b)
+        if a[1] ~= b[1] then return a[1] end
+        return a[2] < b[2]
+    end)
+    local lines = {}
+    for _, crafter in ipairs(crafters) do lines[#lines + 1] = crafter[2] end
     if #here <= 1 then
-        Add(("Only this character is known here%s. Log in once on each of your others on this realm, so JunkMate knows what they craft."):format(away),
-            WARN[1], WARN[2], WARN[3])
+        summary.crafters = "Only you so far."
+        Todo("Log in once on each of your other characters here, so JunkMate knows what they craft.", WARN)
     else
-        local crafters, everyday = {}, {}
-        for _, record in ipairs(here) do
-            local crafts = {}
-            for _, profession in ipairs(record.professions or {}) do
-                if EVERYDAY[profession.name] then
-                    everyday[profession.name] = (everyday[profession.name] or 0) + 1
-                else
-                    crafts[#crafts + 1] = profession.name
-                end
-            end
-            if #crafts > 0 then
-                crafters[#crafters + 1] = ("%s (%s%s)"):format(record.name, record.key == myKey and "you: " or "", table.concat(crafts, ", "))
-            end
-        end
-        table.sort(crafters)
-        local text = ("Characters here: %d%s. "):format(#here, away)
-        text = text .. (#crafters > 0 and ("Crafters: " .. table.concat(crafters, ", ") .. ".") or "None crafts yet beyond cooking or first aid.")
+        if #lines == 0 then lines[1] = "No crafters yet." end
         local common = {}
-        for name, n in pairs(everyday) do common[#common + 1] = ("%s %s"):format(name, n == #here and "all" or (n .. " of " .. #here)) end
+        for name, n in pairs(everyday) do common[#common + 1] = ("%s: %s"):format(name, n == #here and "all" or (n .. " of " .. #here)) end
         table.sort(common)
-        if #common > 0 then text = text .. " " .. table.concat(common, ", ") .. "." end
-        Add(text .. " |cff999999(hover for everyone)|r")
+        local foot = (#common > 0 and (table.concat(common, "   ") .. "   ") or "") .. ("%d characters (hover for everyone)"):format(#here)
+        summary.crafters = table.concat(lines, "\n") .. "\n|cff999999" .. foot .. "|r"
     end
-    local read = ns.ProfessionsRead()
-    local unread = {}
-    for name in pairs(professions) do if not read[name] then unread[#unread + 1] = name end end
+    -- What the bank holds.
+    if stats.bankUsed == 0 then
+        summary.holds = "Nothing yet."
+    else
+        local parts, mine = {}, {}
+        for name, n in pairs(stats.mine) do mine[#mine + 1] = { name, n } end
+        table.sort(mine, function(a, b) return a[2] > b[2] end)
+        -- Plain words: what each stack is for.
+        for _, entry in ipairs(mine) do parts[#parts + 1] = ("%d %s materials"):format(entry[2], entry[1]) end
+        if stats.recipes > 0 then parts[#parts + 1] = ("%d recipe%s"):format(stats.recipes, stats.recipes == 1 and "" or "s") end
+        local other = stats.bankUsed
+        for _, entry in ipairs(mine) do other = other - entry[2] end
+        other = other - stats.recipes - stats.bankAlt - stats.bankSell
+        if stats.bankAlt > 0 then parts[#parts + 1] = ("%d for your alts"):format(stats.bankAlt) end
+        if stats.bankSell > 0 then parts[#parts + 1] = ("%d to sell"):format(stats.bankSell) end
+        if other > 0 then parts[#parts + 1] = ("%d other item%s"):format(other, other == 1 and "" or "s") end
+        summary.holds = table.concat(parts, ", ") .. "."
+    end
+    -- To do.
+    if (moves or 0) > 0 then
+        Todo(("Press Tidy now: %d move%s, listed below."):format(moves, moves == 1 and "" or "s"), GOOD)
+    end
+    local alts = {}
+    for name, n in pairs(stats.alts) do alts[#alts + 1] = { name, n } end
+    table.sort(alts, function(a, b) return a[1] < b[1] end)
+    for _, alt in ipairs(alts) do
+        Todo(("Mail %s %d material%s at a mailbox (JunkMate fills the mail)."):format(alt[1], alt[2], alt[2] == 1 and "" or "s"))
+    end
+    if stats.auction.n > 0 then
+        Todo(("Sell %d at the auction house (about %s)."):format(stats.auction.n, Money(stats.auction.value)))
+    end
+    if stats.vendor.n > 0 then
+        Todo(("Sell %d to a vendor (about %s): JunkMate does it at the next one."):format(stats.vendor.n, Money(stats.vendor.value)))
+    end
+    if stats.disenchant > 0 then Todo(("Disenchant %d."):format(stats.disenchant)) end
+    local read, unread = ns.ProfessionsRead(), {}
+    for name in pairs(professions) do if not read[name] and not EVERYDAY[name] then unread[#unread + 1] = name end end
     table.sort(unread)
     if #unread > 0 then
-        Add(("Open the %s window once (on whoever has it): JunkMate then knows exactly which materials it uses. Until then it goes by the kind of material."):format(
-            table.concat(unread, ", ")), WARN[1], WARN[2], WARN[3])
+        Todo(("Open the %s window once, so JunkMate learns exactly which materials it uses."):format(table.concat(unread, ", ")), WARN)
     end
-    -- Worth.
-    local sell = {}
-    if stats.auction.n > 0 then sell[#sell + 1] = ("%d for the auction house (about %s)"):format(stats.auction.n, Money(stats.auction.value)) end
-    if stats.vendor.n > 0 then sell[#sell + 1] = ("%d for a vendor (about %s)"):format(stats.vendor.n, Money(stats.vendor.value)) end
-    if stats.disenchant > 0 then sell[#sell + 1] = ("%d to disenchant"):format(stats.disenchant) end
-    if #sell > 0 then Add("To sell: " .. table.concat(sell, ", ") .. ".") end
-    local alts = {}
-    for name, n in pairs(stats.alts) do alts[#alts + 1] = ("%s %d"):format(name, n) end
-    table.sort(alts)
-    if #alts > 0 then Add("For your alts: " .. table.concat(alts, ", ") .. " (mail them; JunkMate fills the mail at a mailbox).") end
     if stats.unpriced > 0 then
-        Add(("%d stack%s of materials none of your characters uses %s no auction price yet. Open the auction house once and JunkMate can judge them."):format(
-            stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "has" or "have"), WARN[1], WARN[2], WARN[3])
+        Todo(("Open the auction house once: %d stack%s of unused materials need%s a price."):format(
+            stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "s" or ""), WARN)
     end
-    -- What's in the bank, so a full bank is explained.
-    if stats.bankUsed > 0 then
-        local parts, mine = {}, {}
-        for name, n in pairs(stats.mine) do mine[#mine + 1] = ("%s %d"):format(name, n) end
-        table.sort(mine)
-        if #mine > 0 then parts[#parts + 1] = "materials your professions use (" .. table.concat(mine, ", ") .. ")" end
-        if stats.recipes > 0 then parts[#parts + 1] = ("%d recipe%s"):format(stats.recipes, stats.recipes == 1 and "" or "s") end
-        if stats.bankOther > 0 then parts[#parts + 1] = ("%d other thing%s JunkMate leaves where it is"):format(
-            stats.bankOther, stats.bankOther == 1 and "" or "s") end
-        if #parts > 0 then Add(("In your bank (%d stacks): %s."):format(stats.bankUsed, table.concat(parts, "; "))) end
+    if tight and (moves or 0) == 0 then
+        Todo("Space is tight: sell what you have most of, or buy a bank bag slot.", WARN)
     end
-    if (moves or 0) == 0 then
-        if tight then
-            Add("Nothing to move right now, but space is tight, and JunkMate found nothing it's sure is worth selling or mailing. To free room: sell what you have most of, or buy a bank bag slot.",
-                WARN[1], WARN[2], WARN[3])
-        else
-            Add("Nothing to move right now: everything is where it should be.", GOOD[1], GOOD[2], GOOD[3])
-        end
-    end
+    if #summary.todo == 0 then Todo("Nothing to do: everything is where it should be.", GOOD) end
+    return summary
+end
+
+-- The same as plain lines (for chat and tests).
+function ns.TidyInsights(stats, moves)
+    local summary, lines = ns.TidySummary(stats, moves), {}
+    local function Add(text) lines[#lines + 1] = { (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " / ")), 0.9, 0.9, 0.9 } end
+    Add("Space: " .. summary.space)
+    Add("Crafters: " .. summary.crafters)
+    Add("In your bank: " .. summary.holds)
+    for index, item in ipairs(summary.todo) do Add(("To do %d: %s"):format(index, item[1])) end
     return lines
 end
 
@@ -368,25 +394,45 @@ end
 -- The window
 ----------------------------------------------------------------------------
 
-local window, rows, plan, offset, summary, goButton, info, emptyText, stats, listTop, infoHover
+local window, rows, plan, offset, summary, goButton, card, emptyText, stats, listTop, infoHover
 local display = {}
 
 local function Refresh()
     if not window then return end
-    local lines = {}
-    for _, line in ipairs(ns.TidyInsights(stats, #(plan or {}))) do
-        lines[#lines + 1] = ("|cff%02x%02x%02x- %s|r"):format(line[2] * 255, line[3] * 255, line[4] * 255, line[1])
+    -- The card: label on the left, what JunkMate sees on the right, each row
+    -- as tall as its text; the plan goes under it and the window grows.
+    local seen = ns.TidySummary(stats, #(plan or {}))
+    local todo = {}
+    for index, item in ipairs(seen.todo) do
+        todo[#todo + 1] = ("|cff%02x%02x%02x%d.  %s|r"):format(item[2] * 255, item[3] * 255, item[4] * 255, index, item[1])
     end
-    info:SetText(table.concat(lines, "\n"))
-    -- The "what JunkMate sees" part is as tall as its text; the plan goes
-    -- under it, and the window grows to fit.
-    info:SetHeight(1000)
-    local infoHeight = math.max(40, math.ceil(tonumber((info:GetStringHeight())) or 80))
-    info:SetHeight(infoHeight + 2)
-    infoHover:SetHeight(infoHeight + 2)
+    local y = -10
+    local function Row(row, text, warn)
+        row.value:SetText(text)
+        if warn then row.value:SetTextColor(1, 0.7, 0.25) else row.value:SetTextColor(0.92, 0.92, 0.92) end
+        row.value:SetHeight(1000)
+        local height = math.max(14, math.ceil(tonumber((row.value:GetStringHeight())) or 14))
+        row.value:SetHeight(height + 1)
+        row.label:ClearAllPoints()
+        row.label:SetPoint("TOPLEFT", card, "TOPLEFT", 10, y)
+        row.value:ClearAllPoints()
+        row.value:SetPoint("TOPLEFT", card, "TOPLEFT", 92, y)
+        local top = y
+        y = y - height - 9
+        return top, height
+    end
+    Row(card.space, seen.space, seen.spaceWarn)
+    local craftersTop, craftersHeight = Row(card.crafters, seen.crafters)
+    Row(card.holds, seen.holds)
+    Row(card.todo, table.concat(todo, "\n"))
+    local cardHeight = -y
+    card:SetHeight(cardHeight)
+    infoHover:ClearAllPoints()
+    infoHover:SetPoint("TOPLEFT", card, "TOPLEFT", 0, craftersTop + 4)
+    infoHover:SetHeight(craftersHeight + 8)
     listTop:ClearAllPoints()
-    listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(56 + infoHeight + 8))
-    window:SetHeight(56 + infoHeight + 8 + 26 + ROWS * ROW_HEIGHT + 56)
+    listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(40 + cardHeight + 8))
+    window:SetHeight(40 + cardHeight + 8 + 26 + ROWS * ROW_HEIGHT + 56)
     emptyText:SetShown(#(plan or {}) == 0)
     display = {}
     local counts, worth = {}, {}
@@ -498,21 +544,28 @@ local function CreateWindow()
     closeLabel:SetText("x")
     close:SetScript("OnClick", function() window:Hide() end)
 
-    -- What JunkMate sees, and what it suggests.
-    local seen = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    seen:SetPoint("TOPLEFT", 14, -38)
-    seen:SetText("What JunkMate sees")
-    info = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    info:SetPoint("TOPLEFT", 14, -56)
-    info:SetWidth(WIDTH - 28)
-    info:SetJustifyH("LEFT")
-    info:SetJustifyV("TOP")
-    info:SetSpacing(2)
-    -- Hovering it lists every character here and their professions.
-    infoHover = CreateFrame("Frame", nil, window)
-    infoHover:SetPoint("TOPLEFT", info, "TOPLEFT")
-    infoHover:SetWidth(WIDTH - 28)
-    infoHover:SetHeight(INFO_HEIGHT)
+    -- What JunkMate sees: a card of labelled rows (filled in by Refresh).
+    card = CreateFrame("Frame", nil, window)
+    card:SetPoint("TOPLEFT", 12, -40)
+    card:SetSize(WIDTH - 24, INFO_HEIGHT)
+    ns.Fill(card, 0.12, 0.09, 0.06, 0.9)
+    ns.Outline(card, 0.3)
+    for _, key in ipairs({ "space", "crafters", "holds", "todo" }) do
+        local row = {}
+        row.label = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        row.label:SetText(({ space = "Space", crafters = "Crafters", holds = "In your bank", todo = "To do" })[key])
+        row.label:SetJustifyH("LEFT")
+        row.value = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.value:SetWidth(WIDTH - 24 - 92 - 10)
+        row.value:SetJustifyH("LEFT")
+        row.value:SetJustifyV("TOP")
+        row.value:SetSpacing(3)
+        card[key] = row
+    end
+    -- Hovering the crafters lists every character here and their professions.
+    infoHover = CreateFrame("Frame", nil, card)
+    infoHover:SetWidth(WIDTH - 24)
+    infoHover:SetHeight(20)
     infoHover:EnableMouse(true)
     infoHover:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -537,7 +590,7 @@ local function CreateWindow()
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("The plan: nothing moves until you press Tidy now. Click a line to leave it out; hover it for why.")
+    intro:SetText("Moves: untick any you don't want; hover one for why. Nothing moves until you press Tidy now.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)

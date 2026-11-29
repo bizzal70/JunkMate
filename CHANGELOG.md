@@ -1,5 +1,13 @@
 # JunkMate
 
+## 0.30.0
+
+- **The bank tidy, easier to read:** the top is now a card of labelled rows instead of a paragraph.
+  - **Space:** bank and bags at a glance (orange when tight).
+  - **Crafters:** one line per crafter on this realm ("Shannbizz (you): Enchanting, Tailoring"), Cooking and First Aid as a count; hover for everyone with their levels.
+  - **In your bank:** what's in it, in plain words ("18 Cooking materials, 16 Tailoring materials, 3 recipes, 7 for your alts, 2 to sell, 6 other items"): materials are counted by which of your professions uses them.
+  - **To do:** a short numbered list of what to do next ("1. Press Tidy now: 6 moves", "2. Mail Bizzaal 7 materials at a mailbox", "3. Open the auction house once: 12 stacks of unused materials need a price"), warnings in orange.
+
 ## 0.29.6
 
 - The bank tidy no longer mentions characters on other realms: nothing crosses realms in Forever, so only this realm's characters are shown.

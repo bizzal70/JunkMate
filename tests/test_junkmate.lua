@@ -2298,13 +2298,10 @@ do
     store.prices[2589], store.seen[2589] = nil, nil
     local _, unpricedStats = ns.TidyPlan()
     local advice = {}
-    for _, line in ipairs(ns.TidyInsights(unpricedStats, 0)) do advice[#advice + 1] = line[1] end
+    for _, item in ipairs(ns.TidySummary(unpricedStats, 0).todo) do advice[#advice + 1] = item[1] end
     advice = table.concat(advice, " | ")
-    check(advice:find("1 stack of materials none of your characters uses has no auction price yet", 1, true)
-        and advice:find("Nothing to move right now", 1, true), "and suggests what to do, even with nothing to move: " .. advice)
-    local unpriced = true
-    for _, row in ipairs(ns.TidyPlan()) do if row.item.itemID == 2589 then unpriced = false end end
-    check(unpriced, "with no auction price yet, materials nobody uses stay put")
+    check(advice:find("Open the auction house once: 1 stack of unused materials needs a price.", 1, true)
+        and not advice:find("Press Tidy now", 1, true), "with nothing to move it still says what to do: " .. advice)
     store.prices[2589], store.seen[2589] = 10, now
 
     -- The window, and leaving a line out.
@@ -2315,9 +2312,16 @@ do
     local insight = {}
     for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end
     insight = table.concat(insight, " | ")
-    check(insight:find("Bank: 4 of 10 slots used", 1, true) and not insight:find("other realm", 1, true) and insight:find("Characters here: 3. Crafters: Bizzaal (you: Tailoring), Hordey (Blacksmithing), Shannizz (Alchemy).", 1, true)
-        and insight:find("Open the Alchemy, Tailoring window once", 1, true) == nil and insight:find("For your alts: Shannizz 1", 1, true)
-        and insight:find("To sell:", 1, true), "the window says what JunkMate sees: " .. insight)
+    local card = ns.TidySummary(seenStats, 5)
+    check(card.space == "Bank 4 / 10     Bags 13 free" and card.crafters:find("Bizzaal |cff999999(you)|r: Tailoring", 1, true)
+        and card.crafters:find("Shannizz: Alchemy", 1, true) and not card.crafters:find("Faraway", 1, true),
+        "the card: space, and one line per crafter on this realm, you first: " .. card.crafters)
+    local todo = {}
+    for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
+    todo = table.concat(todo, " | ")
+    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material at a mailbox", 1, true)
+        and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
+    check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
     check(#everyone == 3 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100",
         "hovering it lists everyone here, you first, with profession levels")
