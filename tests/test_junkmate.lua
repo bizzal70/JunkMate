@@ -239,7 +239,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 31, "the options have thirty-one controls")
+check(#rows == 32, "the options have thirty-two controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -2626,12 +2626,61 @@ do
     local list = ns.MailForAlts()
     check(#list == 1 and list[1].name == "Shannizz" and #list[1].items == 1, "at a mailbox, the alt's materials are listed for them")
     MailFrame = CreateFrame("Frame"); MailFrame:Show()
+    ns.mailOpen = true
     AltGlanceMailPanel = CreateFrame("Frame"); AltGlanceMailPanel:Show()
     ns.UpdateMailPanel()
     check(ns.MailPanel():IsShown() and ns.MailPanel().__point[2] == AltGlanceMailPanel, "with AltGlance's Send materials panel there, JunkMate's goes under it")
     AltGlanceMailPanel:Hide()
     ns.UpdateMailPanel()
     check(ns.MailPanel().__point[2] == MailFrame, "and beside the mailbox otherwise")
+    -- Walking away without the game saying the mailbox closed: it goes anyway.
+    ns.mailOpen = false
+    ns.MailPanel().__scripts.OnUpdate(ns.MailPanel(), 1)
+    check(not ns.MailPanel():IsShown(), "the mailbox panel goes once the mailbox isn't open, said or not")
+    ns.mailOpen = true
+    ns.UpdateMailPanel()
+    -- Dragged somewhere: it stays there.
+    ns.db.panelPoints = { JunkMateMailHelp = { "CENTER", "CENTER", 10, 20 } }
+    check(ns.DockPanel(ns.MailPanel(), nil, MailFrame) == "moved" and ns.MailPanel().__point[1] == "CENTER", "a panel you've dragged stays where you put it")
+    SlashCmdList.JUNKMATE("panels reset")
+    check(ns.db.panelPoints == nil and ns.DockPanel(ns.MailPanel(), nil, MailFrame) == "fallback", "until /junkmate panels reset")
+    -- Away from the bank: the to-do list from the bank as last seen, and your bags now.
+    do
+        ns.bankOpen = true
+        BAGS[-1] = Bag({ Item(3355, 5) }, 28)
+        check(ns.SnapshotBank(), "the bank is remembered while it's open")
+        ns.bankOpen = false
+        BAGS[-1] = Bag({}, 28)
+        local snapshot = ns.BankSnapshot()
+        check(snapshot and #snapshot.items == 1 and snapshot.items[1].inBank and snapshot.slots == 28, "and kept once it's closed")
+        ns.TidyTodoChanged(0)
+        local list = ns.TidyTodo()
+        local text = ""
+        for _, line in ipairs(list and list.lines or {}) do text = text .. line[1] .. " | " end
+        check(list and not list.atBank and text:find("At the bank, press Tidy now: 2 moves", 1, true) and text:find("Wild Steelbloom", 1, true),
+            "away from the bank the to-do list still says what to do there: " .. text)
+        ns.UpdateTidyIcon()
+        check(ns.tidyIcon:IsShown() and ns.tidyIconCount:GetText() == tostring(list.count), "and the minimap icon shows how many things there are to do")
+        ns.ToggleTidyTodo()
+        check(ns.TidyTodoPanel():IsShown(), "clicking it keeps the list on screen")
+        ns.ToggleTidyTodo()
+        ns.db.bankSnapshots = nil
+        ns.TidyTodoChanged(0)
+        check(ns.TidyTodo() == nil, "before the bank has ever been opened there's no list (the icon says to open it)")
+    end
+    -- Characters you no longer have.
+    ns.db.chars["Forever-Oldie"] = { name = "Oldie", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 10 } }, profVersion = 2 }
+    SlashCmdList.JUNKMATE("forget old")
+    check(ns.db.chars["Forever-Oldie"] == nil and PRINTED[#PRINTED]:find("Forgot Oldie", 1, true), "/junkmate forget removes a character you no longer have")
+    SlashCmdList.JUNKMATE("forget zzz")
+    check(PRINTED[#PRINTED]:find("Nobody forgotten", 1, true), "and says so when nobody matches")
+    -- Removed in AltGlance before it told JunkMate: not seen since JunkMate 0.39, and AltGlance no longer has them.
+    AltGlanceDB = { chars = { ["Player-6928-0002"] = { name = "Kept", realm = "Forever", faction = "Alliance", professions = {} } } }
+    ns.db.chars["Player-6928-0009"] = { name = "Deleted", realm = "Forever", faction = "Alliance", professions = {} }
+    local deletedSeen = false
+    for _, record in ipairs(ns.AllCharacters()) do if record.name == "Deleted" then deletedSeen = true end end
+    check(not deletedSeen, "a character AltGlance removed earlier isn't asked about any more")
+    ns.db.chars["Player-6928-0009"], AltGlanceDB = nil, nil
     ns.MailPanel():Hide()
     MailFrame, AltGlanceMailPanel = nil, nil
     local attached, sent = {}, nil

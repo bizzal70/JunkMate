@@ -360,8 +360,22 @@ function ns.AllCharacters()
             if when and (Number(record.seen) or 0) <= when then db.chars[key] = nil end
         end
     end
+    local ownForgotten = db and type(db.forgotten) == "table" and db.forgotten or {}
+    local altServers = {}
+    for altKey in pairs(altChars) do
+        local server = ServerOf(altKey)
+        if server then altServers[server] = true end
+    end
+    local function Gone(key, record)
+        local when = Number(ownForgotten[key])
+        if when and (Number(record.seen) or 0) <= when then return true end
+        local server = ServerOf(key)
+        return alt ~= nil and (record.profVersion or 0) < 2 and altChars[key] == nil and server ~= nil and altServers[server] == true
+    end
     for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
-        if record.name then
+        if record.name and Gone(key, record) then
+            seen[key] = true
+        elseif record.name then
             seen[key] = true
             local professions, stale = record.professions or {}, false
             local fromAltRecord = type(altChars[key]) == "table" and altChars[key]
@@ -398,7 +412,8 @@ function ns.AllCharacters()
         local name, realm = Text(record.name), Text(record.realm)
         local server = ServerOf(altKey)
         local key = server and altKey or (realm and name and (realm .. "-" .. name))
-        if key and name and not seen[key] and not forgotten[altKey] then
+        local mine = Number(ownForgotten[altKey])
+        if key and name and not seen[key] and not forgotten[altKey] and not (mine and (Number(record.seen) or 0) <= mine) then
             seen[key] = true
             local professions = AltProfessions(record)
             list[#list + 1] = { key = key, name = name, fullName = Text(record.fullName), realm = realm, server = server,
@@ -607,6 +622,29 @@ function ns.NeedText(itemID)
         or ("%s needs it (%s)"):format(first.name, first.profession)
     if who[2] then text = text .. (" and %d more"):format(#who - 1) end
     return text, first
+end
+
+-- /junkmate forget: a character you no longer have, by the start of their
+-- name (on this realm). Their name, or nil and why not.
+function ns.ForgetCharacter(text)
+    text = (text or ""):lower():match("^%s*(.-)%s*$")
+    if text == "" then return nil, "type part of their name" end
+    local myKey = ns.MyCharacter()
+    local found, many = nil, false
+    for _, record in ipairs(ns.AllCharacters()) do
+        if ns.OnMyRealm(record) and record.name and record.name:lower():sub(1, #text) == text then
+            if found then many = true end
+            found = found or record
+        end
+    end
+    if not found then return nil, "nobody here called that" end
+    if many then return nil, "more than one character starts with that; type more of the name" end
+    if found.key == myKey then return nil, "that's the character you're playing" end
+    local db = ns.db
+    if type(db.chars) == "table" then db.chars[found.key] = nil end
+    db.forgotten = type(db.forgotten) == "table" and db.forgotten or {}
+    db.forgotten[found.key] = time()
+    return found.name
 end
 
 -- Whether Tidy up's "sell it" mark still holds: none of your characters

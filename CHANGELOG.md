@@ -1,5 +1,13 @@
 # JunkMate
 
+## 0.41.0
+
+- **Tidy up's to-do list, anywhere:** a new note icon on the minimap shows how many things Tidy up has for you to do. Hover it for the list; click it to keep the list on screen (drag it where you like). JunkMate remembers your bank each time it's open, so the list is right away from the bank too, and it **updates itself as you go**: mail an alt, sell at the auction house, log in on another character or open a profession window, and the step drops off. Switch the icon off in the options or with `/junkmate tidy icon`.
+- **At the bank, the Tidy up window follows your bags** as they change, without reopening it.
+- **The mailbox panel no longer gets stuck on screen:** it goes when the mailbox does, even when Forever doesn't say the mailbox closed (walking away, or opening the bank). The auction house and vendor panels do the same.
+- **Drag the side panels:** the mailbox, auction house and vendor panels can be dragged and stay where you put them; `/junkmate panels reset` puts them back beside their windows.
+- **Characters you no longer have:** `/junkmate forget <name>` removes one. Characters removed in AltGlance before 0.18.0 (which now tells JunkMate) are dropped by themselves, and a "Log in once on X" step says how to forget X if you deleted them.
+
 ## 0.40.1
 
 - **One realm name in all three addons:** when Forever gives an empty realm name and nothing else remembers it, the name is taken from AltGlance the way AltGlance itself does: the one most of that server's characters have, so a stray name saved by an old AltGlance can't split your prices into a second list. JunkMate also checks the name AuctionMate remembers.

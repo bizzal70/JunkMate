@@ -79,7 +79,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", addonName .. "Options", UIParent)
-    window:SetSize(652, 616)
+    window:SetSize(652, 644)
     window:SetPoint("CENTER")
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
@@ -311,6 +311,14 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
+        function() return "Show the Tidy up to-do icon on the minimap" end,
+        function() return ns.db.tidyIcon ~= false end,
+        function()
+            ns.db.tidyIcon = ns.db.tidyIcon == false
+            if ns.UpdateTidyIcon then pcall(ns.UpdateTidyIcon) end
+        end)
+
+    CreateRow(window, 0, true,
         function() return "Price what I put up (without AuctionMate)" end,
         function() return ns.db.autoPrice ~= false end,
         function() ns.db.autoPrice = ns.db.autoPrice == false end)
@@ -327,7 +335,7 @@ local function CreateWindow()
     Heading("At a vendor", LEFT, -88)
     Heading("Worn gear", LEFT, -314)
     Heading("Bags", RIGHT, -88)
-    Heading("Tooltips and minimap", RIGHT, -420)
+    Heading("Tooltips and minimap", RIGHT, -448)
     Heading("Auction house", LEFT, -508)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
@@ -354,13 +362,14 @@ local function CreateWindow()
         [28] = { RIGHT, -334 }, -- coloured borders
         [29] = { RIGHT, -362 }, -- bankers open the bank
         [30] = { RIGHT, -390 }, -- the click-to-open line
-        [8] = { RIGHT, -440 },  -- vendor prices on tooltips
-        [22] = { RIGHT, -468 }, -- auction prices on tooltips
-        [24] = { RIGHT, -496 }, -- disenchant values on tooltips
-        [14] = { RIGHT, -524 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -552 },  -- the minimap button
+        [31] = { RIGHT, -418 }, -- the Tidy up icon
+        [8] = { RIGHT, -468 },  -- vendor prices on tooltips
+        [22] = { RIGHT, -496 }, -- auction prices on tooltips
+        [24] = { RIGHT, -524 }, -- disenchant values on tooltips
+        [14] = { RIGHT, -552 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -580 },  -- the minimap button
         [23] = { LEFT, -528 },  -- read the auction house when it opens
-        [31] = { LEFT, -556 },  -- price what I put up
+        [32] = { LEFT, -556 },  -- price what I put up
     }
     for index, row in ipairs(controls) do
         local place = PLACES[index]

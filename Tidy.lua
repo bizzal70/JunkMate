@@ -107,9 +107,9 @@ end
 -- window: { bankUsed, bankSlots, auction = { n, value }, vendor = { n,
 -- value }, disenchant, alts = { name = n }, unpriced }, bags and bank
 -- together, moves or not.
-function ns.TidyPlan()
-    local containers = ns.BankContainers()
-    local bankItems = ns.ContainerItems(containers)
+function ns.TidyPlan(snapshot)
+    local containers = snapshot and {} or ns.BankContainers()
+    local bankItems = snapshot and snapshot.items or ns.ContainerItems(containers)
     for _, item in ipairs(bankItems) do item.inBank = true end
     local stats = { bankUsed = #bankItems, bankSlots = 0, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
         disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0,
@@ -119,6 +119,7 @@ function ns.TidyPlan()
         local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
         stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
     end
+    if snapshot then stats.bankSlots = snapshot.slots or #bankItems end
     local survey = ns.Survey(true, bankItems)
     local rows = {}
     for _, item in pairs(survey.bySlot) do
@@ -252,7 +253,7 @@ end
 -- What JunkMate sees, as a card: { space, spaceWarn, crafters, holds,
 -- todo = { { text, r, g, b } } }. Short, scannable rows; advice is a
 -- numbered to-do list, warnings in orange, good news in green.
-function ns.TidySummary(stats, moves, marks)
+function ns.TidySummary(stats, moves, marks, away)
     local WARN, GOOD, PLAIN = { 1, 0.7, 0.25 }, { 0.45, 0.9, 0.45 }, { 0.9, 0.9, 0.9 }
     local summary = { todo = {} }
     local function Todo(text, color, group)
@@ -337,7 +338,8 @@ function ns.TidySummary(stats, moves, marks)
         local parts = {}
         if moves > 0 then parts[#parts + 1] = ("%d move%s"):format(moves, moves == 1 and "" or "s") end
         if marks > 0 then parts[#parts + 1] = ("%d to mark for selling"):format(marks) end
-        Todo(("Press Tidy now: %s, listed below."):format(table.concat(parts, " and ")), GOOD)
+        Todo(away and ("At the bank, press Tidy now: %s."):format(table.concat(parts, " and "))
+            or ("Press Tidy now: %s, listed below."):format(table.concat(parts, " and ")), GOOD)
     end
     local alts = {}
     for name, n in pairs(stats.alts) do alts[#alts + 1] = { name, n } end
@@ -368,7 +370,9 @@ function ns.TidySummary(stats, moves, marks)
             ns.ItemNames(stats.unsure, 4), #stats.unsure == 1 and "it" or "them"), WARN)
     end
     if #gaps.stale > 0 then
-        Todo(("Log in once on %s, so JunkMate sees their current professions."):format(Names(gaps.stale)), WARN)
+        Todo(("Log in once on %s, so JunkMate sees their current professions. %s"):format(Names(gaps.stale),
+            #gaps.stale == 1 and ("Deleted them? Type /junkmate forget %s."):format(gaps.stale[1])
+                or "Deleted one? Type /junkmate forget and their name."), WARN)
     end
     for _, entry in ipairs(gaps.unread) do
         Todo(("Open the %s window once on %s, so JunkMate learns exactly which materials it uses and which still level it."):format(
@@ -917,10 +921,37 @@ local function Number(frame, method)
     return ok and tonumber(value) or nil
 end
 
--- Where it went: "below", "beside", "fallback".
+-- Drag a side panel to put it where you like; it stays there (per panel)
+-- until /junkmate panels reset.
+function ns.MakePanelMovable(panel)
+    if panel.jmMovable then return end
+    panel.jmMovable = true
+    panel:EnableMouse(true)
+    panel:SetMovable(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local name = self.GetName and self:GetName()
+        local point, _, relative, x, y = self:GetPoint()
+        if name and point and ns.db then
+            ns.db.panelPoints = type(ns.db.panelPoints) == "table" and ns.db.panelPoints or {}
+            ns.db.panelPoints[name] = { point, relative, x, y }
+        end
+    end)
+end
+
+-- Where it went: "below", "beside", "fallback", or "moved" (where you dragged it).
 function ns.DockPanel(panel, dock, fallback)
     panel:ClearAllPoints()
     if panel.SetClampedToScreen then pcall(panel.SetClampedToScreen, panel, true) end
+    ns.MakePanelMovable(panel)
+    local name = panel.GetName and panel:GetName()
+    local saved = name and ns.db and type(ns.db.panelPoints) == "table" and ns.db.panelPoints[name]
+    if type(saved) == "table" and saved[1] then
+        panel:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+        return "moved"
+    end
     if dock then
         local dockScale = Number(dock, "GetEffectiveScale") or 1
         local scale = Number(panel, "GetEffectiveScale") or 1
@@ -1038,9 +1069,16 @@ function ns.SendMailTo(entry)
     return true
 end
 
+-- Whether the mailbox is open: shown, and not closed since (walking away,
+-- or another window such as the bank, a vendor or the auction house).
+function ns.MailOpen()
+    local mail = MailFrame
+    return ns.mailOpen ~= false and mail ~= nil and mail.IsVisible ~= nil and mail:IsVisible() == true
+end
+
 local function UpdateMailPanel()
     local mail = MailFrame
-    if not (mail and mail.IsShown and mail:IsShown()) then
+    if not ns.MailOpen() then
         if mailPanel then mailPanel:Hide() end
         return
     end
@@ -1066,10 +1104,12 @@ local function UpdateMailPanel()
         -- on the Send Mail tab and out of combat, so a press can never land
         -- where the game would block it.
         local waited = 0
-        mailPanel:SetScript("OnUpdate", function(_, elapsed)
+        mailPanel:SetScript("OnUpdate", function(self, elapsed)
             waited = waited + elapsed
             if waited < 0.25 then return end
             waited = 0
+            -- Gone with the mailbox, even when the game doesn't say it closed.
+            if not ns.MailOpen() then self:Hide(); return end
             if ns.UpdateMailButtons then pcall(ns.UpdateMailButtons) end
         end)
     end
@@ -1734,6 +1774,11 @@ function ns.VendorPanel() return vendorPanel end
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
+    -- Another window opening means the mailbox has closed.
+    if event == "AUCTION_HOUSE_SHOW" or event == "MERCHANT_SHOW" or event == "BANKFRAME_OPENED" then
+        ns.mailOpen = false
+        if mailPanel then mailPanel:Hide() end
+    end
     if event == "AUCTION_HOUSE_SHOW" then
         -- Placed again whenever AuctionMate's window opens, closes or moves.
         for _, name in ipairs({ "AuctionMateShopping", "AuctionMateMine" }) do
@@ -1804,12 +1849,17 @@ events:SetScript("OnEvent", function(_, event)
         if window then window:Hide() end
         if tidyButton then tidyButton:Hide() end
     elseif event == "MAIL_SHOW" then
+        ns.mailOpen = true
         C_Timer.After(0.3, function() pcall(UpdateMailPanel) end)
         -- Again once AltGlance's panel has placed itself.
         C_Timer.After(1.2, function() pcall(UpdateMailPanel) end)
     elseif event == "MAIL_CLOSED" then
+        ns.mailOpen = false
         if mailPanel then mailPanel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then
+        if window and window:IsShown() and ns.bankOpen then
+            C_Timer.After(0.6, function() pcall(ns.ReplanTidy) end)
+        end
         if mailPanel and mailPanel:IsShown() then pcall(UpdateMailPanel) end
         if auctionPanel and auctionPanel:IsShown() then pcall(ns.UpdateAuctionPanel) end
         if vendorPanel and vendorPanel:IsShown() then pcall(ns.UpdateVendorPanel) end
@@ -2037,6 +2087,20 @@ do
             lastCount, sinceDrawn = #buttons, 0
             pcall(ns.ApplyTidyBorders)
         end
+    end)
+end
+
+do
+    local guard = CreateFrame("Frame")
+    local waited = 0
+    local function Open(frame) return frame ~= nil and frame.IsVisible ~= nil and frame:IsVisible() == true end
+    guard:SetScript("OnUpdate", function(_, elapsed)
+        waited = waited + elapsed
+        if waited < 0.5 then return end
+        waited = 0
+        local auction, vendor = ns.AuctionPanel and ns.AuctionPanel(), ns.VendorPanel and ns.VendorPanel()
+        if auction and auction:IsShown() and not Open(AuctionHouseFrame) then auction:Hide() end
+        if vendor and vendor:IsShown() and not Open(MerchantFrame) then vendor:Hide() end
     end)
 end
 

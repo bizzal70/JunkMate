@@ -79,6 +79,8 @@ local defaults = {
     autoPrice = true,
     -- Coloured borders on the items the tidy has a job for (Tidy.lua).
     tidyBorders = true,
+    -- The Tidy up to-do icon on the minimap (TidyTodo.lua).
+    tidyIcon = true,
     -- A banker whose only choice is the bank opens it straight away (Bank.lua).
     skipBanker = true,
 }
@@ -432,6 +434,13 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.db.bankPlan = rest == "on"
             ns.Print("The Tidy up window is " .. (ns.db.bankPlan and "on: it opens beside the bank." or "off. /junkmate tidy still shows it."))
             ns.RefreshOptions()
+        elseif rest == "icon" then
+            ns.db.tidyIcon = ns.db.tidyIcon == false
+            ns.Print("The Tidy up icon on the minimap is " .. (ns.db.tidyIcon and "on: hover it for the to-do list." or "off."))
+            pcall(ns.UpdateTidyIcon)
+            ns.RefreshOptions()
+        elseif rest == "todo" or rest == "list" then
+            pcall(ns.ToggleTidyTodo)
         elseif rest == "borders check" then
             pcall(ns.RefreshTidyBorders)
             local c = ns.TidyBorderCheck()
@@ -571,6 +580,20 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("The worn-gear warning is " .. (ns.db.durabilityWarn and ("on, below %d%%."):format(ns.db.durabilityLevel) or "off."))
         ns.RefreshOptions()
         return
+    elseif command == "forget" then
+        local rest = (msg or ""):match("^%s*%S+%s*(.-)%s*$") or ""
+        local name, problem = ns.ForgetCharacter(rest)
+        if name then
+            ns.Print(("Forgot %s: Tidy up no longer counts them or asks you to log in on them."):format(name))
+            if ns.TidyTodoChanged then ns.TidyTodoChanged(0.1) end
+        else
+            ns.Print("Nobody forgotten: " .. problem .. ". Example: /junkmate forget Bizzall")
+        end
+        return
+    elseif command == "panels" then
+        ns.db.panelPoints = nil
+        ns.Print("JunkMate's panels at the mailbox, auction house and vendor dock beside those windows again.")
+        return
     elseif command == "autoprice" then
         ns.db.autoPrice = ns.db.autoPrice == false
         ns.Print("Pricing what you put up at the auction house is " .. (ns.db.autoPrice
@@ -607,6 +630,9 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate bank - restack the open bank now (partial stacks put together, bag materials topped up)")
         ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
         ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy clear unmarks)")
+        ns.Print("/junkmate tidy icon - the Tidy up to-do icon on the minimap, on or off (tidy todo: keep the list on screen)")
+        ns.Print("/junkmate forget <name> - a character you no longer have")
+        ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
