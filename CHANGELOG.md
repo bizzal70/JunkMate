@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.29.5
+
+- **Your characters, at a glance:** instead of every character and every profession in one long line, the bank tidy says how many characters you have here and who crafts what ("Crafters: Bizzaal (Blacksmithing), Shannbizz (you: Enchanting, Tailoring)"), with Cooking and First Aid as a count ("Cooking all, First Aid 9 of 10"). Hover it for everyone, with their profession levels.
+- Shorter "For your alts" line, and the panel's text is never cut off.
+
 ## 0.29.4
 
 - The bank tidy's "What JunkMate sees" part grows to fit what it has to say (it was cut off), and the plan's group headings show in full.

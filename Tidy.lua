@@ -157,6 +157,30 @@ for bag = FIRST_BAG, LAST_BAG do BAG_IDS[#BAG_IDS + 1] = bag end
 
 local function Money(copper) return ns.MoneyText and ns.MoneyText(copper) or ns.Money(copper) end
 
+-- Cooking and First Aid: nearly everyone has them, so they're counted
+-- rather than listed per character.
+local EVERYDAY = { Cooking = true, ["First Aid"] = true }
+
+-- Every character JunkMate knows on this realm, for the hover: { name,
+-- professions text, you }, you first.
+function ns.TidyCharacters()
+    local list, myKey = {}, ns.MyCharacter()
+    for _, record in ipairs(ns.AllCharacters()) do
+        if ns.OnMyRealm(record) then
+            local names = {}
+            for _, profession in ipairs(record.professions or {}) do
+                names[#names + 1] = profession.level and profession.level > 0 and ("%s %d"):format(profession.name, profession.level) or profession.name
+            end
+            list[#list + 1] = { name = record.name, professions = #names > 0 and table.concat(names, ", ") or "no professions", you = record.key == myKey }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.you ~= b.you then return a.you end
+        return a.name < b.name
+    end)
+    return list
+end
+
 -- What JunkMate sees, in a few plain lines with advice: { text, r, g, b }.
 function ns.TidyInsights(stats, moves)
     local lines = {}
@@ -170,26 +194,46 @@ function ns.TidyInsights(stats, moves)
     local space = ("Bank: %d of %d slots used.  Bags: %d free."):format(stats.bankUsed, stats.bankSlots, free)
     if tight then Add(space, WARN[1], WARN[2], WARN[3]) else Add(space) end
     -- Who JunkMate knows here, and what it still has to learn.
-    local names, professions, elsewhere = {}, {}, 0
+    -- Your characters here, summed up by what matters for materials: who
+    -- crafts what. Cooking and First Aid (which nearly everyone has) are a
+    -- count. The full list is on the hover (ns.TidyCharacters).
+    local here, professions, elsewhere = {}, {}, 0
+    local myKey = ns.MyCharacter()
     for _, record in ipairs(ns.AllCharacters()) do
-        local here = ns.OnMyRealm(record)
-        if not here then elsewhere = elsewhere + 1 end
-        if here then
-            local list = {}
-            for _, profession in ipairs(record.professions or {}) do
-                list[#list + 1] = profession.name
-                professions[profession.name] = true
-            end
-            names[#names + 1] = record.name .. (#list > 0 and (" (" .. table.concat(list, ", ") .. ")") or " (no crafting)")
+        if ns.OnMyRealm(record) then
+            here[#here + 1] = record
+            for _, profession in ipairs(record.professions or {}) do professions[profession.name] = true end
+        else
+            elsewhere = elsewhere + 1
         end
     end
-    table.sort(names)
-    if #names <= 1 then
-        Add(("Only this character is known on this realm%s. Log in once on each of your others here, so JunkMate knows what they craft (banks and mail don't cross realms)."):format(
-            elsewhere > 0 and (" (%d more on other realms)"):format(elsewhere) or ""), WARN[1], WARN[2], WARN[3])
+    local away = elsewhere > 0 and (" (%d more on other realms)"):format(elsewhere) or ""
+    if #here <= 1 then
+        Add(("Only this character is known on this realm%s. Log in once on each of your others here, so JunkMate knows what they craft (banks and mail don't cross realms)."):format(away),
+            WARN[1], WARN[2], WARN[3])
     else
-        Add("Your characters on this realm: " .. table.concat(names, "; ") .. "." ..
-            (elsewhere > 0 and (" (%d more on other realms.)"):format(elsewhere) or ""))
+        local crafters, everyday = {}, {}
+        for _, record in ipairs(here) do
+            local crafts = {}
+            for _, profession in ipairs(record.professions or {}) do
+                if EVERYDAY[profession.name] then
+                    everyday[profession.name] = (everyday[profession.name] or 0) + 1
+                else
+                    crafts[#crafts + 1] = profession.name
+                end
+            end
+            if #crafts > 0 then
+                crafters[#crafters + 1] = ("%s (%s%s)"):format(record.name, record.key == myKey and "you: " or "", table.concat(crafts, ", "))
+            end
+        end
+        table.sort(crafters)
+        local text = ("Characters here: %d%s. "):format(#here, away)
+        text = text .. (#crafters > 0 and ("Crafters: " .. table.concat(crafters, ", ") .. ".") or "None crafts yet beyond cooking or first aid.")
+        local common = {}
+        for name, n in pairs(everyday) do common[#common + 1] = ("%s %s"):format(name, n == #here and "all" or (n .. " of " .. #here)) end
+        table.sort(common)
+        if #common > 0 then text = text .. " " .. table.concat(common, ", ") .. "." end
+        Add(text .. " |cff999999(hover for everyone)|r")
     end
     local read = ns.ProfessionsRead()
     local unread = {}
@@ -208,7 +252,7 @@ function ns.TidyInsights(stats, moves)
     local alts = {}
     for name, n in pairs(stats.alts) do alts[#alts + 1] = ("%s %d"):format(name, n) end
     table.sort(alts)
-    if #alts > 0 then Add("Materials your alts need: " .. table.concat(alts, ", ") .. ". Mail them from a mailbox (JunkMate fills the mail).") end
+    if #alts > 0 then Add("For your alts: " .. table.concat(alts, ", ") .. " (mail them; JunkMate fills the mail at a mailbox).") end
     if stats.unpriced > 0 then
         Add(("%d stack%s of materials none of your characters uses %s no auction price yet. Open the auction house once and JunkMate can judge them."):format(
             stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "has" or "have"), WARN[1], WARN[2], WARN[3])
@@ -323,7 +367,7 @@ end
 -- The window
 ----------------------------------------------------------------------------
 
-local window, rows, plan, offset, summary, goButton, info, emptyText, stats, listTop
+local window, rows, plan, offset, summary, goButton, info, emptyText, stats, listTop, infoHover
 local display = {}
 
 local function Refresh()
@@ -335,7 +379,10 @@ local function Refresh()
     info:SetText(table.concat(lines, "\n"))
     -- The "what JunkMate sees" part is as tall as its text; the plan goes
     -- under it, and the window grows to fit.
+    info:SetHeight(1000)
     local infoHeight = math.max(40, math.ceil(tonumber((info:GetStringHeight())) or 80))
+    info:SetHeight(infoHeight + 2)
+    infoHover:SetHeight(infoHeight + 2)
     listTop:ClearAllPoints()
     listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(56 + infoHeight + 8))
     window:SetHeight(56 + infoHeight + 8 + 26 + ROWS * ROW_HEIGHT + 56)
@@ -460,6 +507,24 @@ local function CreateWindow()
     info:SetJustifyH("LEFT")
     info:SetJustifyV("TOP")
     info:SetSpacing(2)
+    -- Hovering it lists every character here and their professions.
+    infoHover = CreateFrame("Frame", nil, window)
+    infoHover:SetPoint("TOPLEFT", info, "TOPLEFT")
+    infoHover:SetWidth(WIDTH - 28)
+    infoHover:SetHeight(INFO_HEIGHT)
+    infoHover:EnableMouse(true)
+    infoHover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Your characters on this realm", 1, 0.82, 0.2)
+        local list = ns.TidyCharacters()
+        for _, character in ipairs(list) do
+            GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.professions, 1, 1, 1, 0.8, 0.8, 0.8)
+        end
+        if #list == 0 then GameTooltip:AddLine("None known yet.", 0.7, 0.7, 0.7) end
+        GameTooltip:AddLine("Banks and mail don't cross realms, so only these count here.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    infoHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Everything below moves down as the text above grows (Refresh).
     listTop = CreateFrame("Frame", nil, window)
     listTop:SetSize(WIDTH, 1)

@@ -2315,9 +2315,12 @@ do
     local insight = {}
     for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end
     insight = table.concat(insight, " | ")
-    check(insight:find("Bank: 4 of 10 slots used", 1, true) and insight:find("Your characters on this realm: Bizzaal (Tailoring); Hordey (Blacksmithing); Shannizz (Alchemy). (1 more on other realms.)", 1, true)
-        and insight:find("Open the Alchemy, Tailoring window once", 1, true) == nil and insight:find("Materials your alts need: Shannizz 1", 1, true)
+    check(insight:find("Bank: 4 of 10 slots used", 1, true) and insight:find("Characters here: 3 (1 more on other realms). Crafters: Bizzaal (you: Tailoring), Hordey (Blacksmithing), Shannizz (Alchemy).", 1, true)
+        and insight:find("Open the Alchemy, Tailoring window once", 1, true) == nil and insight:find("For your alts: Shannizz 1", 1, true)
         and insight:find("To sell:", 1, true), "the window says what JunkMate sees: " .. insight)
+    local everyone = ns.TidyCharacters()
+    check(#everyone == 3 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100",
+        "hovering it lists everyone here, you first, with profession levels")
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())
     check(ns.TidyButton():IsShown() and ns.TidyButton().label:GetText() == "JunkMate: tidy (" .. #ns.CurrentTidyPlan() .. ")",
