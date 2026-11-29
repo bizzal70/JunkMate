@@ -113,6 +113,10 @@ JunkMate works in any language, apart from two things that stay English-only for
 - **Learning vendors by hovering over or targeting them.** Opening a vendor's shop still teaches JunkMate about them in any language.
 - **Offering and selling food and drink you've outgrown.** On other languages it is left alone and never sold, so nothing is lost.
 
+## Found a bug?
+
+If something goes wrong, JunkMate notes the Lua error and says so in chat once. Type `/junkmate errors` to see what it noted, or `/junkmate errors copy` to open it ready to copy (Ctrl+C), then paste it into a comment on the addon's CurseForge page or an [issue on GitHub](https://github.com/bizzal70/JunkMate/issues). Read it first: it can name items or characters. `/junkmate errors clear` empties the log.
+
 ## More from this author
 
 Other small addons for World of Warcraft: Forever, all free:

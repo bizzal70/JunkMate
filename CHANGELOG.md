@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.42.0
+
+- **Found a bug? Copy it:** when JunkMate hits a Lua error it now notes it (the last 25, repeats counted rather than repeated) and says so in chat once. `/junkmate errors` lists them, `/junkmate errors copy` opens them ready to copy into a comment on CurseForge or an issue on GitHub, and `/junkmate errors clear` empties the log. The game's own error handling is unchanged.
+
 ## 0.41.0
 
 - **Tidy up's to-do list, anywhere:** a new note icon on the minimap shows how many things Tidy up has for you to do. Hover it for the list; click it to keep the list on screen (drag it where you like). JunkMate remembers your bank each time it's open, so the list is right away from the bank too, and it **updates itself as you go**: mail an alt, sell at the auction house, log in on another character or open a profession window, and the step drops off. Switch the icon off in the options or with `/junkmate tidy icon`.
