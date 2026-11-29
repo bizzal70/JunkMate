@@ -59,7 +59,7 @@ local function Decide(item)
     if reason:find("^worth more disenchanted") then return "disenchant", reason end
     if reason == "a crafting material" then
         local text, first = ns.NeedText(item.itemID)
-        if first and first.me then return "bank", text end
+        if first and first.me then return "bank", text, nil, nil, first end
         if first and first.mailable then return "alt", text, nil, nil, first end
         if first or not text then return nil end
         -- None of your characters uses it: sell it, where it's known to fetch more.
@@ -90,7 +90,7 @@ function ns.TidyPlan()
     local bankItems = ns.ContainerItems(containers)
     for _, item in ipairs(bankItems) do item.inBank = true end
     local stats = { bankUsed = #bankItems, bankSlots = 0, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
-        disenchant = 0, alts = {}, unpriced = 0 }
+        disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0 }
     for _, bag in ipairs(containers) do
         local ok, count = pcall(C_Container.GetContainerNumSlots, bag)
         stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
@@ -108,6 +108,16 @@ function ns.TidyPlan()
         elseif group == "unpriced" then
             stats.unpriced = stats.unpriced + 1
             group = nil
+        end
+        -- What the bank holds, for the summary.
+        if item.inBank then
+            if group == "bank" and alt then
+                stats.mine[alt.profession] = (stats.mine[alt.profession] or 0) + 1
+            elseif group == "bank" then
+                stats.recipes = stats.recipes + 1
+            elseif not group and not Decide(item) then
+                stats.bankOther = stats.bankOther + 1
+            end
         end
         if group then
             local move
@@ -203,8 +213,24 @@ function ns.TidyInsights(stats, moves)
         Add(("%d stack%s of materials none of your characters uses %s no auction price yet. Open the auction house once and JunkMate can judge them."):format(
             stats.unpriced, stats.unpriced == 1 and "" or "s", stats.unpriced == 1 and "has" or "have"), WARN[1], WARN[2], WARN[3])
     end
+    -- What's in the bank, so a full bank is explained.
+    if stats.bankUsed > 0 then
+        local parts, mine = {}, {}
+        for name, n in pairs(stats.mine) do mine[#mine + 1] = ("%s %d"):format(name, n) end
+        table.sort(mine)
+        if #mine > 0 then parts[#parts + 1] = "materials your professions use (" .. table.concat(mine, ", ") .. ")" end
+        if stats.recipes > 0 then parts[#parts + 1] = ("%d recipe%s"):format(stats.recipes, stats.recipes == 1 and "" or "s") end
+        if stats.bankOther > 0 then parts[#parts + 1] = ("%d other thing%s JunkMate leaves where it is"):format(
+            stats.bankOther, stats.bankOther == 1 and "" or "s") end
+        if #parts > 0 then Add(("In your bank (%d stacks): %s."):format(stats.bankUsed, table.concat(parts, "; "))) end
+    end
     if (moves or 0) == 0 then
-        Add("Nothing to move right now: your bags and bank are in order.", GOOD[1], GOOD[2], GOOD[3])
+        if tight then
+            Add("Nothing to move right now, but space is tight, and JunkMate found nothing it's sure is worth selling or mailing. To free room: sell what you have most of, or buy a bank bag slot.",
+                WARN[1], WARN[2], WARN[3])
+        else
+            Add("Nothing to move right now: everything is where it should be.", GOOD[1], GOOD[2], GOOD[3])
+        end
     end
     return lines
 end
@@ -691,7 +717,17 @@ function ns.UpdateTidyButton(count)
         return
     end
     if not tidyButton then
-        tidyButton = Button(UIParent, "JunkMate: tidy", 150, function() SafeShow(true) end)
+        -- Solid and gold-edged, so it stands out under the bank.
+        tidyButton = CreateFrame("Button", "JunkMateTidyButton", UIParent)
+        tidyButton:SetSize(160, 24)
+        ns.Fill(tidyButton, 0.16, 0.12, 0.08, 1)
+        ns.Outline(tidyButton, 0.9)
+        local glow = tidyButton:CreateTexture(nil, "HIGHLIGHT")
+        glow:SetAllPoints()
+        glow:SetColorTexture(1, 0.82, 0.4, 0.18)
+        tidyButton.label = tidyButton:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        tidyButton.label:SetPoint("CENTER")
+        tidyButton:SetScript("OnClick", function() SafeShow(true) end)
         tidyButton:SetFrameStrata("HIGH")
         tidyButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

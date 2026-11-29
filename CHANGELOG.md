@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.29.1
+
+- **The bank tidy explains a full bank:** "In your bank (52 stacks): materials your professions use (Cooking 20, First Aid 8); 2 recipes; 10 other things JunkMate leaves where they are." And when there's nothing to move but space is tight, it says so (in orange) with what would free room, instead of "everything is in order".
+- The "JunkMate: tidy" button under the bank is solid and gold-edged, so it's easy to see.
+
 ## 0.29.0
 
 - **Knows your characters straight away when AltGlance is installed:** JunkMate now also reads what AltGlance has recorded (every character it has seen, their professions, and the materials in the recipes they've opened), so the bank tidy, the mail panel and the tooltips know who uses what without logging in on each character again.
