@@ -2386,6 +2386,12 @@ do
     AuctionMateDB = {}
     check(not ns.PricesItself(), "with AuctionMate installed, it leaves the pricing to AuctionMate")
     AuctionMateDB = nil
+    Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() return 3000 end } } }
+    check(ns.PricesItself(), "with Auctionator but not AuctionMate, JunkMate still prices it")
+    typed = nil
+    check(select(2, ns.ApplyPrice(4306, "Silk Cloth", ns.FreshAuctionPrice(4306), false, "Auctionator's price")) == 2999
+        and PRINTED[#PRINTED]:find("1c under Auctionator's price, 30s", 1, true), "falling back to Auctionator's price: " .. PRINTED[#PRINTED])
+    Auctionator = nil
     ns.UpdateAuctionPanel()
     check(ns.AuctionPanel():IsShown(), "and the panel shows beside the auction house")
     AuctionHouseFrame:Hide(); ns.UpdateAuctionPanel()

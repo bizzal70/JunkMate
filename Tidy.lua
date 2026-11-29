@@ -1091,7 +1091,7 @@ end
 
 ----------------------------------------------------------------------------
 -- Pricing what you sell, when AuctionMate isn't installed (it does this
--- when it is, and Auctionator when that is): the same rule as AuctionMate,
+-- when it is): the same rule as AuctionMate,
 -- 1 copper under the lowest listing, or the same as the lowest when that
 -- listing is yours. Never posts anything.
 ----------------------------------------------------------------------------
@@ -1105,7 +1105,9 @@ function ns.AuctionMateLoaded()
 end
 
 function ns.PricesItself()
-    return ns.db and ns.db.autoPrice ~= false and not ns.AuctionMateLoaded() and not ns.AuctionatorLoaded()
+    -- With Auctionator but not AuctionMate, JunkMate still prices the game's
+    -- own sell window, falling back to Auctionator's price (ns.AuctionPrice).
+    return ns.db and ns.db.autoPrice ~= false and not ns.AuctionMateLoaded()
 end
 
 -- The price to post at, given the lowest listing (copper each).
@@ -1179,7 +1181,8 @@ function ns.PriceWhenPlaced(entry)
         if pending ~= mine or mine.done then return end
         mine.done = true
         local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(entry.itemID)
-        ns.ApplyPrice(entry.itemID, entry.name, each, false, "the lowest at JunkMate's last read")
+        ns.ApplyPrice(entry.itemID, entry.name, each, false,
+            ns.AuctionatorLoaded() and "Auctionator's price" or "the lowest at JunkMate's last read")
     end)
 end
 

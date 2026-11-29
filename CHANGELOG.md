@@ -1,8 +1,12 @@
 # JunkMate
 
+## 0.33.1
+
+- With Auctionator installed (and not AuctionMate), JunkMate prices what you sell too, falling back to Auctionator's price when the game's look-up gives none.
+
 ## 0.33.0
 
-- **JunkMate prices what you sell when AuctionMate isn't installed:** after Sell on the "to sell here" panel puts an item in the auction house's sell slot, JunkMate sets the buyout 1 copper under the lowest listing (the same as the lowest when that one is yours), from the game's live look-up, or else from the lowest at JunkMate's last read. Chat always says the price and why ("Priced Copper Modulator at 19s 94c each (1c under the lowest listing, 19s 95c)"), and warns when a vendor would pay more; if the window won't take the price, chat gives it to type in. With AuctionMate (or Auctionator) installed, they do the pricing instead. It never posts anything.
+- **JunkMate prices what you sell when AuctionMate isn't installed:** after Sell on the "to sell here" panel puts an item in the auction house's sell slot, JunkMate sets the buyout 1 copper under the lowest listing (the same as the lowest when that one is yours), from the game's live look-up, or else from the lowest at JunkMate's last read. Chat always says the price and why ("Priced Copper Modulator at 19s 94c each (1c under the lowest listing, 19s 95c)"), and warns when a vendor would pay more; if the window won't take the price, chat gives it to type in. With AuctionMate installed, AuctionMate does the pricing instead. With Auctionator (and no AuctionMate), JunkMate still prices it, falling back to Auctionator's price when the game's look-up gives none. It never posts anything.
 
 ## 0.32.1
 
