@@ -77,10 +77,13 @@ local function Decide(item)
     end
     if reason:find("^worth more disenchanted") then return "disenchant", reason end
     if reason == "a crafting material" then
-        local text, first = ns.NeedText(item.itemID)
+        local text, first, unsure = ns.NeedText(item.itemID)
         if first and first.me then return "bank", text, nil, nil, first end
         if first and first.mailable then return "alt", text, nil, nil, first end
         if first or not text then return nil end
+        -- Not sure yet whether a character of yours uses it: kept, and the
+        -- to-do list says how JunkMate can find out.
+        if unsure then return "unsure", text end
         -- None of your characters uses it: sell it, where it's known to fetch more.
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
@@ -139,6 +142,10 @@ function ns.TidyPlan()
             stats.alts[alt.name] = (stats.alts[alt.name] or 0) + 1
         elseif group == "unpriced" then
             stats.unpriced = stats.unpriced + 1
+            group = nil
+        elseif group == "unsure" then
+            stats.unsure = stats.unsure or {}
+            stats.unsure[#stats.unsure + 1] = named
             group = nil
         end
         -- What the bank holds, for the summary.
@@ -346,11 +353,22 @@ function ns.TidySummary(stats, moves)
     if stats.disenchant > 0 then
         Todo(("Disenchant %d%s."):format(stats.disenchant, Which(names.disenchant, inBank.disenchant)), nil, "disenchant")
     end
-    local read, unread = ns.ProfessionsRead(), {}
-    for name in pairs(professions) do if not read[name] and not EVERYDAY[name] then unread[#unread + 1] = name end end
-    table.sort(unread)
-    if #unread > 0 then
-        Todo(("Open the %s window once, so JunkMate learns exactly which materials it uses."):format(table.concat(unread, ", ")), WARN)
+    -- What JunkMate doesn't know yet, as things to do, naming who.
+    local gaps = ns.KnowledgeGaps()
+    local function Names(list)
+        if #list <= 1 then return list[1] or "" end
+        return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+    end
+    if stats.unsure and #stats.unsure > 0 then
+        Todo(("Kept for now: %s. JunkMate doesn't know yet whether your characters use %s; the steps below tell it."):format(
+            ns.ItemNames(stats.unsure, 4), #stats.unsure == 1 and "it" or "them"), WARN)
+    end
+    if #gaps.stale > 0 then
+        Todo(("Log in once on %s, so JunkMate sees their professions (it now counts Mining, for smelting)."):format(Names(gaps.stale)), WARN)
+    end
+    for _, entry in ipairs(gaps.unread) do
+        Todo(("Open the %s window once on %s, so JunkMate learns exactly which materials it uses and which still level it."):format(
+            entry.profession, Names(entry.names)), WARN)
     end
     if stats.unpriced > 0 then
         Todo(("Open the auction house once: %d stack%s of unused materials need%s a price."):format(

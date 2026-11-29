@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.39.0
+
+- **Learns levelling from your own game:** when a character opens a profession window, JunkMate notes which of their known recipes aren't grey yet; the materials of those count as "still levels with it" for that character, ahead of JunkMate's built-in levelling guide. The tooltip says "Shannizz still levels Alchemy with it".
+- **Never sells what it isn't sure about:** a material JunkMate knows nothing about (no recipe seen, not in its guide, like some Forever-only items) is kept while a crafter's profession window hasn't been read, and the to-do list names it: "Kept for now: Pyrite, Shiny Seashell...".
+- **The to-do list says who to fix it on:** "Open the Alchemy window once on Shannizz", and "Log in once on Bizzy and Tank, so JunkMate sees their professions (it now counts Mining)". Ore is kept until it knows who mines.
+- Characters recorded before Mining counted take it from AltGlance when it has seen them, so there's nothing to do for those.
+
 ## 0.38.0
 
 - **Your alts' levelling comes before the auction house:** the tidy now knows which materials each profession needs while levelling (cloth for tailoring and first aid, leather and hides, ore for mining's smelting, bars, stone and gems for blacksmithing and engineering, herbs for alchemy, enchanting dusts, essences and shards), and up to what skill. If one of your characters on this realm and side is still below that skill, the material is kept for them (to mail, or to bank for yourself) instead of being suggested for the auction house or a vendor, even before they know a recipe that uses it. The tooltip says so: "Shannizz needs it to level Mining (skill 80, useful until 115)". Once their skill is past it, it's free to sell.

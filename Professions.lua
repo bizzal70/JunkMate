@@ -209,6 +209,8 @@ function ns.RecordCharacter()
             record.professions = list
         end
     end
+    -- 2: Mining counts (smelting). Older records are missing it.
+    record.profVersion = 2
     record.seen = time()
     db.chars[key] = record
 end
@@ -237,6 +239,21 @@ function ns.LearnReagents()
     if not profession or readThisSession[profession] then return end
     readThisSession[profession] = true
     db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
+    -- What still levels this character in this profession: the materials of
+    -- the recipes they know that aren't grey yet. Read from the game, so it
+    -- beats JunkMate's own levelling guide for them.
+    local myKey = ns.MyCharacter()
+    local me = myKey and type(db.chars) == "table" and db.chars[myKey]
+    local levels
+    if me then
+        me.levelling = type(me.levelling) == "table" and me.levelling or {}
+        levels = {}
+        me.levelling[profession] = levels
+    end
+    local function Levels(itemID)
+        itemID = Number(itemID)
+        if levels and itemID then levels[itemID] = true end
+    end
     local function Note(itemID)
         itemID = Number(itemID)
         if not itemID then return end
@@ -258,10 +275,18 @@ function ns.LearnReagents()
                         return
                     end
                     local okSchematic, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
+                    local stillLevels = false
+                    if api.GetRecipeInfo then
+                        local okInfo, info = pcall(api.GetRecipeInfo, recipeID)
+                        -- Known, and not grey (relativeDifficulty 3 is grey).
+                        stillLevels = okInfo and type(info) == "table" and info.learned == true
+                            and Number(info.relativeDifficulty) ~= nil and info.relativeDifficulty ~= 3
+                    end
                     if okSchematic and type(schematic) == "table" then
                         for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
                             for _, reagent in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
                                 Note(reagent.itemID)
+                                if stillLevels then Levels(reagent.itemID) end
                             end
                         end
                     end
@@ -276,11 +301,18 @@ function ns.LearnReagents()
     if GetNumTradeSkills and GetTradeSkillNumReagents and GetTradeSkillReagentItemLink then
         local ok, count = pcall(GetNumTradeSkills)
         for index = 1, ok and Number(count) or 0 do
+            local stillLevels = false
+            if GetTradeSkillInfo then
+                local okInfo, _, kind = pcall(GetTradeSkillInfo, index)
+                stillLevels = okInfo and Text(kind) ~= nil and kind ~= "trivial" and kind ~= "header" and kind ~= "subheader"
+            end
             local okReagents, reagents = pcall(GetTradeSkillNumReagents, index)
             for reagent = 1, okReagents and Number(reagents) or 0 do
                 local okLink, link = pcall(GetTradeSkillReagentItemLink, index, reagent)
                 link = okLink and Text(link)
-                Note(link and tonumber(link:match("item:(%d+)")))
+                local itemID = link and tonumber(link:match("item:(%d+)"))
+                Note(itemID)
+                if stillLevels then Levels(itemID) end
             end
         end
     end
@@ -302,14 +334,41 @@ end
 function ns.AllCharacters()
     local list, seen = {}, {}
     local db = ns.db
+    local alt = AltGlanceData()
+    local altChars = alt and type(alt.chars) == "table" and alt.chars or {}
+    local function AltProfessions(record)
+        local professions = {}
+        for _, profession in ipairs(type(record.professions) == "table" and record.professions or {}) do
+            if Text(profession.name) and not GATHER_NAMES[profession.name] then
+                professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
+            end
+        end
+        return professions
+    end
     for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
         if record.name then
             seen[key] = true
+            local professions, stale = record.professions or {}, false
+            -- Recorded before Mining counted: AltGlance's record fills it in
+            -- if it has one; else it's out of date until they log in.
+            if (record.profVersion or 0) < 2 then
+                local fromAlt = type(altChars[key]) == "table" and altChars[key]
+                if fromAlt and type(fromAlt.professions) == "table" then
+                    local merged, have = {}, {}
+                    for _, profession in ipairs(professions) do merged[#merged + 1] = profession; have[profession.name] = true end
+                    for _, profession in ipairs(AltProfessions(fromAlt)) do
+                        if not have[profession.name] then merged[#merged + 1] = profession end
+                    end
+                    professions = merged
+                else
+                    stale = true
+                end
+            end
             list[#list + 1] = { key = key, name = record.name, fullName = record.fullName, realm = record.realm,
-                server = record.server or ServerOf(key), faction = record.faction, professions = record.professions or {} }
+                server = record.server or ServerOf(key), faction = record.faction, professions = professions,
+                levelling = type(record.levelling) == "table" and record.levelling or nil, stale = stale }
         end
     end
-    local alt = AltGlanceData()
     for altKey, record in pairs(alt and type(alt.chars) == "table" and alt.chars or {}) do
         local name, realm = Text(record.name), Text(record.realm)
         local server = ServerOf(altKey)
@@ -395,6 +454,7 @@ function ns.WhoNeeds(itemID)
     local list = {}
     local using = ns.ProfessionsUsing(itemID)
     if not using then return list end
+    local caps = LEVELLING[itemID] or {}
     local myKey = ns.MyCharacter()
     local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
     for _, record in ipairs(ns.AllCharacters()) do
@@ -402,13 +462,26 @@ function ns.WhoNeeds(itemID)
         if ns.OnMySide(record) then
             for _, profession in ipairs(record.professions or {}) do
                 local use = using[profession.name]
-                -- Levelling: only while their skill is below where it stops helping.
                 local level = Number(profession.level) or 0
-                local needs = use == true or (type(use) == "number" and level < use)
+                -- The levelling guide: needed below the skill where it stops
+                -- helping (the top materials always: crafting at the top).
+                local cap = caps[profession.name]
+                local byGuide = cap ~= nil and (level < cap or cap >= 300)
+                -- What the game showed for this character: their recipes
+                -- that aren't grey yet.
+                local read = record.levelling and type(record.levelling[profession.name]) == "table" and record.levelling[profession.name]
+                local now = read and read[itemID] == true
+                local needs
+                if read then
+                    needs = now or byGuide
+                else
+                    needs = use == true and cap == nil or byGuide
+                end
                 if needs then
                     list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
                         mailable = key ~= myKey and (not faction or not record.faction or record.faction == faction),
-                        levelling = use ~= true, level = level, upTo = type(use) == "number" and use or nil }
+                        levelsNow = now or nil, levelling = (not now and use ~= true and byGuide and cap < 300) or nil, level = level,
+                        upTo = cap }
                     break
                 end
             end
@@ -421,6 +494,36 @@ function ns.WhoNeeds(itemID)
     return list
 end
 
+-- What JunkMate doesn't know yet, and who can fix it, on this realm and
+-- side: { unread = { { profession, names = { ... } } }, stale = { names } }.
+-- unread: a crafting profession whose window nobody has opened, with who has
+-- it; stale: characters whose professions were recorded before Mining
+-- counted (log in on them once).
+local NOT_READ_NEEDED = { Cooking = true, ["First Aid"] = true, Mining = true }
+function ns.KnowledgeGaps()
+    local read = ns.ProfessionsRead()
+    local unread, byProfession, stale = {}, {}, {}
+    for _, record in ipairs(ns.AllCharacters()) do
+        if ns.OnMySide(record) then
+            if record.stale then stale[#stale + 1] = record.name end
+            for _, profession in ipairs(record.professions or {}) do
+                local name = profession.name
+                if not read[name] and not NOT_READ_NEEDED[name] then
+                    if not byProfession[name] then
+                        byProfession[name] = { profession = name, names = {} }
+                        unread[#unread + 1] = byProfession[name]
+                    end
+                    table.insert(byProfession[name].names, record.name)
+                end
+            end
+        end
+    end
+    table.sort(unread, function(a, b) return a.profession < b.profession end)
+    for _, entry in ipairs(unread) do table.sort(entry.names) end
+    table.sort(stale)
+    return { unread = unread, stale = stale }
+end
+
 -- "your Tailoring uses it", "Shannizz needs it (Tailoring)", or "none of
 -- your characters uses it", for the tooltip and the bank tidy.
 function ns.NeedText(itemID)
@@ -430,10 +533,30 @@ function ns.NeedText(itemID)
         -- Only said once this character's own professions are known: never
         -- call something unused on a guess.
         local myKey = ns.MyCharacter()
+        local mine = false
         for _, record in ipairs(ns.AllCharacters()) do
-            if record.key == myKey then return "none of your characters uses it", nil end
+            if record.key == myKey then mine = true end
         end
-        return nil
+        if not mine then return nil end
+        -- Not sure yet: nothing at all is known about what uses it while a
+        -- crafter's window is unread, or it's ore while someone's
+        -- professions haven't been seen since Mining counted.
+        local gaps = ns.KnowledgeGaps()
+        if not ns.ProfessionsUsing(itemID) and (#gaps.unread > 0 or #gaps.stale > 0) then
+            return "JunkMate doesn't know yet whether your professions use it", nil, true
+        end
+        if (LEVELLING[itemID] or {}).Mining and #gaps.stale > 0 then
+            return "kept until JunkMate has seen whether your characters mine", nil, true
+        end
+        return "none of your characters uses it", nil
+    end
+    if first.me and first.levelsNow then
+        return ("your %s still levels with it (a recipe that isn't grey yet)"):format(first.profession), first
+    end
+    if first.levelsNow then
+        local text = ("%s still levels %s with it"):format(first.name, first.profession)
+        if who[2] then text = text .. (" and %d more"):format(#who - 1) end
+        return text, first
     end
     if first.me then
         if first.levelling then return ("your %s needs it to level up (skill %d, useful until %d)"):format(first.profession, first.level, first.upTo), first end

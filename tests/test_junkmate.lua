@@ -2239,6 +2239,7 @@ do
         ["Other-Faraway"] = { name = "Faraway", realm = "Other", faction = "Alliance", professions = { { name = "Blacksmithing", level = 50 } } },
     }
     ns.db.reagentUse = { [2592] = { Tailoring = true }, [3355] = { Alchemy = true }, [2770] = { Blacksmithing = true } }
+    for _, record in pairs(ns.db.chars) do record.profVersion = 2 end
     ns.db.sellMarked, ns.db.keep = nil, {}
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
     check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
@@ -2250,6 +2251,25 @@ do
     check(ns.NeedText(2771) == "Shannizz needs it to level Mining (skill 80, useful until 115)", "an alt's mining levels on ore (smelting): " .. tostring(ns.NeedText(2771)))
     ns.db.chars["Forever-Shannizz"].professions[2] = nil
     check(ns.NeedText(14256) == nil or ns.NeedText(14256):find("Tailoring"), "felcloth for a tailor")
+    -- What the game showed (recipes that aren't grey) beats the guide.
+    ns.db.chars[(ns.MyCharacter())].levelling = { Tailoring = { [2589] = true } }
+    check(ns.NeedText(2589) == "your Tailoring still levels with it (a recipe that isn't grey yet)",
+        "linen a recipe of yours still levels with, past the guide's skill: " .. tostring(ns.NeedText(2589)))
+    ns.db.chars[(ns.MyCharacter())].levelling = nil
+    -- Not sure: knows nothing about it, and a crafter's window is unread.
+    ITEMS[90001] = { name = "Pyrite", q = 1, stack = 20, price = 5, class = 7, sub = 11 }
+    ns.db.chars["Forever-Shannizz"].professions[2] = { name = "Engineering", level = 10 }
+    local text, first, unsure = ns.NeedText(90001)
+    check(unsure and not first and text:find("doesn't know yet", 1, true), "an item it knows nothing about, with a window unread: not sure, so kept")
+    local gaps = ns.KnowledgeGaps()
+    check(#gaps.unread == 1 and gaps.unread[1].profession == "Engineering" and gaps.unread[1].names[1] == "Shannizz",
+        "and it knows whose window to open")
+    ns.db.chars["Forever-Shannizz"].professions[2] = nil
+    -- Older records (before Mining counted): stale until logged in.
+    ns.db.chars["Forever-Shannizz"].profVersion = nil
+    ns.db.chars[(ns.MyCharacter())].profVersion = 2
+    check(#ns.KnowledgeGaps().stale == 1 and select(3, ns.NeedText(2771)) == true, "a character not seen since Mining counted: ore is kept, not sold")
+    ns.db.chars["Forever-Shannizz"].profVersion = 2
     check(#ns.WhoNeeds(2770) == 0, "alts of the other faction, or on another realm, don't count at all (nothing crosses them in Forever)")
     check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
     local savedMe = ns.db.chars[(ns.MyCharacter())]
