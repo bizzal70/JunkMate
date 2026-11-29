@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.36.0
+
+- **The tidy works on your bags too, anywhere:** at the auction house and at vendors, JunkMate's "to sell here" panels now list what's in your bags that the tidy says to sell there (what fetches clearly more at the auction house; junk and unused materials a vendor should have), not only what the bank tidy took out of the bank. Hover a vendor row for why. **Keep** on the vendor panel puts the item on your keep list, so it's never suggested again.
+- **Opening clams fixed:** the game here only opens things on a click, so JunkMate's opening by itself did nothing. Now a line on screen says "Click to open Big-mouth Clam and 3 more" whenever there's something to open; a click opens it (and the rest by themselves where the game allows, else one per click), taking what's inside. Drag the line to move it; right-click hides it until there's something new; `/junkmate open banner` switches it off. `/junkmate open` opens one at once too.
+- **Chat names what was sold, and why:** "Sold as the tidy suggested: Silk Cloth x8, Copper Ore x3 (1s 20c). Sold outgrown or unusable: Tough Jerky x4 (40c)." instead of just a count.
+
 ## 0.35.0
 
 - **Straight to your bank:** talking to a banker opens the bank at once, without the "I would like to check my deposit box" step. A banker with anything else to offer (a quest, another choice) shows the chat as usual, and holding Shift always does. `/junkmate banker` switches it off or on.

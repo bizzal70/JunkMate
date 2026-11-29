@@ -1108,7 +1108,7 @@ do
     check(#ticks == 1, "a vendor visit sells the extras after the junk")
     for _ = 1, 10 do if not ticks[1].cancelled then ticks[1].fn(ticks[1]) end end
     check(table.concat(USED, " ") == "0:1 0:3", "outgrown food and gear this class can't use are sold, nothing else: " .. table.concat(USED, " "))
-    check(PRINTED[#PRINTED]:find("Also sold 2 outgrown or unusable items for 1s 26c.", 1, true) ~= nil, "and it says so: " .. PRINTED[#PRINTED])
+    check(PRINTED[#PRINTED]:find("Sold outgrown or unusable: Tough Jerky x3, Mail Chest (1s 26c).", 1, true) ~= nil, "and it says so: " .. PRINTED[#PRINTED])
     Fire("MERCHANT_CLOSED")
 
     ns.db.sellExtras = false
@@ -1395,6 +1395,22 @@ do
     Tick()
     check(#USED == 1 and PRINTED[#PRINTED]:find("Stopped: at a vendor or the bank.", 1, true), "opening a vendor part way stops it: " .. PRINTED[#PRINTED])
     ns.merchantOpen = false
+
+    -- Where the game ignores an addon opening things by itself (Forever):
+    -- JunkMate notices, says so, and the on-screen line opens one per click.
+    Bags(); USED = {}; ticks = {}
+    NOW = NOW + 100
+    ns.OpenContainers(false)
+    local opener = ticks[#ticks]
+    for _ = 1, 5 do if not opener.cancelled then opener.fn(opener) end end
+    check(ns.openNeedsClick and #USED == 1 and PRINTED[#PRINTED]:find("only opens things like clams on a click", 1, true),
+        "when the game ignores the opening, JunkMate says it needs a click: " .. PRINTED[#PRINTED])
+    ns.UpdateOpenBanner()
+    check(JunkMateOpenNotice:IsShown() and JunkMateOpenNotice.text:GetText():find("Click to open Small Barnacled Clam and 2 more", 1, true),
+        "and the open line shows: " .. tostring(JunkMateOpenNotice.text:GetText()))
+    USED = {}
+    check(ns.OpenFromClick() and #USED == 1, "a click on it opens one")
+    ns.openNeedsClick = false
 
     -- Locked boxes are left alone; full bags can't take what's inside.
     Bags(); USED = {}; ticks = {}
@@ -2354,6 +2370,10 @@ do
         "Tidy now moves each ticked line, and not the one left out: " .. used)
     check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
     check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    check(ns.ItemNames({ { "Silk Cloth", 5 }, { "Copper Ore", 1 }, { "Silk Cloth", 3 } }) == "Silk Cloth x8, Copper Ore",
+        "chat names what was sold, same items added together")
+    check(ns.ItemNames({ { "A" }, { "B" }, { "C" } }, 2) == "A, B and 1 more", "and a long list ends with how many more")
+
     -- Straight to the bank: a banker with only the bank to offer opens it.
     do
         local picked
@@ -2399,7 +2419,8 @@ do
         ns.merchantOpen = false
         check(ns.SellVendorEntry(list[1]) == 0, "and nothing once the vendor is closed")
         ns.KeepVendorEntry(list[1])
-        check(ns.db.toVendor[4306] == nil and #(ns.VendorToSell()) == 0, "Keep takes it off the list")
+        check(ns.db.toVendor[4306] == nil and #(ns.VendorToSell()) == 0 and ns.db.keep[4306], "Keep takes it off the list, onto the keep list")
+        ns.db.keep[4306] = nil
         ns.db.toVendor = { [4306] = true }
         C_Item.GetItemCount = function() return 0 end
         ns.VendorToSell()

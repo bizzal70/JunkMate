@@ -434,7 +434,17 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.RestackCommand()
         return
     elseif command == "open" then
-        ns.OpenContainers(true)
+        local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
+        if rest == "banner" then
+            ns.db.openBanner = ns.db.openBanner == false
+            ns.Print("The line to open clams and the like is " .. (ns.db.openBanner and "on." or "off. /junkmate open still opens them."))
+            pcall(ns.UpdateOpenBanner)
+        elseif rest == "reset" then
+            ns.ResetOpenBanner()
+            ns.Print("The open line is back in its place near the top of the screen.")
+        else
+            ns.OpenContainers(true)
+        end
         return
     elseif command == "greys" or command == "grays" then
         ns.GreysCommand()
@@ -555,7 +565,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate room - offer the cheapest thing to destroy to free a slot, even for loot worth less (room reset puts the window back)")
         ns.Print("/junkmate greys - offer to destroy every grey item at once")
         ns.Print("/junkmate restack - put partial stacks together")
-        ns.Print("/junkmate open - open clams and other things that open")
+        ns.Print("/junkmate open - open clams and other things that open (open banner: the click-to-open line on or off; open reset puts it back)")
         ns.Print("/junkmate repairer - the nearest repairer you've used, with a map pin")
         ns.Print("/junkmate vendor - the nearest vendor you've used, with a map pin")
         ns.Print("/junkmate learn - learn your target as a vendor, and say why if not")

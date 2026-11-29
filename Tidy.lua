@@ -148,6 +148,23 @@ function ns.TidyPlan()
     return rows, stats
 end
 
+-- The tidy's judgement of what's in your bags right now, anywhere (not
+-- only at the bank): itemID -> { group, why }. The auction house and vendor
+-- panels list what it says to sell there, as well as what the bank tidy set
+-- aside.
+function ns.BagPlan()
+    local plan = {}
+    local ok, survey = pcall(ns.Survey, true)
+    if not ok or type(survey) ~= "table" then return plan end
+    for _, item in pairs(survey.bySlot or {}) do
+        if not item.inBank and not plan[item.itemID] then
+            local okDecide, group, why = pcall(Decide, item)
+            if okDecide and group then plan[item.itemID] = { group = group, why = why } end
+        end
+    end
+    return plan
+end
+
 local function FreeSlots(bags)
     local free = 0
     if not (C_Container and C_Container.GetContainerNumFreeSlots) then return 0 end
@@ -1091,16 +1108,19 @@ local auctionPanel, auctionLines = nil, {}
 -- forgotten.
 function ns.AuctionToSell()
     local db = ns.db
-    local wanted = db and type(db.toAuction) == "table" and db.toAuction
-    if not wanted or not next(wanted) then return {} end
+    if not db then return {} end
+    local wanted = type(db.toAuction) == "table" and db.toAuction or {}
+    local bagPlan = ns.BagPlan()
     local byID, list = {}, {}
     for _, item in ipairs(ns.BagItems()) do
-        if wanted[item.itemID] and not item.locked then
+        local judged = bagPlan[item.itemID]
+        if (wanted[item.itemID] or (judged and judged.group == "auction")) and not item.locked then
             local entry = byID[item.itemID]
             if not entry then
                 local facts = ns.ItemFacts(item.itemID)
                 entry = { itemID = item.itemID, name = facts and facts.name or ("item " .. item.itemID), count = 0,
-                    each = ns.AuctionPrice and ns.AuctionPrice(item.itemID), bag = item.bag, slot = item.slot, icon = item.icon }
+                    each = ns.AuctionPrice and ns.AuctionPrice(item.itemID), bag = item.bag, slot = item.slot, icon = item.icon,
+                    why = judged and judged.why }
                 byID[item.itemID] = entry
                 list[#list + 1] = entry
             end
@@ -1309,7 +1329,7 @@ function ns.UpdateAuctionPanel()
         hint:SetWidth(310)
         hint:SetJustifyH("LEFT")
         hint:SetTextColor(0.8, 0.8, 0.8)
-        hint:SetText("Set aside by the bank tidy. Sell puts it in the sell slot; you post it.")
+        hint:SetText("What JunkMate's tidy says fetches more here. Sell puts it in the sell slot; you post it.")
         auctionPanel.hint = hint
     end
     -- Docked to AuctionMate's window when it's open (under it, or beside it
@@ -1379,15 +1399,17 @@ function ns.VendorToSell()
     local db = ns.db
     if not db then return {}, 0 end
     local byID, list = {}, {}
+    local bagPlan = ns.BagPlan()
     for _, item in ipairs(ns.BagItems()) do
-        if not item.locked and ForVendor(item.itemID) then
+        local judged = bagPlan[item.itemID]
+        if not item.locked and (ForVendor(item.itemID) or (judged and judged.group == "vendor")) then
             local each = ns.SellPrice and ns.SellPrice(item.itemID) or 0
             if type(each) == "number" and each > 0 then
                 local entry = byID[item.itemID]
                 if not entry then
                     local facts = ns.ItemFacts(item.itemID)
                     entry = { itemID = item.itemID, name = facts and facts.name or ("item " .. item.itemID), count = 0,
-                        value = 0, each = each, icon = item.icon, stacks = {} }
+                        value = 0, each = each, icon = item.icon, stacks = {}, why = judged and judged.why }
                     byID[item.itemID] = entry
                     list[#list + 1] = entry
                 end
@@ -1442,11 +1464,11 @@ function ns.SellAllForVendor()
     local queue = {}
     for _, entry in ipairs((ns.VendorToSell())) do
         for _, stack in ipairs(entry.stacks) do
-            if #queue < MAX_SELL_ALL then queue[#queue + 1] = { itemID = entry.itemID, bag = stack.bag, slot = stack.slot, each = entry.each, count = stack.count } end
+            if #queue < MAX_SELL_ALL then queue[#queue + 1] = { itemID = entry.itemID, name = entry.name, bag = stack.bag, slot = stack.slot, each = entry.each, count = stack.count } end
         end
     end
     if #queue == 0 then return 0 end
-    local index, sold, earned = 0, 0, 0
+    local index, sold, earned, names = 0, 0, 0, {}
     sellAllTicker = C_Timer.NewTicker(0.2, function(ticker)
         index = index + 1
         local stack = queue[index]
@@ -1454,8 +1476,8 @@ function ns.SellAllForVendor()
             ticker:Cancel()
             sellAllTicker = nil
             if sold > 0 then
-                ns.Print(("Sold %d stack%s for %s. Changed your mind? They're on the vendor's Buyback tab."):format(
-                    sold, sold == 1 and "" or "s", ns.Money(earned)))
+                ns.Print(("Sold as the tidy suggested: %s (%s). Changed your mind? They're on the vendor's Buyback tab."):format(
+                    ns.ItemNames(names), ns.Money(earned)))
             end
             pcall(ns.UpdateVendorPanel)
             return
@@ -1464,6 +1486,7 @@ function ns.SellAllForVendor()
         if type(info) == "table" and info.itemID == stack.itemID and not info.isLocked then
             C_Container.UseContainerItem(stack.bag, stack.slot)
             sold, earned = sold + 1, earned + stack.each * stack.count
+            names[#names + 1] = { stack.name, stack.count }
         end
     end)
     return #queue
@@ -1474,8 +1497,11 @@ local function KeepEntry(entry)
     local db = ns.db
     if type(db.toVendor) == "table" then db.toVendor[entry.itemID] = nil end
     if type(db.sellMarked) == "table" then db.sellMarked[entry.itemID] = nil end
+    -- On the keep list, so the tidy never suggests selling it again.
+    db.keep = type(db.keep) == "table" and db.keep or {}
+    db.keep[entry.itemID] = true
     if ns.InvalidateSurvey then ns.InvalidateSurvey() end
-    ns.Print(("JunkMate will keep %s: it's off the list to sell."):format(entry.name))
+    ns.Print(("JunkMate will keep %s: it's on your keep list now (/junkmate keep shows the list)."):format(entry.name))
     pcall(ns.UpdateVendorPanel)
 end
 ns.KeepVendorEntry = KeepEntry
@@ -1511,7 +1537,7 @@ function ns.UpdateVendorPanel()
         vendorPanel.hint:SetWidth(310)
         vendorPanel.hint:SetJustifyH("LEFT")
         vendorPanel.hint:SetTextColor(0.8, 0.8, 0.8)
-        vendorPanel.hint:SetText("The bank tidy said to sell these. Sell sells one; Keep takes it off the list. Anything sold is on the Buyback tab.")
+        vendorPanel.hint:SetText("JunkMate's tidy says to sell these. Sell sells one; Keep keeps it for good. Anything sold is on the Buyback tab.")
         vendorPanel.footer = vendorPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         vendorPanel.footer:SetWidth(200)
         vendorPanel.footer:SetJustifyH("LEFT")
@@ -1563,7 +1589,7 @@ function ns.UpdateVendorPanel()
             line.keep:SetPoint("RIGHT")
             line.sell = SmallButton(line, "Sell", 50, function()
                 if line.entry and SellEntry(line.entry) > 0 then
-                    ns.Print(("Sold %s x%d for %s."):format(line.entry.name, line.entry.count, ns.Money(line.entry.value)))
+                    ns.Print(("Sold as the tidy suggested: %s x%d (%s)."):format(line.entry.name, line.entry.count, ns.Money(line.entry.value)))
                 end
             end)
             line.sell:SetPoint("RIGHT", line.keep, "LEFT", -4, 0)
@@ -1573,7 +1599,8 @@ function ns.UpdateVendorPanel()
                 if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, self.entry.itemID)
                 else GameTooltip:AddLine(self.entry.name) end
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine(("JunkMate: the bank tidy said to sell it (%s for all %d)."):format(ns.Money(self.entry.value), self.entry.count), 1, 0.82, 0.35, true)
+                GameTooltip:AddLine(("JunkMate: sell it (%s for all %d)."):format(ns.Money(self.entry.value), self.entry.count), 1, 0.82, 0.35, true)
+                if self.entry.why then GameTooltip:AddLine("Why: " .. self.entry.why, 0.85, 0.85, 0.85, true) end
                 GameTooltip:Show()
             end)
             line:SetScript("OnLeave", function() GameTooltip:Hide() end)

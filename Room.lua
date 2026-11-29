@@ -618,6 +618,27 @@ local MAX_EXTRA_SALES = 12
 local EXTRA_SELL_INTERVAL = 0.2
 local extraTicker
 
+-- Names and counts for chat: "Silk Cloth x8, Linen Cloth x5 and 2 more".
+-- names: a list of { name, count }, same items added together.
+function ns.ItemNames(names, most)
+    most = most or 6
+    local order, byName = {}, {}
+    for _, entry in ipairs(names) do
+        local name = entry[1] or "?"
+        if not byName[name] then byName[name] = 0; order[#order + 1] = name end
+        byName[name] = byName[name] + (entry[2] or 1)
+    end
+    local parts = {}
+    for index, name in ipairs(order) do
+        if index > most then
+            parts[#parts] = parts[#parts] .. (" and %d more"):format(#order - most)
+            break
+        end
+        parts[#parts + 1] = byName[name] > 1 and ("%s x%d"):format(name, byName[name]) or name
+    end
+    return table.concat(parts, ", ")
+end
+
 -- Whether JunkMate is selling extras at the vendor right now.
 function ns.SellingExtras() return extraTicker ~= nil end
 
@@ -631,7 +652,9 @@ function ns.SellExtras()
         if sells and #list < MAX_EXTRA_SALES then list[#list + 1] = item end
     end
     if #list == 0 then return end
-    local index, sold, earned = 0, 0, 0
+    local index, sold = 0, 0
+    -- What was sold, by why: the tidy's picks, and outgrown or unusable things.
+    local tidy, extra = { names = {}, value = 0 }, { names = {}, value = 0 }
     extraTicker = C_Timer.NewTicker(EXTRA_SELL_INTERVAL, function(ticker)
         index = index + 1
         local item = list[index]
@@ -639,8 +662,15 @@ function ns.SellExtras()
             ticker:Cancel()
             extraTicker = nil
             if sold > 0 and ns.db.report then
-                ns.Print(("Also sold %d outgrown or unusable item%s for %s. Changed your mind? They're on the vendor's Buyback tab.")
-                    :format(sold, sold == 1 and "" or "s", ns.Money(earned)))
+                local parts = {}
+                if #tidy.names > 0 then
+                    parts[#parts + 1] = ("Sold as the tidy suggested: %s (%s)."):format(ns.ItemNames(tidy.names), ns.Money(tidy.value))
+                end
+                if #extra.names > 0 then
+                    parts[#parts + 1] = ("Sold outgrown or unusable: %s (%s)."):format(ns.ItemNames(extra.names), ns.Money(extra.value))
+                end
+                parts[#parts + 1] = "Changed your mind? They're on the vendor's Buyback tab."
+                ns.Print(table.concat(parts, " "))
             end
             return
         end
@@ -648,7 +678,10 @@ function ns.SellExtras()
         local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
         if type(info) == "table" and info.itemID == item.itemID and (info.stackCount or 1) == item.count and not info.isLocked then
             C_Container.UseContainerItem(item.bag, item.slot)
-            sold, earned = sold + 1, earned + item.value
+            sold = sold + 1
+            local into = item.marked and tidy or extra
+            into.names[#into.names + 1] = { item.facts and item.facts.name or ("item " .. item.itemID), item.count or 1 }
+            into.value = into.value + (item.value or 0)
         end
     end)
 end
