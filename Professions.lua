@@ -32,22 +32,44 @@ local BY_KIND = {
     [8] = { "Cooking" }, [9] = { "Alchemy", "Inscription" }, [12] = { "Enchanting" }, [16] = { "Inscription" },
 }
 
--- "Realm-Name", name and realm of the character playing now.
+-- The server number in a character's GUID ("Player-6928-01D85467"):
+-- characters on the same realm share it.
+local function ServerOf(key)
+    return type(key) == "string" and key:match("^Player%-(%d+)%-") or nil
+end
+ns.ServerOf = ServerOf
+
+-- The character playing now: key (their GUID, like AltGlance's; else
+-- "Realm-Name"), name, realm name (nil when the game gives an empty one,
+-- which Forever sometimes does) and server number.
 function ns.MyCharacter()
     local name = Text(UnitName and UnitName("player"))
-    local realm = Text(GetRealmName and GetRealmName())
-    if not (name and realm) then return nil end
-    return realm .. "-" .. name, name, realm
+    if not name then return nil end
+    local guid = UnitGUID and Text(UnitGUID("player"))
+    local okRealm, realm = pcall(GetRealmName or function() end)
+    realm = okRealm and Text(realm) or nil
+    local key = guid or (realm and (realm .. "-" .. name))
+    if not key then return nil end
+    return key, name, realm, ServerOf(guid)
+end
+
+-- Whether a known character is on the realm you're playing on: by server
+-- number when both have one, else by realm name.
+function ns.OnMyRealm(record)
+    local _, _, realm, server = ns.MyCharacter()
+    local theirs = record.server or ServerOf(record.key)
+    if server and theirs then return server == theirs end
+    return realm ~= nil and record.realm == realm
 end
 
 function ns.RecordCharacter()
     local db = ns.db
     if not db then return end
-    local key, name, realm = ns.MyCharacter()
+    local key, name, realm, server = ns.MyCharacter()
     if not key then return end
     db.chars = type(db.chars) == "table" and db.chars or {}
     local record = db.chars[key] or {}
-    record.name, record.realm = name, realm
+    record.name, record.realm, record.server = name, realm or record.realm, server or record.server
     record.faction = Text(UnitFactionGroup and UnitFactionGroup("player")) or record.faction
     if GetProfessions and GetProfessionInfo then
         local ok, a, b, c, d, e = pcall(GetProfessions)
@@ -158,17 +180,18 @@ function ns.AllCharacters()
     local list, seen = {}, {}
     local db = ns.db
     for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
-        if record.name and record.realm then
+        if record.name then
             seen[key] = true
-            list[#list + 1] = { key = key, name = record.name, realm = record.realm, faction = record.faction,
-                professions = record.professions or {} }
+            list[#list + 1] = { key = key, name = record.name, realm = record.realm, server = record.server or ServerOf(key),
+                faction = record.faction, professions = record.professions or {} }
         end
     end
     local alt = AltGlanceData()
-    for _, record in pairs(alt and type(alt.chars) == "table" and alt.chars or {}) do
+    for altKey, record in pairs(alt and type(alt.chars) == "table" and alt.chars or {}) do
         local name, realm = Text(record.name), Text(record.realm)
-        local key = realm and name and (realm .. "-" .. name)
-        if key and not seen[key] then
+        local server = ServerOf(altKey)
+        local key = server and altKey or (realm and name and (realm .. "-" .. name))
+        if key and name and not seen[key] then
             seen[key] = true
             local professions = {}
             for _, profession in ipairs(type(record.professions) == "table" and record.professions or {}) do
@@ -176,7 +199,7 @@ function ns.AllCharacters()
                     professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
                 end
             end
-            list[#list + 1] = { key = key, name = name, realm = realm, faction = Text(record.faction), professions = professions }
+            list[#list + 1] = { key = key, name = name, realm = realm, server = server, faction = Text(record.faction), professions = professions }
         end
     end
     return list
@@ -245,11 +268,11 @@ function ns.WhoNeeds(itemID)
     local list = {}
     local using = ns.ProfessionsUsing(itemID)
     if not using then return list end
-    local myKey, _, realm = ns.MyCharacter()
+    local myKey = ns.MyCharacter()
     local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
     for _, record in ipairs(ns.AllCharacters()) do
         local key = record.key
-        if record.realm == realm then
+        if ns.OnMyRealm(record) then
             for _, profession in ipairs(record.professions or {}) do
                 if using[profession.name] then
                     list[#list + 1] = { name = record.name, profession = profession.name, me = key == myKey,
@@ -272,7 +295,12 @@ function ns.NeedText(itemID)
     local who = ns.WhoNeeds(itemID)
     local first = who[1]
     if not first then
-        if #ns.AllCharacters() > 0 then return "none of your characters uses it", nil end
+        -- Only said once this character's own professions are known: never
+        -- call something unused on a guess.
+        local myKey = ns.MyCharacter()
+        for _, record in ipairs(ns.AllCharacters()) do
+            if record.key == myKey then return "none of your characters uses it", nil end
+        end
         return nil
     end
     if first.me then return ("your %s uses it"):format(first.profession), first end

@@ -2217,7 +2217,7 @@ do
         return bag
     end
     ns.db.chars = {
-        ["Forever-Bizzaal"] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 100 } } },
+        [(ns.MyCharacter())] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 100 } } },
         ["Forever-Shannizz"] = { name = "Shannizz", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 50 } } },
         ["Forever-Hordey"] = { name = "Hordey", realm = "Forever", faction = "Horde", professions = { { name = "Blacksmithing", level = 50 } } },
         ["Other-Faraway"] = { name = "Faraway", realm = "Other", faction = "Alliance", professions = { { name = "Blacksmithing", level = 50 } } },
@@ -2229,6 +2229,10 @@ do
     check(ns.NeedText(4306) == "your Tailoring uses it", "cloth no recipe has been read for yet: the kind of material stands in")
     check(#ns.WhoNeeds(2770) == 1 and ns.WhoNeeds(2770)[1].mailable == false, "an alt of the other faction needs it but can't be mailed; another realm's doesn't count")
     check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
+    local savedMe = ns.db.chars[(ns.MyCharacter())]
+    ns.db.chars[(ns.MyCharacter())] = nil
+    check(ns.NeedText(2589) == nil, "but not before this character's own professions are known: no guessing it's unused")
+    ns.db.chars[(ns.MyCharacter())] = savedMe
 
     -- The plan.
     local store, now = ns.AuctionStore(), time()
@@ -2252,6 +2256,31 @@ do
     check(not by[2770], "materials only an alt you can't mail uses stay where they are")
     check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
 
+    -- Forever sometimes gives an empty realm name: characters are still
+    -- recorded and matched, by the server number in their GUID.
+    do
+        local savedChars, savedGUID = ns.db.chars, UnitGUID
+        ns.db.chars = {}
+        GetRealmName = function() return "" end
+        UnitGUID = function(unit) if unit == "player" then return "Player-6928-0000AAAA" end end
+        SKILLS = { [197] = 75 }
+        ns.RecordCharacter()
+        local me = ns.db.chars["Player-6928-0000AAAA"]
+        check(me and me.name == "Bizzaal" and me.server == "6928", "with an empty realm name, the character is still recorded (by its GUID)")
+        AltGlanceDB = { chars = {
+            ["Player-6928-0000BBBB"] = { name = "Sameserver", realm = "CAMWOW US1 Realm 10 RP", faction = "Alliance", professions = { { name = "Alchemy" } } },
+            ["Player-6927-0000CCCC"] = { name = "Otherserver", realm = "CAMWOW US1 Realm 9 RP PvP", faction = "Horde", professions = {} },
+        } }
+        local here, away = 0, 0
+        for _, record in ipairs(ns.AllCharacters()) do
+            if ns.OnMyRealm(record) then here = here + 1 else away = away + 1 end
+        end
+        check(here == 2 and away == 1, "and characters on the same server count as this realm, whatever its name: " .. here .. "/" .. away)
+        check(ns.NeedText(3355) == "Sameserver needs it (Alchemy)", "so an alt on the same server is found: " .. tostring(ns.NeedText(3355)))
+        AltGlanceDB, ns.db.chars, UnitGUID = nil, savedChars, savedGUID
+        GetRealmName = function() return "Forever" end
+        SKILLS = {}
+    end
     -- AltGlance's records count too: its characters and its recipes.
     AltGlanceDB = {
         chars = { ["Player-1"] = { name = "Leatherina", realm = "Forever", faction = "Alliance",

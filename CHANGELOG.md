@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.29.2
+
+- **Fixed: JunkMate never remembered your characters.** Forever sometimes reports an empty realm name, and JunkMate then didn't record the character at all, and couldn't tell which realm you were on (so every other character counted as "on other realms"). It now knows characters and realms the way AltGlance does, by the server number every character carries, so your characters on the same realm are found whatever the game says the realm is called.
+- **Safer:** JunkMate only says "none of your characters uses it" (and suggests selling materials) once it knows this character's own professions. Before, not knowing them, it could suggest selling cooking meat a cook needs.
+
 ## 0.29.1
 
 - **The bank tidy explains a full bank:** "In your bank (52 stacks): materials your professions use (Cooking 20, First Aid 8); 2 recipes; 10 other things JunkMate leaves where they are." And when there's nothing to move but space is tight, it says so (in orange) with what would free room, instead of "everything is in order".

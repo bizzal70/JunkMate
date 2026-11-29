@@ -170,11 +170,11 @@ function ns.TidyInsights(stats, moves)
     local space = ("Bank: %d of %d slots used.  Bags: %d free."):format(stats.bankUsed, stats.bankSlots, free)
     if tight then Add(space, WARN[1], WARN[2], WARN[3]) else Add(space) end
     -- Who JunkMate knows here, and what it still has to learn.
-    local _, _, realm = ns.MyCharacter()
     local names, professions, elsewhere = {}, {}, 0
     for _, record in ipairs(ns.AllCharacters()) do
-        if record.realm ~= realm then elsewhere = elsewhere + 1 end
-        if record.realm == realm then
+        local here = ns.OnMyRealm(record)
+        if not here then elsewhere = elsewhere + 1 end
+        if here then
             local list = {}
             for _, profession in ipairs(record.professions or {}) do
                 list[#list + 1] = profession.name
