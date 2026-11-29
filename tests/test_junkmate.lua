@@ -2354,6 +2354,36 @@ do
         "Tidy now moves each ticked line, and not the one left out: " .. used)
     check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
     check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    -- The vendor half: what the tidy said to sell at a vendor is listed there.
+    do
+        local realMarked = ns.db.sellMarked
+        ns.db.sellMarked = nil
+        ns.db.toVendor = { [4306] = true }
+        BAGS[0] = Bag({ Item(4306, 5), Item(4306, 3) }, 16)
+        local realCount = C_Item.GetItemCount
+        C_Item.GetItemCount = function(_, bank) return bank and 10 or 8 end
+        local list, inBank = ns.VendorToSell()
+        check(#list == 1 and list[1].count == 8 and #list[1].stacks == 2 and list[1].value > 0,
+            "at a vendor, what the tidy said to sell there is listed, with its worth")
+        check(inBank == 1, "and it says when some of it is still in the bank")
+        local used = {}
+        local realUse = C_Container.UseContainerItem
+        C_Container.UseContainerItem = function(bag, slot) used[#used + 1] = bag .. ":" .. slot end
+        ns.merchantOpen = true
+        check(ns.SellVendorEntry(list[1]) == 2 and #used == 2, "Sell sells every stack of it")
+        ns.merchantOpen = false
+        check(ns.SellVendorEntry(list[1]) == 0, "and nothing once the vendor is closed")
+        ns.KeepVendorEntry(list[1])
+        check(ns.db.toVendor[4306] == nil and #(ns.VendorToSell()) == 0, "Keep takes it off the list")
+        ns.db.toVendor = { [4306] = true }
+        C_Item.GetItemCount = function() return 0 end
+        ns.VendorToSell()
+        check(ns.db.toVendor[4306] == nil, "once it's sold (in neither the bags nor the bank), it's forgotten")
+        C_Item.GetItemCount, C_Container.UseContainerItem = realCount, realUse
+        BAGS[0] = Bag({}, 16)
+        ns.db.sellMarked = realMarked
+    end
+
     -- The auction house half: what was taken out to sell there is remembered.
     ns.db.toAuction = ns.db.toAuction or {}
     ns.db.toAuction[4306] = true

@@ -618,6 +618,9 @@ local MAX_EXTRA_SALES = 12
 local EXTRA_SELL_INTERVAL = 0.2
 local extraTicker
 
+-- Whether JunkMate is selling extras at the vendor right now.
+function ns.SellingExtras() return extraTicker ~= nil end
+
 function ns.SellExtras()
     if extraTicker or not (ns.db and ns.merchantOpen) then return end
     local list = {}

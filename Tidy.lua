@@ -350,6 +350,11 @@ function ns.RunTidy(rows, onDone)
                 db.sellMarked[row.item.itemID] = true
                 done.marked = done.marked + 1
             end
+            -- Remembered for the vendor (ns.UpdateVendorPanel).
+            if row.group == "vendor" then
+                db.toVendor = type(db.toVendor) == "table" and db.toVendor or {}
+                db.toVendor[row.item.itemID] = true
+            end
             -- Remembered for the auction house (ns.UpdateAuctionPanel).
             if row.group == "auction" then
                 db.toAuction = type(db.toAuction) == "table" and db.toAuction or {}
@@ -370,7 +375,7 @@ function ns.RunTidy(rows, onDone)
         for name in pairs(done.alts) do alts[#alts + 1] = name end
         table.sort(alts)
         local text = #said > 0 and ("Bank tidy: " .. table.concat(said, ", ") .. ".") or "Bank tidy: nothing was moved."
-        if #alts > 0 then text = text .. " Mail " .. table.concat(alts, ", ") .. " their materials from a mailbox: JunkMate fills the mail for you." end
+        if #alts > 0 then text = text .. " Mail " .. table.concat(alts, ", ") .. " their materials from a mailbox: press Send on JunkMate's panel there." end
         if done.full then text = text .. " " .. done.full end
         ns.Print(text)
         if onDone then pcall(onDone, text) end
@@ -1349,6 +1354,243 @@ function ns.UpdateAuctionPanel()
 end
 function ns.AuctionPanel() return auctionPanel end
 
+----------------------------------------------------------------------------
+-- At a vendor: what the bank tidy said to sell there, if it's still in
+-- your bags (JunkMate's own selling leaves some: Shift held, selling junk
+-- or extras switched off, or more than the 12 the Buyback tab can hold)
+----------------------------------------------------------------------------
+
+local vendorPanel, vendorLines = nil, {}
+local VENDOR_ROWS, MAX_SELL_ALL = 10, 12
+local sellAllTicker
+
+-- Whether the bank tidy said to sell this at a vendor.
+local function ForVendor(itemID)
+    local db = ns.db
+    return (type(db.toVendor) == "table" and db.toVendor[itemID])
+        or (type(db.sellMarked) == "table" and db.sellMarked[itemID]) or false
+end
+
+-- What's in your bags that the bank tidy said to sell at a vendor: a list
+-- of { itemID, name, count, value (copper, all of them), stacks = { {bag,
+-- slot, count} } }, and how many more of them are still in the bank.
+-- What's gone from the bags and the bank (sold) is forgotten.
+function ns.VendorToSell()
+    local db = ns.db
+    if not db then return {}, 0 end
+    local byID, list = {}, {}
+    for _, item in ipairs(ns.BagItems()) do
+        if not item.locked and ForVendor(item.itemID) then
+            local each = ns.SellPrice and ns.SellPrice(item.itemID) or 0
+            if type(each) == "number" and each > 0 then
+                local entry = byID[item.itemID]
+                if not entry then
+                    local facts = ns.ItemFacts(item.itemID)
+                    entry = { itemID = item.itemID, name = facts and facts.name or ("item " .. item.itemID), count = 0,
+                        value = 0, each = each, icon = item.icon, stacks = {} }
+                    byID[item.itemID] = entry
+                    list[#list + 1] = entry
+                end
+                entry.count = entry.count + (item.count or 1)
+                entry.value = entry.value + each * (item.count or 1)
+                entry.stacks[#entry.stacks + 1] = { bag = item.bag, slot = item.slot, count = item.count or 1 }
+            end
+        end
+    end
+    -- In the bank still, or gone (sold): only the bank tidy's own list is
+    -- forgotten; "marked to sell" stays, so it's sold whenever you get more.
+    local inBank = 0
+    if C_Item and C_Item.GetItemCount then
+        local seen = {}
+        for _, set in ipairs({ db.toVendor, db.sellMarked }) do
+            for itemID in pairs(type(set) == "table" and set or {}) do
+                if not seen[itemID] then
+                    seen[itemID] = true
+                    local okAll, all = pcall(C_Item.GetItemCount, itemID, true)
+                    local okBags, bags = pcall(C_Item.GetItemCount, itemID, false)
+                    all, bags = okAll and tonumber(all) or nil, okBags and tonumber(bags) or 0
+                    if all == 0 and type(db.toVendor) == "table" then db.toVendor[itemID] = nil end
+                    if all and all > bags then inBank = inBank + 1 end
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.value > b.value end)
+    return list, inBank
+end
+
+-- Sells one item's stacks (a click at the vendor, as if each were
+-- right-clicked); how many stacks.
+local function SellEntry(entry)
+    if not ns.merchantOpen then return 0 end
+    local sold = 0
+    for _, stack in ipairs(entry.stacks) do
+        local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
+        if type(info) == "table" and info.itemID == entry.itemID and not info.isLocked then
+            C_Container.UseContainerItem(stack.bag, stack.slot)
+            sold = sold + 1
+        end
+    end
+    return sold
+end
+ns.SellVendorEntry = SellEntry
+
+-- Sells everything on the list, a stack at a time, up to the 12 the
+-- Buyback tab holds, so any of it can still be bought back.
+function ns.SellAllForVendor()
+    if sellAllTicker or not ns.merchantOpen then return 0 end
+    local queue = {}
+    for _, entry in ipairs((ns.VendorToSell())) do
+        for _, stack in ipairs(entry.stacks) do
+            if #queue < MAX_SELL_ALL then queue[#queue + 1] = { itemID = entry.itemID, bag = stack.bag, slot = stack.slot, each = entry.each, count = stack.count } end
+        end
+    end
+    if #queue == 0 then return 0 end
+    local index, sold, earned = 0, 0, 0
+    sellAllTicker = C_Timer.NewTicker(0.2, function(ticker)
+        index = index + 1
+        local stack = queue[index]
+        if not stack or not ns.merchantOpen then
+            ticker:Cancel()
+            sellAllTicker = nil
+            if sold > 0 then
+                ns.Print(("Sold %d stack%s for %s. Changed your mind? They're on the vendor's Buyback tab."):format(
+                    sold, sold == 1 and "" or "s", ns.Money(earned)))
+            end
+            pcall(ns.UpdateVendorPanel)
+            return
+        end
+        local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
+        if type(info) == "table" and info.itemID == stack.itemID and not info.isLocked then
+            C_Container.UseContainerItem(stack.bag, stack.slot)
+            sold, earned = sold + 1, earned + stack.each * stack.count
+        end
+    end)
+    return #queue
+end
+
+-- Takes an item off the list for good: it's kept, and not sold.
+local function KeepEntry(entry)
+    local db = ns.db
+    if type(db.toVendor) == "table" then db.toVendor[entry.itemID] = nil end
+    if type(db.sellMarked) == "table" then db.sellMarked[entry.itemID] = nil end
+    if ns.InvalidateSurvey then ns.InvalidateSurvey() end
+    ns.Print(("JunkMate will keep %s: it's off the list to sell."):format(entry.name))
+    pcall(ns.UpdateVendorPanel)
+end
+ns.KeepVendorEntry = KeepEntry
+
+local function SmallButton(parent, text, width, onClick)
+    local button = Button(parent, text, width, onClick)
+    button:SetHeight(20)
+    button.label:SetFontObject("GameFontHighlightSmall")
+    return button
+end
+
+function ns.UpdateVendorPanel()
+    local merchant = MerchantFrame
+    if not (ns.merchantOpen and merchant and merchant.IsShown and merchant:IsShown()) then
+        if vendorPanel then vendorPanel:Hide() end
+        return
+    end
+    local list, inBank = ns.VendorToSell()
+    if #list == 0 and inBank == 0 then
+        if vendorPanel then vendorPanel:Hide() end
+        return
+    end
+    if not vendorPanel then
+        vendorPanel = CreateFrame("Frame", "JunkMateVendorHelp", UIParent)
+        vendorPanel:SetFrameStrata("HIGH")
+        ns.Fill(vendorPanel, 0.08, 0.08, 0.09, 0.97)
+        ns.Outline(vendorPanel, 0.55)
+        local title = vendorPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        title:SetPoint("TOPLEFT", 10, -8)
+        title:SetText("JunkMate: to sell here")
+        vendorPanel.hint = vendorPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        vendorPanel.hint:SetPoint("TOPLEFT", 10, -26)
+        vendorPanel.hint:SetWidth(310)
+        vendorPanel.hint:SetJustifyH("LEFT")
+        vendorPanel.hint:SetTextColor(0.8, 0.8, 0.8)
+        vendorPanel.hint:SetText("The bank tidy said to sell these. Sell sells one; Keep takes it off the list. Anything sold is on the Buyback tab.")
+        vendorPanel.footer = vendorPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        vendorPanel.footer:SetWidth(200)
+        vendorPanel.footer:SetJustifyH("LEFT")
+        vendorPanel.footer:SetTextColor(1, 0.82, 0.35)
+        vendorPanel.sellAll = Button(vendorPanel, "Sell all", 90, function() ns.SellAllForVendor() end)
+        vendorPanel.sellAll:SetPoint("BOTTOMRIGHT", -10, 8)
+        vendorPanel.sellAll:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine("Sell all")
+            GameTooltip:AddLine(("Sells everything listed, up to %d stacks a visit: the Buyback tab holds %d, so any of it can be bought back."):format(MAX_SELL_ALL, MAX_SELL_ALL), 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        vendorPanel.sellAll:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    local shown = math.min(#list, VENDOR_ROWS)
+    local hintHeight = math.max(12, math.ceil(tonumber((vendorPanel.hint:GetStringHeight())) or 12))
+    local top = 26 + hintHeight + 8
+    local total = 0
+    for _, entry in ipairs(list) do total = total + entry.value end
+    local notes = {}
+    if #list > VENDOR_ROWS then notes[#notes + 1] = ("%d more after these."):format(#list - VENDOR_ROWS) end
+    if inBank > 0 then
+        notes[#notes + 1] = ("%d %s still in your bank: take %s out next time you're there."):format(inBank,
+            inBank == 1 and "item is" or "items are", inBank == 1 and "it" or "them")
+    end
+    if #list > 0 then table.insert(notes, 1, ("All of it: about %s."):format(ns.Money(total))) end
+    vendorPanel.footer:SetText(table.concat(notes, " "))
+    local footerHeight = math.max(20, math.ceil(tonumber((vendorPanel.footer:GetStringHeight())) or 12))
+    vendorPanel:SetSize(330, top + shown * 24 + 8 + footerHeight + 10)
+    vendorPanel.footer:ClearAllPoints()
+    vendorPanel.footer:SetPoint("TOPLEFT", vendorPanel, "TOPLEFT", 10, -(top + shown * 24 + 8))
+    if #list > 0 then vendorPanel.sellAll:Show() else vendorPanel.sellAll:Hide() end
+    ns.DockPanel(vendorPanel, nil, merchant)
+    for i = 1, shown do
+        local entry, line = list[i], vendorLines[i]
+        if not line then
+            line = CreateFrame("Frame", nil, vendorPanel)
+            line:SetSize(310, 22)
+            line:EnableMouse(true)
+            line.icon = line:CreateTexture(nil, "ARTWORK")
+            line.icon:SetSize(18, 18)
+            line.icon:SetPoint("LEFT", 0, 0)
+            line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            line.text:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
+            line.text:SetPoint("RIGHT", -104, 0)
+            line.text:SetJustifyH("LEFT")
+            line.text:SetWordWrap(false)
+            line.keep = SmallButton(line, "Keep", 46, function() if line.entry then KeepEntry(line.entry) end end)
+            line.keep:SetPoint("RIGHT")
+            line.sell = SmallButton(line, "Sell", 50, function()
+                if line.entry and SellEntry(line.entry) > 0 then
+                    ns.Print(("Sold %s x%d for %s."):format(line.entry.name, line.entry.count, ns.Money(line.entry.value)))
+                end
+            end)
+            line.sell:SetPoint("RIGHT", line.keep, "LEFT", -4, 0)
+            line:SetScript("OnEnter", function(self)
+                if not self.entry then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, self.entry.itemID)
+                else GameTooltip:AddLine(self.entry.name) end
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(("JunkMate: the bank tidy said to sell it (%s for all %d)."):format(ns.Money(self.entry.value), self.entry.count), 1, 0.82, 0.35, true)
+                GameTooltip:Show()
+            end)
+            line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            vendorLines[i] = line
+        end
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", vendorPanel, "TOPLEFT", 10, -top - (i - 1) * 24)
+        line.entry = entry
+        line.icon:SetTexture(entry.icon or 134400)
+        line.text:SetText(("%s  x%d  |cffbbbbbb%s|r"):format(entry.name, entry.count, ns.Money(entry.value)))
+        line:Show()
+    end
+    for i = shown + 1, #vendorLines do vendorLines[i]:Hide() end
+    vendorPanel:Show()
+end
+function ns.VendorPanel() return vendorPanel end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
@@ -1359,6 +1601,29 @@ events:SetScript("OnEvent", function(_, event)
         return
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if auctionPanel then auctionPanel:Hide() end
+        return
+    elseif event == "MERCHANT_SHOW" then
+        -- Once JunkMate's own selling at the vendor has finished (it starts
+        -- a second in), so the list is only what's left; at once with
+        -- Shift held, when JunkMate sells nothing.
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            C_Timer.After(0.2, function() pcall(ns.UpdateVendorPanel) end)
+            return
+        end
+        local tries = 0
+        local function WhenSold()
+            tries = tries + 1
+            if not ns.merchantOpen then return end
+            if ns.SellingExtras and ns.SellingExtras() and tries < 20 then
+                C_Timer.After(0.5, WhenSold)
+                return
+            end
+            pcall(ns.UpdateVendorPanel)
+        end
+        C_Timer.After(1.4, WhenSold)
+        return
+    elseif event == "MERCHANT_CLOSED" then
+        if vendorPanel then vendorPanel:Hide() end
         return
     end
     if event == "BANKFRAME_OPENED" then
@@ -1396,9 +1661,10 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "BAG_UPDATE_DELAYED" then
         if mailPanel and mailPanel:IsShown() then pcall(UpdateMailPanel) end
         if auctionPanel and auctionPanel:IsShown() then pcall(ns.UpdateAuctionPanel) end
+        if vendorPanel and vendorPanel:IsShown() then pcall(ns.UpdateVendorPanel) end
     end
 end)
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BAG_UPDATE_DELAYED",
-        "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
+        "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
     pcall(events.RegisterEvent, events, event)
 end
