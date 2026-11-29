@@ -2261,8 +2261,12 @@ do
     do
         local savedChars, savedGUID = ns.db.chars, UnitGUID
         ns.db.chars = {}
-        GetRealmName = function() return "" end
         UnitGUID = function(unit) if unit == "player" then return "Player-6928-0000AAAA" end end
+        GetRealmName = function() return "CAMWOW US1 Realm 10 RP" end
+        local named = ns.AuctionStore()
+        GetRealmName = function() return "" end
+        check(ns.AuctionStore() == named and ns.RealmName() == "CAMWOW US1 Realm 10 RP",
+            "an empty realm name keeps using the name last seen for this server, so prices stay in one place")
         SKILLS = { [197] = 75 }
         ns.RecordCharacter()
         local me = ns.db.chars["Player-6928-0000AAAA"]

@@ -154,6 +154,38 @@ function ns.CloseWithPadB(window, keys)
 end
 
 -- 12345 copper -> "1g 23s 45c"
+-- This realm's name, worked out the same way in all the author's addons
+-- (AltGlance's way, which holds up on Forever): the game's GetRealmName,
+-- or, when Forever gives an empty one, the name last seen for this server
+-- (the number in the character's GUID), from `memory`, JunkMate's or
+-- AltGlance's records; "Realm <number>" if none has seen it yet.
+local function RealmName(memory)
+    local guid = UnitGUID and UnitGUID("player")
+    local server = type(guid) == "string" and guid:match("^Player%-(%d+)%-") or nil
+    local ok, name = pcall(GetRealmName or function() end)
+    if ok and type(name) == "string" and name ~= "" and not (issecretvalue and issecretvalue(name)) then
+        if server and type(memory) == "table" then memory[server] = name end
+        return name
+    end
+    if not server then return "?" end
+    if type(memory) == "table" and memory[server] then return memory[server] end
+    local junk = type(JunkMateDB) == "table" and type(JunkMateDB.realmNames) == "table" and JunkMateDB.realmNames[server]
+    if type(junk) == "string" then return junk end
+    local alts = type(AltGlanceDB) == "table" and type(AltGlanceDB.chars) == "table" and AltGlanceDB.chars or {}
+    for key, record in pairs(alts) do
+        if type(key) == "string" and key:match("^Player%-(%d+)%-") == server and type(record) == "table"
+                and type(record.realm) == "string" and record.realm ~= "" then
+            return record.realm
+        end
+    end
+    return "Realm " .. server
+end
+function ns.RealmName()
+    if not ns.db then return RealmName(nil) end
+    ns.db.realmNames = type(ns.db.realmNames) == "table" and ns.db.realmNames or {}
+    return RealmName(ns.db.realmNames)
+end
+
 function ns.Money(copper)
     copper = math.floor(copper + 0.5)
     local gold = math.floor(copper / 10000)

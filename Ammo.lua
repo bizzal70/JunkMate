@@ -37,10 +37,12 @@ local function Instant(itemID)
     if ok then return Number(classID), Number(subclassID) end
 end
 
+-- This character, as Professions.lua knows them (by GUID).
 local function CharacterKey()
+    local key = ns.MyCharacter and ns.MyCharacter()
+    if key then return key end
     local name = UnitName and UnitName("player")
-    local realm = GetRealmName and GetRealmName()
-    return tostring(Usable(name) and name or "?") .. "-" .. tostring(Usable(realm) and realm or "?")
+    return tostring(Usable(name) and name or "?") .. "-" .. ns.RealmName()
 end
 
 -- The kind of ammo your ranged weapon shoots (2 arrows, 3 bullets), or nil

@@ -47,9 +47,8 @@ end
 -- house): { prices = { [itemID] = copper each }, seen = { [itemID] = time },
 -- lastScan = time }.
 function ns.AuctionStore()
-    local realm = GetRealmName and GetRealmName() or nil
     local faction = UnitFactionGroup and UnitFactionGroup("player") or nil
-    local key = tostring(Usable(realm) and realm or "?") .. "-" .. tostring(Usable(faction) and faction or "?")
+    local key = ns.RealmName() .. "-" .. tostring(Usable(faction) and faction or "?")
     ns.db.auction = type(ns.db.auction) == "table" and ns.db.auction or {}
     local store = ns.db.auction[key]
     if type(store) ~= "table" then

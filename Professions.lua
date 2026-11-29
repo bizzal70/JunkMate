@@ -48,6 +48,11 @@ function ns.MyCharacter()
     local guid = UnitGUID and Text(UnitGUID("player"))
     local okRealm, realm = pcall(GetRealmName or function() end)
     realm = okRealm and Text(realm) or nil
+    -- An empty realm name: the one remembered for this server (Core.lua).
+    if not realm and ns.RealmName then
+        local remembered = ns.RealmName()
+        if remembered ~= "?" and not remembered:find("^Realm %d+$") then realm = remembered end
+    end
     local key = guid or (realm and (realm .. "-" .. name))
     if not key then return nil end
     return key, name, realm, ServerOf(guid)

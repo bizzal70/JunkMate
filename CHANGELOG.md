@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.29.3
+
+- **Auction prices stay together when Forever forgets the realm's name:** JunkMate keeps prices per realm, and on the odd login where the game gives an empty realm name it used to start a second, empty price list. It now uses the name last seen for that server, the same rule as AltGlance (and now AuctionMate and SwiftQuest), so all of them read the same prices.
+
 ## 0.29.2
 
 - **Fixed: JunkMate never remembered your characters.** Forever sometimes reports an empty realm name, and JunkMate then didn't record the character at all, and couldn't tell which realm you were on (so every other character counted as "on other realms"). It now knows characters and realms the way AltGlance does, by the server number every character carries, so your characters on the same realm are found whatever the game says the realm is called.
