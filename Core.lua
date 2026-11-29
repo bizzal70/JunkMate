@@ -74,6 +74,9 @@ local defaults = {
     -- At the bank: plan where things should be, between bags and bank, and
     -- show it to be done with one button (Tidy.lua).
     bankPlan = true,
+    -- Price what you put up for sale (1c under the lowest) when AuctionMate
+    -- isn't installed to do it (Tidy.lua).
+    autoPrice = true,
 }
 
 -- Once, for a new install: what JunkMate does by itself, and where to change it.

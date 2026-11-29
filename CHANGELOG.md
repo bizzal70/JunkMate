@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.33.0
+
+- **JunkMate prices what you sell when AuctionMate isn't installed:** after Sell on the "to sell here" panel puts an item in the auction house's sell slot, JunkMate sets the buyout 1 copper under the lowest listing (the same as the lowest when that one is yours), from the game's live look-up, or else from the lowest at JunkMate's last read. Chat always says the price and why ("Priced Copper Modulator at 19s 94c each (1c under the lowest listing, 19s 95c)"), and warns when a vendor would pay more; if the window won't take the price, chat gives it to type in. With AuctionMate (or Auctionator) installed, they do the pricing instead. It never posts anything.
+
 ## 0.32.1
 
 - **Safer mail panel:** its Send buttons are greyed out until you're on the Send Mail tab (and during combat), with a line saying what to do, so a press can never land where the game would block it. JunkMate never types into the game's mail window.

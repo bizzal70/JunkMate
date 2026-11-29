@@ -2365,6 +2365,27 @@ do
     rawset(AuctionHouseFrame, "SetPostItem", function(_, location) posted = location end)
     ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
     check(ns.PutInSellSlot(forSale[1]) == "slot" and posted and posted.bag == 0 and posted.slot == 1, "Sell puts it into the sell slot")
+    -- Without AuctionMate, JunkMate prices it: 1c under the game's live lowest.
+    local typed
+    AuctionHouseFrame.CommoditiesSellFrame = CreateFrame("Frame"); AuctionHouseFrame.CommoditiesSellFrame:Show()
+    AuctionHouseFrame.CommoditiesSellFrame.PriceInput = { SetAmount = function(_, copper) typed = copper end }
+    local realAH = C_AuctionHouse
+    C_AuctionHouse = {
+        GetNumCommoditySearchResults = function() return 2 end,
+        GetCommoditySearchResultInfo = function(_, i) return ({ { unitPrice = 2000 }, { unitPrice = 1995, containsOwnerItem = false } })[i] end,
+    }
+    AFTERS = {}
+    check(ns.PricesItself(), "(no AuctionMate here: JunkMate prices)")
+    ns.PutInSellSlot(forSale[1])
+    Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 4306)
+    local pending = AFTERS; AFTERS = {}
+    for _, fn in ipairs(pending) do fn() end
+    check(typed == 1994 and PRINTED[#PRINTED]:find("Priced Silk Cloth at 19s 94c each (1c under the lowest listing, 19s 95c)", 1, true),
+        "without AuctionMate, JunkMate prices it 1c under the live lowest and says so: " .. PRINTED[#PRINTED])
+    C_AuctionHouse = realAH
+    AuctionMateDB = {}
+    check(not ns.PricesItself(), "with AuctionMate installed, it leaves the pricing to AuctionMate")
+    AuctionMateDB = nil
     ns.UpdateAuctionPanel()
     check(ns.AuctionPanel():IsShown(), "and the panel shows beside the auction house")
     AuctionHouseFrame:Hide(); ns.UpdateAuctionPanel()

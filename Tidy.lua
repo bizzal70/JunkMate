@@ -1071,16 +1071,155 @@ function ns.PutInSellSlot(entry)
     local house = AuctionHouseFrame
     if house and house.SetPostItem and ItemLocation and ItemLocation.CreateFromBagAndSlot then
         local okLocation, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, entry.bag, entry.slot)
-        if okLocation and location and pcall(house.SetPostItem, house, location) then return "slot" end
+        if okLocation and location and pcall(house.SetPostItem, house, location) then
+            ns.PriceWhenPlaced(entry)
+            return "slot"
+        end
     end
     if ClickAuctionSellItemButton and C_Container.PickupContainerItem then
         C_Container.PickupContainerItem(entry.bag, entry.slot)
-        if pcall(ClickAuctionSellItemButton) and not (CursorHasItem and CursorHasItem()) then return "slot" end
+        if pcall(ClickAuctionSellItemButton) and not (CursorHasItem and CursorHasItem()) then
+            ns.PriceWhenPlaced(entry)
+            return "slot"
+        end
     elseif C_Container.PickupContainerItem then
         C_Container.PickupContainerItem(entry.bag, entry.slot)
     end
     ns.Print(("%s is on your cursor: drop it into the auction house's sell slot."):format(entry.name))
     return "cursor"
+end
+
+----------------------------------------------------------------------------
+-- Pricing what you sell, when AuctionMate isn't installed (it does this
+-- when it is, and Auctionator when that is): the same rule as AuctionMate,
+-- 1 copper under the lowest listing, or the same as the lowest when that
+-- listing is yours. Never posts anything.
+----------------------------------------------------------------------------
+
+function ns.AuctionMateLoaded()
+    if C_AddOns and C_AddOns.IsAddOnLoaded then
+        local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "AuctionMate")
+        if ok and loaded then return true end
+    end
+    return type(AuctionMateDB) == "table"
+end
+
+function ns.PricesItself()
+    return ns.db and ns.db.autoPrice ~= false and not ns.AuctionMateLoaded() and not ns.AuctionatorLoaded()
+end
+
+-- The price to post at, given the lowest listing (copper each).
+function ns.UndercutPrice(lowest, own)
+    if type(lowest) ~= "number" or lowest <= 0 then return nil end
+    if own then return lowest end
+    return math.max(1, lowest - 1)
+end
+
+-- The lowest listing in the game's answer for an item: copper each, and
+-- whether it's yours. Stackable goods by unit price, others by buyout.
+local function LiveLowest(itemID, itemKey)
+    local api, cheapest, own = C_AuctionHouse, nil, false
+    if not api then return nil end
+    if api.GetNumCommoditySearchResults and api.GetCommoditySearchResultInfo then
+        local okCount, count = pcall(api.GetNumCommoditySearchResults, itemID)
+        for i = 1, okCount and math.min(tonumber(count) or 0, 50) or 0 do
+            local ok, info = pcall(api.GetCommoditySearchResultInfo, itemID, i)
+            if ok and type(info) == "table" and type(info.unitPrice) == "number" and info.unitPrice > 0
+                    and (not cheapest or info.unitPrice < cheapest) then
+                cheapest, own = info.unitPrice, info.containsOwnerItem and true or false
+            end
+        end
+    end
+    if itemKey and api.GetNumItemSearchResults and api.GetItemSearchResultInfo then
+        local okCount, count = pcall(api.GetNumItemSearchResults, itemKey)
+        for i = 1, okCount and math.min(tonumber(count) or 0, 50) or 0 do
+            local ok, info = pcall(api.GetItemSearchResultInfo, itemKey, i)
+            local each = ok and type(info) == "table" and info.buyoutAmount
+            if type(each) == "number" and each > 0 and (not cheapest or each < cheapest) then
+                cheapest, own = each, (info.containsOwnerItem or info.containsAccountItem) and true or false
+            end
+        end
+    end
+    return cheapest, own
+end
+
+-- Types a price (copper each) into whichever sell window the game shows:
+-- the modern one, else the classic one. Whether it took.
+local function TypePrice(copper)
+    local house = AuctionHouseFrame
+    for _, key in ipairs({ "CommoditiesSellFrame", "ItemSellFrame" }) do
+        local frame = house and house[key]
+        if frame and frame.IsShown and frame:IsShown() then
+            local input = frame.PriceInput or (frame.GetPriceInput and frame:GetPriceInput())
+            if input and input.SetAmount and pcall(input.SetAmount, input, copper) then
+                for _, method in ipairs({ "UpdateTotalPrice", "UpdatePostState" }) do
+                    if frame[method] then pcall(frame[method], frame) end
+                end
+                return true
+            end
+        end
+    end
+    if MoneyInputFrame_SetCopper and BuyoutPrice then
+        return pcall(MoneyInputFrame_SetCopper, BuyoutPrice, copper)
+    end
+    return false
+end
+
+local pending       -- the item just placed, waiting for the game's answer
+
+-- Prices what was put in the slot with JunkMate's Sell: from the game's
+-- live answer when it comes (in a moment), else from the lowest price at
+-- JunkMate's last read. Always says the price in chat, so you can check it
+-- or type it yourself if the window wouldn't take it.
+function ns.PriceWhenPlaced(entry)
+    if not ns.PricesItself() then return end
+    pending = { itemID = entry.itemID, name = entry.name, done = false }
+    local mine = pending
+    C_Timer.After(1.5, function()
+        if pending ~= mine or mine.done then return end
+        mine.done = true
+        local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(entry.itemID)
+        ns.ApplyPrice(entry.itemID, entry.name, each, false, "the lowest at JunkMate's last read")
+    end)
+end
+
+function ns.ApplyPrice(itemID, name, lowest, own, from)
+    local price = ns.UndercutPrice(lowest, own)
+    if not price then
+        ns.Print(("No price known for %s yet: search for it here and JunkMate will know next time."):format(name or "it"))
+        return false
+    end
+    local typed = TypePrice(price)
+    local why = own and ("the same as your own lowest listing, %s"):format(ns.Money(lowest))
+        or ("1c under %s, %s"):format(from, ns.Money(lowest))
+    local vendor = ns.SellPrice and ns.SellPrice(itemID)
+    local warn = (type(vendor) == "number" and vendor > 0 and price * (1 - (ns.AH_CUT or 0.05)) < vendor)
+        and (" |cffff6060A vendor pays more (%s each).|r"):format(ns.Money(vendor)) or ""
+    if typed then
+        ns.Print(("Priced %s at %s each (%s).%s"):format(name or "it", ns.Money(price), why, warn))
+    else
+        ns.Print(("JunkMate's price for %s: %s each (%s). Type it into the buyout price.%s"):format(name or "it", ns.Money(price), why, warn))
+    end
+    return typed, price
+end
+
+do
+    local answers = CreateFrame("Frame")
+    for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
+        pcall(answers.RegisterEvent, answers, event)
+    end
+    answers:SetScript("OnEvent", function(_, event, arg)
+        local mine = pending
+        if not mine or mine.done or not ns.PricesItself() then return end
+        local itemID, itemKey = arg, nil
+        if event == "ITEM_SEARCH_RESULTS_UPDATED" then itemKey, itemID = arg, type(arg) == "table" and arg.itemID end
+        if itemID ~= mine.itemID then return end
+        local lowest, own = LiveLowest(itemID, itemKey)
+        if not lowest then return end
+        mine.done = true
+        -- After the game's own default price, which it sets on the same answer.
+        C_Timer.After(0.1, function() ns.ApplyPrice(mine.itemID, mine.name, lowest, own, "the lowest listing") end)
+    end)
 end
 
 function ns.UpdateAuctionPanel()
