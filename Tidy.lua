@@ -175,7 +175,14 @@ function ns.TidyCharacters()
             for _, profession in ipairs(record.professions or {}) do
                 names[#names + 1] = profession.level and profession.level > 0 and ("%s %d"):format(profession.name, profession.level) or profession.name
             end
-            list[#list + 1] = { name = record.name, professions = #names > 0 and table.concat(names, ", ") or "no professions", you = record.key == myKey }
+            local crafts = {}
+            for _, profession in ipairs(record.professions or {}) do
+                if not EVERYDAY[profession.name] then
+                    crafts[#crafts + 1] = profession.level and profession.level > 0 and ("%s %d"):format(profession.name, profession.level) or profession.name
+                end
+            end
+            list[#list + 1] = { name = record.name, professions = #names > 0 and table.concat(names, ", ") or "no professions",
+                crafts = #crafts > 0 and table.concat(crafts, ", ") or nil, you = record.key == myKey }
         end
     end
     table.sort(list, function(a, b)
@@ -236,12 +243,9 @@ function ns.TidySummary(stats, moves)
         summary.crafters = "Only you so far."
         Todo("Log in once on each of your other characters here, so JunkMate knows what they craft.", WARN)
     else
-        if #lines == 0 then lines[1] = "No crafters yet." end
-        local common = {}
-        for name, n in pairs(everyday) do common[#common + 1] = ("%s: %s"):format(name, n == #here and "all" or (n .. " of " .. #here)) end
-        table.sort(common)
-        local foot = (#common > 0 and (table.concat(common, "   ") .. "   ") or "") .. ("%d characters (hover for everyone)"):format(#here)
-        summary.crafters = table.concat(lines, "\n") .. "\n|cff999999" .. foot .. "|r"
+        -- One short line; who crafts what is on the hover.
+        summary.crafters = (#crafters > 0 and ("%d characters, %d crafter%s"):format(#here, #crafters, #crafters == 1 and "" or "s")
+            or ("%d characters, no crafters yet"):format(#here)) .. "  |cff999999(hover to see who crafts what)|r"
     end
     -- What the bank holds.
     if stats.bankUsed == 0 then
@@ -432,7 +436,7 @@ local function Refresh()
     infoHover:SetHeight(craftersHeight + 8)
     listTop:ClearAllPoints()
     listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(40 + cardHeight + 8))
-    window:SetHeight(40 + cardHeight + 8 + 26 + ROWS * ROW_HEIGHT + 56)
+    window:SetHeight(40 + cardHeight + 8 + 26 + ROWS * ROW_HEIGHT + 76)
     emptyText:SetShown(#(plan or {}) == 0)
     display = {}
     local counts, worth = {}, {}
@@ -514,7 +518,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", "JunkMateTidy", UIParent)
-    window:SetSize(WIDTH, 56 + INFO_HEIGHT + 8 + 26 + ROWS * ROW_HEIGHT + 56)
+    window:SetSize(WIDTH, 56 + INFO_HEIGHT + 8 + 26 + ROWS * ROW_HEIGHT + 76)
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
     window:EnableMouse(true)
@@ -569,12 +573,22 @@ local function CreateWindow()
     infoHover:EnableMouse(true)
     infoHover:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Your characters on this realm and faction", 1, 0.82, 0.2)
-        local list = ns.TidyCharacters()
+        GameTooltip:AddLine("Who crafts what", 1, 0.82, 0.2)
+        local list, any = ns.TidyCharacters(), false
         for _, character in ipairs(list) do
-            GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.professions, 1, 1, 1, 0.8, 0.8, 0.8)
+            if character.crafts then
+                any = true
+                GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.crafts, 1, 1, 1, 1, 0.9, 0.6)
+            end
         end
-        if #list == 0 then GameTooltip:AddLine("None known yet.", 0.7, 0.7, 0.7) end
+        if not any then GameTooltip:AddLine("Nobody here crafts yet.", 0.7, 0.7, 0.7) end
+        if #list > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Everyone on this realm and faction", 1, 0.82, 0.2)
+            for _, character in ipairs(list) do
+                GameTooltip:AddDoubleLine(character.name .. (character.you and "  |cff999999(you)|r" or ""), character.professions, 1, 1, 1, 0.75, 0.75, 0.75)
+            end
+        end
         GameTooltip:Show()
     end)
     infoHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -590,7 +604,7 @@ local function CreateWindow()
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Moves: untick any you don't want; hover one for why. Nothing moves until you press Tidy now.")
+    intro:SetText("Untick what you don't want; hover one for why.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)
@@ -657,7 +671,7 @@ local function CreateWindow()
     end)
 
     summary = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    summary:SetPoint("BOTTOMLEFT", 14, 40)
+    summary:SetPoint("BOTTOMLEFT", 14, 42)
     summary:SetWidth(WIDTH - 28)
     summary:SetJustifyH("LEFT")
 

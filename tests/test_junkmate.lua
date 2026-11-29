@@ -2313,9 +2313,8 @@ do
     for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end
     insight = table.concat(insight, " | ")
     local card = ns.TidySummary(seenStats, 5)
-    check(card.space == "Bank 4 / 10     Bags 13 free" and card.crafters:find("Bizzaal |cff999999(you)|r: Tailoring", 1, true)
-        and card.crafters:find("Shannizz: Alchemy", 1, true) and not card.crafters:find("Faraway", 1, true) and not card.crafters:find("Hordey", 1, true),
-        "the card: space, and one line per crafter on this realm, you first: " .. card.crafters)
+    check(card.space == "Bank 4 / 10     Bags 13 free" and card.crafters:find("^2 characters, 2 crafters"),
+        "the card: space, and crafters as one short line (realm and faction only): " .. card.crafters)
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
@@ -2323,7 +2322,7 @@ do
         and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
-    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100",
+    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 100" and everyone[1].crafts == "Tailoring 100",
         "hovering it lists everyone here, you first, with profession levels")
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())

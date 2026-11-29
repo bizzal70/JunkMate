@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.30.2
+
+- **Crafters is one short line** ("6 characters, 2 crafters"); hover it to see who crafts what (with levels), then everyone on your realm and faction.
+- The last line of the plan no longer runs into the "to move" line at the bottom.
+
 ## 0.30.1
 
 - **Only your realm and faction:** characters of the other faction are left out everywhere (the bank tidy's crafters and hover list, "for your alts", and who uses a material on tooltips), as nothing crosses factions in Forever either.
