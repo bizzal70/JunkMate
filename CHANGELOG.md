@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.29.0
+
+- **Knows your characters straight away when AltGlance is installed:** JunkMate now also reads what AltGlance has recorded (every character it has seen, their professions, and the materials in the recipes they've opened), so the bank tidy, the mail panel and the tooltips know who uses what without logging in on each character again.
+- The bank tidy says how many characters it knows on other realms too ("Only this character is known on this realm (14 more on other realms)"): banks and mail don't cross realms, so only this realm's count for moving and mailing.
+
 ## 0.28.2
 
 - At the mailbox, JunkMate's "for your alts" panel goes under AltGlance's "Send materials" panel when both are installed, instead of on top of it.

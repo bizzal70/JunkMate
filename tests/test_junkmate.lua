@@ -2252,6 +2252,15 @@ do
     check(not by[2770], "materials only an alt you can't mail uses stay where they are")
     check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
 
+    -- AltGlance's records count too: its characters and its recipes.
+    AltGlanceDB = {
+        chars = { ["Player-1"] = { name = "Leatherina", realm = "Forever", faction = "Alliance",
+            professions = { { name = "Leatherworking", level = 40 }, { name = "Skinning", level = 50 } } } },
+        recipes = { ["Player-1"] = { Leatherworking = { list = { { name = "Handstitched Boots", reagents = { { id = 2318, n = 2 } } } } } } },
+    }
+    ITEMS[2318] = ITEMS[2318] or { name = "Light Leather", q = 1, stack = 20, price = 15, class = 7, sub = 0 }
+    check(ns.NeedText(2318) == "Leatherina needs it (Leatherworking)", "AltGlance's characters and recipes count too: " .. tostring(ns.NeedText(2318)))
+    AltGlanceDB = nil
     -- Nothing marked to sell without a known auction price.
     store.prices[2589], store.seen[2589] = nil, nil
     local _, unpricedStats = ns.TidyPlan()
@@ -2273,7 +2282,7 @@ do
     local insight = {}
     for _, line in ipairs(ns.TidyInsights(seenStats, 5)) do insight[#insight + 1] = line[1] end
     insight = table.concat(insight, " | ")
-    check(insight:find("Bank: 4 of 10 slots used", 1, true) and insight:find("Your characters here: Bizzaal (Tailoring); Hordey (Blacksmithing); Shannizz (Alchemy).", 1, true)
+    check(insight:find("Bank: 4 of 10 slots used", 1, true) and insight:find("Your characters on this realm: Bizzaal (Tailoring); Hordey (Blacksmithing); Shannizz (Alchemy). (1 more on other realms.)", 1, true)
         and insight:find("Open the Alchemy, Tailoring window once", 1, true) == nil and insight:find("Materials your alts need: Shannizz 1", 1, true)
         and insight:find("To sell:", 1, true), "the window says what JunkMate sees: " .. insight)
     BankFrame = CreateFrame("Frame"); BankFrame:Show()

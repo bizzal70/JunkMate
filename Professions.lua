@@ -141,11 +141,95 @@ function ns.LearnReagents()
     end
 end
 
+----------------------------------------------------------------------------
+-- What AltGlance already knows, when it's installed: every character it
+-- has seen (with their professions), and the recipes each one has opened.
+-- JunkMate reads it as well as its own, so it knows your characters from
+-- the start.
+----------------------------------------------------------------------------
+
+local function AltGlanceData()
+    return type(AltGlanceDB) == "table" and AltGlanceDB or nil
+end
+
+-- Every character JunkMate or AltGlance knows: a list of { key
+-- ("Realm-Name"), name, realm, faction, professions = { { name, level } } }.
+function ns.AllCharacters()
+    local list, seen = {}, {}
+    local db = ns.db
+    for key, record in pairs(db and type(db.chars) == "table" and db.chars or {}) do
+        if record.name and record.realm then
+            seen[key] = true
+            list[#list + 1] = { key = key, name = record.name, realm = record.realm, faction = record.faction,
+                professions = record.professions or {} }
+        end
+    end
+    local alt = AltGlanceData()
+    for _, record in pairs(alt and type(alt.chars) == "table" and alt.chars or {}) do
+        local name, realm = Text(record.name), Text(record.realm)
+        local key = realm and name and (realm .. "-" .. name)
+        if key and not seen[key] then
+            seen[key] = true
+            local professions = {}
+            for _, profession in ipairs(type(record.professions) == "table" and record.professions or {}) do
+                if Text(profession.name) and not GATHER_NAMES[profession.name] then
+                    professions[#professions + 1] = { name = profession.name, level = Number(profession.level) or 0 }
+                end
+            end
+            list[#list + 1] = { key = key, name = name, realm = realm, faction = Text(record.faction), professions = professions }
+        end
+    end
+    return list
+end
+
+-- The materials in AltGlance's recorded recipes: itemID -> { profession = true }.
+local altUses, altUsesBuilt
+local function AltGlanceUses()
+    local alt = AltGlanceData()
+    if not alt or type(alt.recipes) ~= "table" then return nil end
+    if altUsesBuilt == alt.recipes then return altUses end
+    altUses, altUsesBuilt = {}, alt.recipes
+    for _, byProfession in pairs(alt.recipes) do
+        for profession, book in pairs(type(byProfession) == "table" and byProfession or {}) do
+            for _, recipe in ipairs(type(book) == "table" and type(book.list) == "table" and book.list or {}) do
+                for _, reagent in ipairs(type(recipe.reagents) == "table" and recipe.reagents or {}) do
+                    local id = Number(reagent.id)
+                    if id then
+                        altUses[id] = altUses[id] or {}
+                        altUses[id][profession] = true
+                    end
+                end
+            end
+        end
+    end
+    return altUses
+end
+
+-- The professions whose recipes have been read (by JunkMate or AltGlance).
+function ns.ProfessionsRead()
+    local read = {}
+    for _, uses in pairs(ns.db and type(ns.db.reagentUse) == "table" and ns.db.reagentUse or {}) do
+        for name in pairs(uses) do read[name] = true end
+    end
+    for _, uses in pairs(AltGlanceUses() or {}) do
+        for name in pairs(uses) do read[name] = true end
+    end
+    return read
+end
+
 -- The professions that use an item: a set of names, and whether that comes
 -- from recipes (true) or only from the kind of material (false).
 function ns.ProfessionsUsing(itemID)
     local db = ns.db
-    local known = db and type(db.reagentUse) == "table" and db.reagentUse[itemID]
+    local own = db and type(db.reagentUse) == "table" and db.reagentUse[itemID]
+    local fromAlt = (AltGlanceUses() or {})[itemID]
+    if own and fromAlt then
+        local set = {}
+        for name in pairs(own) do set[name] = true end
+        for name in pairs(fromAlt) do set[name] = true end
+        return set, true
+    end
+    local known = own or fromAlt
     if known then return known, true end
     local facts = ns.ItemFacts and ns.ItemFacts(itemID)
     local kinds = facts and facts.classID == 7 and BY_KIND[facts.subclassID]
@@ -158,12 +242,13 @@ end
 -- Your characters on this realm whose professions use an item: a list of
 -- { name, profession, me, mailable (same faction) }, you first.
 function ns.WhoNeeds(itemID)
-    local db, list = ns.db, {}
+    local list = {}
     local using = ns.ProfessionsUsing(itemID)
-    if not (db and using and type(db.chars) == "table") then return list end
+    if not using then return list end
     local myKey, _, realm = ns.MyCharacter()
     local faction = Text(UnitFactionGroup and UnitFactionGroup("player"))
-    for key, record in pairs(db.chars) do
+    for _, record in ipairs(ns.AllCharacters()) do
+        local key = record.key
         if record.realm == realm then
             for _, profession in ipairs(record.professions or {}) do
                 if using[profession.name] then
@@ -187,8 +272,7 @@ function ns.NeedText(itemID)
     local who = ns.WhoNeeds(itemID)
     local first = who[1]
     if not first then
-        local db = ns.db
-        if db and type(db.chars) == "table" and next(db.chars) then return "none of your characters uses it", nil end
+        if #ns.AllCharacters() > 0 then return "none of your characters uses it", nil end
         return nil
     end
     if first.me then return ("your %s uses it"):format(first.profession), first end
