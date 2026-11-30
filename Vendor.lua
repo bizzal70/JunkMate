@@ -100,6 +100,15 @@ function ns.ResetJunkBanner()
 end
 
 local placed = false
+-- A position's x and y: a vector with :GetXY(), or a plain { x, y } table
+-- (what Forever's C_Map.GetUserWaypoint gives for a map pin).
+local function XY(position)
+    if type(position) ~= "table" and type(position) ~= "userdata" then return nil end
+    if type(position.GetXY) == "function" then return position:GetXY() end
+    return position.x, position.y
+end
+ns.XY = XY
+
 local function UpdateBanner(count, value)
     local db = ns.db
     if not placed then
@@ -185,8 +194,8 @@ local function MapSize(mapID)
         local ok1, _, a = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0, 0))
         local ok2, _, b = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(1, 1))
         if ok1 and ok2 and a and b then
-            local ax, ay = a:GetXY()
-            local bx, by = b:GetXY()
+            local ax, ay = XY(a)
+            local bx, by = XY(b)
             return math.abs(bx - ax), math.abs(by - ay)
         end
     end
@@ -201,7 +210,7 @@ function ns.UpdateVendorPins()
         local ok, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
         local width, height = MapSize(mapID)
         if mapID and ok and pos and type(width) == "number" and type(height) == "number" then
-            local px, py = pos:GetXY()
+            local px, py = XY(pos)
             local halfWidth = Minimap:GetWidth() / 2
             local pixelsPerYard = halfWidth / ViewRadius()
             local edge = halfWidth - EDGE_INSET
@@ -264,7 +273,7 @@ end
 local function PinParts(point)
     if type(point) ~= "table" then return end
     if point.uiMapID and point.position then
-        local x, y = point.position:GetXY()
+        local x, y = XY(point.position)
         return point.uiMapID, x, y
     end
     return point[1], point[2], point[3]
@@ -431,7 +440,7 @@ function ns.LearnVendor(unit)
     if known and not known.learned then return false, "already known from their shop" end
     local okPos, pos = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
     if not okPos or not pos then return false, "your position isn't available here" end
-    local x, y = pos:GetXY()
+    local x, y = XY(pos)
     db.vendors[key] = { name = name, map = mapID, x = x, y = y, learned = true,
         faction = UnitFactionGroup and UnitFactionGroup("player") or nil, seen = time() }
     if not known then

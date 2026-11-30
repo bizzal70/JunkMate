@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.45.2
+
+- **The vendor map pin works on Forever:** Forever gives a map pin's position as plain numbers rather than the object other clients use, so reading it failed every time the pin was updated (the new error log caught it: 145 times in a quarter of an hour). Positions are now read either way.
+
 ## 0.45.1
 
 - **Learning how Forever marks special materials:** for uncommon or better crafting materials that don't say "Scarce" on a line of their own, JunkMate keeps a copy of their tooltip text in your saved data (up to 60 kinds), so the way Forever marks them can be found and handled.

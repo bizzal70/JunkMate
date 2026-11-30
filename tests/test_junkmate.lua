@@ -2778,3 +2778,12 @@ do
     check(again.db.sellExtras == true and again.db.welcomed == true and not again.Welcome(),
         "an existing install keeps selling outgrown food and gets no welcome")
 end
+
+-- 0.45.2: a map pin's position as Forever gives it (plain x and y) is read too.
+do
+    local x, y = ns.XY({ x = 0.25, y = 0.75 })
+    check(x == 0.25 and y == 0.75, "a plain position table is read")
+    local vx, vy = ns.XY({ GetXY = function() return 0.1, 0.2 end })
+    check(vx == 0.1 and vy == 0.2, "and so is a position object")
+    check(ns.XY(nil) == nil, "and nothing at all gives nothing, without an error")
+end
