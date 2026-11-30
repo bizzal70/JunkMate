@@ -678,7 +678,7 @@ end
 -- mailed away; nil otherwise. One answer for both addons.
 function JunkMate_OwnUse(itemID)
     if not (ns.db and type(itemID) == "number") then return nil end
-    local ok, _, first = pcall(ns.NeedText, itemID)
+    local ok, _, first = ns.Try("NeedText", ns.NeedText, itemID)
     if ok and type(first) == "table" and first.me then return first.profession end
     return nil
 end
@@ -686,7 +686,7 @@ end
 -- Whether Tidy up's "sell it" mark still holds: none of your characters
 -- uses it, and JunkMate is sure of that.
 function ns.MarkStillHolds(itemID)
-    local ok, text, first, unsure, kept = pcall(ns.NeedText, itemID)
+    local ok, text, first, unsure, kept = ns.Try("NeedText", ns.NeedText, itemID)
     -- Can't tell yet (this character's professions aren't known): kept as is.
     if not ok or text == nil then return true end
     return first == nil and not unsure and not kept
@@ -696,9 +696,9 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
-        C_Timer.After(0.5, function() pcall(ns.LearnReagents) end)
+        C_Timer.After(0.5, function() ns.Try("LearnReagents", ns.LearnReagents) end)
     end
-    pcall(ns.RecordCharacter)
+    ns.Try("RecordCharacter", ns.RecordCharacter)
 end)
 for _, event in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
     pcall(events.RegisterEvent, events, event)

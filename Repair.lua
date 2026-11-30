@@ -255,7 +255,7 @@ function ns.PinRecord(record, what)
     local map, x, y = record.map, record.x, record.y
     if C_Map.GetUserWaypoint then
         local ok, point = pcall(C_Map.GetUserWaypoint)
-        local okParts, pMap, pX, pY = pcall(PinParts, point)
+        local okParts, pMap, pX, pY = ns.Try("PinParts", PinParts, point)
         if ok and okParts and type(pMap) == "number" and type(pX) == "number" and type(pY) == "number" then
             map, x, y = pMap, pX, pY
         end
@@ -291,7 +291,7 @@ local function HookNotice()
     notice:HookScript("OnDragStart", function() dragged = true end)
     notice:HookScript("OnMouseUp", function(_, button)
         if dragged then dragged = false return end
-        if button == "LeftButton" then pcall(ns.PinNearestRepairer) end
+        if button == "LeftButton" then ns.Try("PinNearestRepairer", ns.PinNearestRepairer) end
     end)
 end
 
@@ -342,7 +342,7 @@ end
 local guideTicker
 -- Keeps the tracking and the "nearest repair" distance up to date.
 function ns.UpdateRepairHelp()
-    pcall(ns.UpdateRepairTracking)
+    ns.Try("UpdateRepairTracking", ns.UpdateRepairTracking)
     HookNotice()
     -- Repaired: the pin on the repairer goes.
     if not ns.worn and ns.db and ns.db.repairWaypoint then
@@ -352,7 +352,7 @@ function ns.UpdateRepairHelp()
     if ns.worn and ns.db and ns.db.repairGuide then
         if not guideTicker and C_Timer and C_Timer.NewTicker then
             guideTicker = C_Timer.NewTicker(GUIDE_REFRESH, function()
-                if ns.worn then pcall(ns.UpdateDurability) end
+                if ns.worn then ns.Try("UpdateDurability", ns.UpdateDurability) end
             end)
         end
     elseif guideTicker then
@@ -365,15 +365,15 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "MERCHANT_SHOW" then
-        pcall(ns.RememberRepairer)
+        ns.Try("RememberRepairer", ns.RememberRepairer)
     elseif event == "PLAYER_TARGET_CHANGED" then
-        pcall(ns.OnTargetChanged)
+        ns.Try("OnTargetChanged", ns.OnTargetChanged)
     elseif event == "PLAYER_LOGIN" then
         HookNotice()
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
                 and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)
-                pcall(ns.AddRepairLine, tooltip)
+                ns.Try("AddRepairLine", ns.AddRepairLine, tooltip)
             end)
         end
     end

@@ -219,7 +219,7 @@ function ns.UpdateAmmoWaypoint(state)
     local map, x, y = record.map, record.x, record.y
     if C_Map.GetUserWaypoint then
         local ok, point = pcall(C_Map.GetUserWaypoint)
-        local okParts, pMap, pX, pY = pcall(PinParts, point)
+        local okParts, pMap, pX, pY = ns.Try("PinParts", PinParts, point)
         if ok and okParts and type(pMap) == "number" and type(pX) == "number" and type(pY) == "number" then
             map, x, y = pMap, pX, pY
         end
@@ -264,7 +264,7 @@ notice:SetScript("OnDragStop", function(self)
 end)
 notice:SetScript("OnMouseUp", function(_, button)
     if dragged then dragged = false return end
-    if button == "LeftButton" then pcall(ns.PinNearestAmmoSeller) end
+    if button == "LeftButton" then ns.Try("PinNearestAmmoSeller", ns.PinNearestAmmoSeller) end
 end)
 notice:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -315,7 +315,7 @@ function ns.UpdateAmmo()
     local before = ns.ammo
     ns.ammo = state
     if (before and before.count) ~= (state and state.count) or (before == nil) ~= (state == nil) then
-        if ns.UpdateMinimapButton then pcall(ns.UpdateMinimapButton) end
+        if ns.UpdateMinimapButton then ns.Try("UpdateMinimapButton", ns.UpdateMinimapButton) end
     end
     if not state then
         warnedAt = nil
@@ -328,7 +328,7 @@ function ns.UpdateAmmo()
             ns.Print(("Running low on %s: %d left. %s"):format(state.word, state.count, where))
         end
     end
-    pcall(ns.UpdateAmmoWaypoint, state)
+    ns.Try("UpdateAmmoWaypoint", ns.UpdateAmmoWaypoint, state)
     UpdateBanner(state)
 end
 
@@ -339,15 +339,15 @@ do
         if pending then return end
         pending = true
         -- Shooting changes the bags with every shot: look once a second at most.
-        C_Timer.After(1, function() pending = false; pcall(ns.UpdateAmmo) end)
+        C_Timer.After(1, function() pending = false; ns.Try("UpdateAmmo", ns.UpdateAmmo) end)
     end
     frame:SetScript("OnEvent", function(_, event)
         if not ns.db then return end
         if event == "MERCHANT_SHOW" then
             -- After Repair.lua has remembered the vendor.
-            C_Timer.After(0, function() pcall(ns.LearnAmmoSeller) end)
+            C_Timer.After(0, function() ns.Try("LearnAmmoSeller", ns.LearnAmmoSeller) end)
         elseif event == "PLAYER_LOGIN" or event == "PLAYER_EQUIPMENT_CHANGED" then
-            pcall(ns.UpdateAmmo)
+            ns.Try("UpdateAmmo", ns.UpdateAmmo)
         else
             Soon()
         end
@@ -357,6 +357,6 @@ do
     end
     -- While low: the nearest seller changes as you travel.
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(5, function() if ns.ammo then pcall(ns.UpdateAmmo) end end)
+        C_Timer.NewTicker(5, function() if ns.ammo then ns.Try("UpdateAmmo", ns.UpdateAmmo) end end)
     end
 end

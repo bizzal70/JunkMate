@@ -104,9 +104,9 @@ frame:SetScript("OnEvent", function()
             and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
             if Wanted(tooltip) then
-                pcall(ns.AddPrice, tooltip, data)
+                ns.Try("AddPrice", ns.AddPrice, tooltip, data)
                 -- The auction price (Auction.lua) goes under the vendor price.
-                if ns.AddAuctionPrice then pcall(ns.AddAuctionPrice, tooltip, data) end
+                if ns.AddAuctionPrice then ns.Try("AddAuctionPrice", ns.AddAuctionPrice, tooltip, data) end
             end
         end)
     end

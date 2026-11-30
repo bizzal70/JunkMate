@@ -34,7 +34,7 @@ end
 
 -- One line on the gear's condition for the options window: text and colour.
 function ns.GearStatus()
-    local ok, lowest, slot = pcall(ns.LowestDurability)
+    local ok, lowest, slot = ns.Try("LowestDurability", ns.LowestDurability)
     if not ok or not lowest then
         return "Gear: nothing equipped is wearing out.", 0.6, 0.6, 0.6
     end
@@ -99,7 +99,7 @@ end
 -- options window.
 function ns.ShowWorn()
     if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
-    if ns.UpdateRepairHelp then pcall(ns.UpdateRepairHelp) end
+    if ns.UpdateRepairHelp then ns.Try("UpdateRepairHelp", ns.UpdateRepairHelp) end
     if ns.RefreshOptions then ns.RefreshOptions() end
 end
 
@@ -149,7 +149,7 @@ frame:SetScript("OnEvent", function(_, event)
         notice:SetPoint(position[1], UIParent, position[2], position[3], position[4])
     end
     -- Reading the gear must never put an error on screen.
-    pcall(ns.UpdateDurability)
+    ns.Try("UpdateDurability", ns.UpdateDurability)
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 -- Registering an event this client does not have throws.

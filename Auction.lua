@@ -189,7 +189,7 @@ do
         if waited < 5 then return end
         waited = 0
         if ns.db and ns.db.auctionScan and not ns.AuctionatorLoaded() and ns.AuctionOpen() then
-            pcall(ns.ScanAuctions, true, true)
+            ns.Try("ScanAuctions", ns.ScanAuctions, true, true)
         end
     end)
 end
@@ -399,7 +399,7 @@ frame:SetScript("OnEvent", function(_, event)
         ns.auctionOpen = true
         reread:Show()
         if ns.db.auctionScan then
-            C_Timer.After(1, function() pcall(ns.ScanAuctions, true) end)
+            C_Timer.After(1, function() ns.Try("ScanAuctions", ns.ScanAuctions, true) end)
         end
     elseif event == "AUCTION_HOUSE_CLOSED" then
         ns.auctionOpen = false
@@ -408,12 +408,12 @@ frame:SetScript("OnEvent", function(_, event)
         -- The game can say this more than once for one read: read it once.
         if scanning and not reading then
             reading = true
-            local ok = pcall(ReadReplicate)
+            local ok = ns.Try("ReadReplicate", ReadReplicate)
             if not ok then scanning, reading = false, false; JunkMateScan.reading = false end
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
-        pcall(NoteList)
+        ns.Try("NoteList", NoteList)
     else
-        pcall(NoteBrowse)
+        ns.Try("NoteBrowse", NoteBrowse)
     end
 end)

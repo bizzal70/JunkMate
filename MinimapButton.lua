@@ -139,9 +139,9 @@ button:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnClick", function(_, mouseButton)
     if mouseButton == "RightButton" then
         if ns.ammo and ns.PinNearestAmmoSeller then
-            pcall(ns.PinNearestAmmoSeller)
+            ns.Try("PinNearestAmmoSeller", ns.PinNearestAmmoSeller)
         elseif ns.PinNearestVendor then
-            pcall(ns.PinNearestVendor)
+            ns.Try("PinNearestVendor", ns.PinNearestVendor)
         end
     else
         ns.ToggleOptions()

@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.44.1
+
+- **Every failure goes in the error log:** when a part of JunkMate runs into trouble and carries on (the ones it used to catch quietly), that's now noted in the error log too, with which part it was, as well as Lua errors. `/junkmate errors` shows them; with your saved data shared, they can be read from either device.
+
 ## 0.44.0
 
 - **AltGlance keeps what you craft with:** AltGlance's Send materials panel asks JunkMate which materials this character's own professions use (now, to level, or for recipes still to learn) and keeps those in your bags instead of mailing them to your bank alt. The two addons no longer give opposite advice at the mailbox.

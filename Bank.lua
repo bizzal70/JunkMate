@@ -160,7 +160,7 @@ events:SetScript("OnEvent", function(_, event)
         ns.bankOpen = true
         if not (ns.db and ns.db.bankTidy) or (IsShiftKeyDown and IsShiftKeyDown()) then return end
         C_Timer.After(OPEN_DELAY, function()
-            local ok, problem = pcall(ns.TidyBank)
+            local ok, problem = ns.Try("TidyBank", ns.TidyBank)
             if not ok then
                 busy = false
                 ns.Print("Something went wrong tidying the bank, so it was left: " .. tostring(problem))
@@ -224,5 +224,5 @@ end
 do
     local gossipEvents = CreateFrame("Frame")
     pcall(gossipEvents.RegisterEvent, gossipEvents, "GOSSIP_SHOW")
-    gossipEvents:SetScript("OnEvent", function() pcall(ns.SkipBankerChat) end)
+    gossipEvents:SetScript("OnEvent", function() ns.Try("SkipBankerChat", ns.SkipBankerChat) end)
 end

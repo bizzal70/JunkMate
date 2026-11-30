@@ -95,7 +95,7 @@ end
 do
     local login = CreateFrame("Frame")
     login:RegisterEvent("PLAYER_LOGIN")
-    login:SetScript("OnEvent", function() pcall(ns.Welcome) end)
+    login:SetScript("OnEvent", function() ns.Try("Welcome", ns.Welcome) end)
 end
 
 -- Names in the game's Key Bindings window (Bindings.xml).
@@ -141,7 +141,7 @@ padFrame:SetScript("OnEvent", function(_, event)
         end
     else
         inFight = false
-        for _, window in ipairs(padWindows) do pcall(PadApply, window) end
+        for _, window in ipairs(padWindows) do ns.Try("PadApply", PadApply, window) end
     end
 end)
 pcall(padFrame.RegisterEvent, padFrame, "PLAYER_REGEN_DISABLED")
@@ -158,8 +158,8 @@ function ns.CloseWithPadB(window, keys)
     window.padClose = close
     window.padKeys = keys
     padWindows[#padWindows + 1] = window
-    window:HookScript("OnShow", function(self) pcall(PadApply, self) end)
-    window:HookScript("OnHide", function(self) pcall(PadApply, self) end)
+    window:HookScript("OnShow", function(self) ns.Try("PadApply", PadApply, self) end)
+    window:HookScript("OnHide", function(self) ns.Try("PadApply", PadApply, self) end)
 end
 
 -- 12345 copper -> "1g 23s 45c"
@@ -331,7 +331,7 @@ local function OnMerchantShow()
     -- The money arrives a moment after the items go, so look again shortly;
     -- then sell the extras (outgrown food, gear you can't use), if any.
     C_Timer.After(REPORT_SECONDS, function()
-        if ns.SellExtras then pcall(ns.SellExtras) end
+        if ns.SellExtras then ns.Try("SellExtras", ns.SellExtras) end
         if not db.report or (sold == 0 and not repairCost) then return end
         local after = CurrentMoney()
         local parts = {}
@@ -412,7 +412,7 @@ SlashCmdList.JUNKMATE = function(msg)
         return
     elseif command == "bags" then
         ns.db.bagWarn = not ns.db.bagWarn
-        pcall(ns.UpdateBags)
+        ns.Try("UpdateBags", ns.UpdateBags)
         ns.Print("The bags-nearly-full warning is " .. (ns.db.bagWarn and ("on, at %d free slots or fewer."):format(ns.db.bagLevel) or "off."))
         ns.RefreshOptions()
         return
@@ -437,12 +437,12 @@ SlashCmdList.JUNKMATE = function(msg)
         elseif rest == "icon" then
             ns.db.tidyIcon = ns.db.tidyIcon == false
             ns.Print("The Tidy up icon on the minimap is " .. (ns.db.tidyIcon and "on: hover it for the to-do list." or "off."))
-            pcall(ns.UpdateTidyIcon)
+            ns.Try("UpdateTidyIcon", ns.UpdateTidyIcon)
             ns.RefreshOptions()
         elseif rest == "todo" or rest == "list" then
-            pcall(ns.ToggleTidyTodo)
+            ns.Try("ToggleTidyTodo", ns.ToggleTidyTodo)
         elseif rest == "borders check" then
-            pcall(ns.RefreshTidyBorders)
+            ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
             local c = ns.TidyBorderCheck()
             ns.Print(("Borders: %d item slots on screen, %d understood, %d coloured. The tidy has jobs for %d bank slots%s."):format(
                 c.buttons, c.mapped, c.marked, c.bankMarked, c.bankOpen and "" or " (open the bank to see them)"))
@@ -454,12 +454,12 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
                 and "on: blue to mail an alt, gold for the auction house, red for a vendor, purple to disenchant, green into the bank."
                 or "off."))
-            pcall(ns.RefreshTidyBorders)
+            ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
         elseif rest == "clear" then
             ns.db.sellMarked = nil
             ns.Print("Nothing is marked to sell any more.")
         else
-            local ok, problem = pcall(ns.ShowTidy, true)
+            local ok, problem = ns.Try("ShowTidy", ns.ShowTidy, true)
             if not ok then ns.Print("Tidy up couldn't make its plan: " .. tostring(problem)) end
         end
         return
@@ -471,7 +471,7 @@ SlashCmdList.JUNKMATE = function(msg)
         if rest == "banner" then
             ns.db.openBanner = ns.db.openBanner == false
             ns.Print("The line to open clams and the like is " .. (ns.db.openBanner and "on." or "off. /junkmate open still opens them."))
-            pcall(ns.UpdateOpenBanner)
+            ns.Try("UpdateOpenBanner", ns.UpdateOpenBanner)
         elseif rest == "reset" then
             ns.ResetOpenBanner()
             ns.Print("The open line is back in its place near the top of the screen.")
@@ -494,7 +494,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print("The junk line is back in its place near the top of the screen.")
         else
             ns.db.junkBanner = not ns.db.junkBanner
-            pcall(ns.UpdateVendorHelp)
+            ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp)
             ns.Print("The junk line on screen is " .. (ns.db.junkBanner and "on." or "off. The coin on the minimap button still shows junk to sell."))
         end
         ns.RefreshOptions()
@@ -505,7 +505,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print("The worn-gear line is back at the top of the screen.")
         else
             ns.db.wornBanner = not ns.db.wornBanner
-            pcall(ns.UpdateDurability)
+            ns.Try("UpdateDurability", ns.UpdateDurability)
             ns.Print("The worn-gear line on screen is " .. (ns.db.wornBanner and "on." or "off. The hammer on the minimap button still shows worn gear."))
         end
         ns.RefreshOptions()
@@ -566,12 +566,12 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.db.ammoBanner = ns.db.ammoBanner == false
             ns.Print("The ammo line on screen is " .. (ns.db.ammoBanner and "on." or "off. The arrow on the minimap button still shows low ammo."))
         elseif rest == "pin" then
-            if not ns.ammo then ns.Print("Your ammo isn't low.") else pcall(ns.PinNearestAmmoSeller) end
+            if not ns.ammo then ns.Print("Your ammo isn't low.") else ns.Try("PinNearestAmmoSeller", ns.PinNearestAmmoSeller) end
         else
             ns.db.ammoWarn = not ns.db.ammoWarn
             ns.Print("The low-ammo warning is " .. (ns.db.ammoWarn and ("on, below %d."):format(ns.db.ammoLevel or 200) or "off."))
         end
-        pcall(ns.UpdateAmmo)
+        ns.Try("UpdateAmmo", ns.UpdateAmmo)
         ns.RefreshOptions()
         return
     elseif command == "worn" then
@@ -674,7 +674,7 @@ frame:SetScript("OnEvent", function(self, event, loaded)
     elseif event == "MERCHANT_SHOW" then
         -- This runs on its own with the player's bags and money, so a
         -- surprise from the game must not leave an error on screen.
-        local ok, problem = pcall(OnMerchantShow)
+        local ok, problem = ns.Try("OnMerchantShow", OnMerchantShow)
         if not ok then
             ns.Print("Something went wrong at this vendor, so nothing more was done: " .. tostring(problem))
         end
@@ -698,6 +698,6 @@ do
     padWatch:SetScript("OnEvent", function(_, _, active)
         if active then ns.padUsed = true end
         if ns.db then ns.db.lastPad = active and true or false end
-        if ns.OnPadChanged then pcall(ns.OnPadChanged) end
+        if ns.OnPadChanged then ns.Try("OnPadChanged", ns.OnPadChanged) end
     end)
 end

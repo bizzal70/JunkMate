@@ -180,7 +180,7 @@ function ns.RunMoves(moves, onDone, keepGoing)
             if onDone then pcall(onDone, not stop) end
             return
         end
-        local ok, result = pcall(DoMove, move)
+        local ok, result = ns.Try("DoMove", DoMove, move)
         if not ok then result = "skip" end
         if result == "wait" then
             waits = waits + 1
@@ -219,7 +219,7 @@ function ns.AutoRestack()
     lastAuto = now
     return ns.Restack(function(slots)
         SayRestacked(slots)
-        if ns.UpdateBags then pcall(ns.UpdateBags) end
+        if ns.UpdateBags then ns.Try("UpdateBags", ns.UpdateBags) end
     end)
 end
 
@@ -1207,7 +1207,7 @@ local function DestroyGreys()
 end
 
 window.greys:SetScript("OnClick", function()
-    local ok, problem = pcall(DestroyGreys)
+    local ok, problem = ns.Try("DestroyGreys", DestroyGreys)
     if not ok then
         if CursorHasItem and CursorHasItem() then pcall(ClearCursor) end
         ns.Print("Something went wrong, so nothing more was destroyed: " .. tostring(problem))
@@ -1215,7 +1215,7 @@ window.greys:SetScript("OnClick", function()
 end)
 
 local function OnDestroy()
-    local ok, problem = pcall(DestroyCurrent)
+    local ok, problem = ns.Try("DestroyCurrent", DestroyCurrent)
     if not ok then
         if CursorHasItem and CursorHasItem() then pcall(ClearCursor) end
         ns.Print("Something went wrong, so nothing was destroyed: " .. tostring(problem))
@@ -1278,7 +1278,7 @@ function OnBagsFull(skip)
     -- Room already (a restack just finished, say): take it. Only once per
     -- item, so a loot that keeps failing cannot loop; destroying something
     -- would not help it either.
-    local okFree, free = pcall(ns.FreeBagSlots)
+    local okFree, free = ns.Try("FreeBagSlots", ns.FreeBagSlots)
     if okFree and free and free > 0 then
         if not retried[loot.slot] and LootSlot then
             retried[loot.slot] = true
@@ -1364,7 +1364,7 @@ function ns.QuestFailedFull(...)
 end
 
 local function FreeSlots()
-    local ok, free = pcall(ns.FreeBagSlots)
+    local ok, free = ns.Try("FreeBagSlots", ns.FreeBagSlots)
     return ok and free or 0
 end
 
@@ -1377,7 +1377,7 @@ end
 local function OnQuestFull(handIn)
     if not (ns.db and ns.db.makeRoom) or not lastQuest or window:IsShown() then return end
     if restackTicker then
-        C_Timer.After(0.5, function() pcall(OnQuestFull, handIn) end)
+        C_Timer.After(0.5, function() ns.Try("OnQuestFull", OnQuestFull, handIn) end)
         return
     end
     if FreeSlots() >= lastQuest.need then
@@ -1395,7 +1395,7 @@ local function OnQuestFull(handIn)
     if freed > 0 then
         ns.Restack(function(slots)
             SayRestacked(slots)
-            C_Timer.After(0.3, function() pcall(OnQuestFull, true) end)
+            C_Timer.After(0.3, function() ns.Try("OnQuestFull", OnQuestFull, true) end)
         end)
         return
     end
@@ -1502,14 +1502,14 @@ events:SetScript("OnEvent", function(_, event, ...)
         ns.NoteFailedQuest(failed)
         C_Timer.After(0.3, function()
             questWaiting = false
-            local ok, problem = pcall(ns.OnQuestFull, true)
+            local ok, problem = ns.Try("OnQuestFull", ns.OnQuestFull, true)
             if not ok then ns.Print("Something went wrong making room: " .. tostring(problem)) end
         end)
         return
     end
     if event == "CHAT_MSG_SYSTEM" then return end
     if event == "QUEST_COMPLETE" then
-        local ok, problem = pcall(ns.OnQuestComplete)
+        local ok, problem = ns.Try("OnQuestComplete", ns.OnQuestComplete)
         if not ok then ns.Print("Something went wrong making room: " .. tostring(problem)) end
         return
     elseif event == "QUEST_FINISHED" then
@@ -1557,7 +1557,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
                 and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-                pcall(ns.AddWhyLine, tooltip, data)
+                ns.Try("AddWhyLine", ns.AddWhyLine, tooltip, data)
             end)
         end
     elseif event == "BAG_UPDATE_DELAYED" then
@@ -1567,7 +1567,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         if slot and LootOpen() then LootAndContinue(slot) end
         if ns.pendingQuest then
             ns.pendingQuest = false
-            C_Timer.After(0.3, function() pcall(ns.OnQuestFull, true) end)
+            C_Timer.After(0.3, function() ns.Try("OnQuestFull", ns.OnQuestFull, true) end)
         end
     end
 end)

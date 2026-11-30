@@ -50,7 +50,7 @@ end
 
 -- One line on the bags for the options window: text and colour.
 function ns.BagStatus()
-    local ok, free, total = pcall(ns.FreeBagSlots)
+    local ok, free, total = ns.Try("FreeBagSlots", ns.FreeBagSlots)
     if not ok or not free then
         return "Bags: no bag slots found.", 0.6, 0.6, 0.6
     end
@@ -94,7 +94,7 @@ function ns.UpdateBags()
             local text = ("Only %d bag slot%s left."):format(free, free == 1 and "" or "s")
             -- What would go next, and every grey item at once.
             if ns.NextToGo then
-                local ok, item, greys, worth = pcall(ns.NextToGo)
+                local ok, item, greys, worth = ns.Try("NextToGo", ns.NextToGo)
                 if ok and item then
                     text = text .. (" Next to go: %s%s (%s)."):format(item.link, item.count > 1 and (" x%d"):format(item.count) or "",
                         item.value > 0 and ns.Money(item.value) or "worth nothing")
@@ -113,7 +113,7 @@ local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", function()
     if not ns.db then return end
     -- Reading the bags must never put an error on screen.
-    pcall(ns.UpdateBags)
+    ns.Try("UpdateBags", ns.UpdateBags)
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
 -- Registering an event this client does not have throws.

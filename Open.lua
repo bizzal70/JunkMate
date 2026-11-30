@@ -66,7 +66,7 @@ function ns.Openables()
 end
 
 local function FreeSlots()
-    local ok, free = pcall(ns.FreeBagSlots)
+    local ok, free = ns.Try("FreeBagSlots", ns.FreeBagSlots)
     return ok and free or 0
 end
 
@@ -150,7 +150,7 @@ function ns.OpenContainers(byHand)
                 ns.openNeedsClick = true
                 Finish()
                 ns.Print("The game only opens things like clams on a click here, so JunkMate can't open them by itself: click the \"Click to open\" line on screen, once for each.")
-                pcall(ns.UpdateOpenBanner)
+                ns.Try("UpdateOpenBanner", ns.UpdateOpenBanner)
                 return
             end
             last = nil
@@ -328,6 +328,6 @@ do
     end
     watch:SetScript("OnEvent", function()
         -- A moment later, once the window or loot has settled.
-        C_Timer.After(0.3, function() pcall(ns.UpdateOpenBanner) end)
+        C_Timer.After(0.3, function() ns.Try("UpdateOpenBanner", ns.UpdateOpenBanner) end)
     end)
 end

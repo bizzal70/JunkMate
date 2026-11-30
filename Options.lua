@@ -70,7 +70,7 @@ local function CreateRow(parent, y, isCheckbox, getText, isTicked, onClick)
     row:SetScript("OnClick", function()
         onClick()
         ns.UpdateDurability()
-        if ns.UpdateBags then pcall(ns.UpdateBags) end
+        if ns.UpdateBags then ns.Try("UpdateBags", ns.UpdateBags) end
         ns.RefreshOptions()
     end)
     controls[#controls + 1] = row
@@ -214,7 +214,7 @@ local function CreateWindow()
         function() return ns.db.repairTracking end,
         function()
             ns.db.repairTracking = not ns.db.repairTracking
-            if ns.UpdateRepairTracking then pcall(ns.UpdateRepairTracking) end
+            if ns.UpdateRepairTracking then ns.Try("UpdateRepairTracking", ns.UpdateRepairTracking) end
         end)
     CreateRow(window, -576, true,
         function() return "Point to the nearest repairer when worn" end,
@@ -225,7 +225,7 @@ local function CreateWindow()
         function() return ns.db.vendorGuide end,
         function()
             ns.db.vendorGuide = not ns.db.vendorGuide
-            if ns.UpdateVendorHelp then pcall(ns.UpdateVendorHelp) end
+            if ns.UpdateVendorHelp then ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp) end
         end)
 
     CreateRow(window, 0, true,
@@ -233,7 +233,7 @@ local function CreateWindow()
         function() return ns.db.wornBanner end,
         function()
             ns.db.wornBanner = not ns.db.wornBanner
-            pcall(ns.UpdateDurability)
+            ns.Try("UpdateDurability", ns.UpdateDurability)
         end)
 
     CreateRow(window, 0, true,
@@ -241,7 +241,7 @@ local function CreateWindow()
         function() return ns.db.junkBanner end,
         function()
             ns.db.junkBanner = not ns.db.junkBanner
-            if ns.UpdateVendorHelp then pcall(ns.UpdateVendorHelp) end
+            if ns.UpdateVendorHelp then ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp) end
         end)
 
     CreateRow(window, 0, true,
@@ -249,8 +249,8 @@ local function CreateWindow()
         function() return ns.db.vendorMinimap end,
         function()
             ns.db.vendorMinimap = not ns.db.vendorMinimap
-            if ns.UpdateTracking then pcall(ns.UpdateTracking) end
-            if ns.UpdateVendorHelp then pcall(ns.UpdateVendorHelp) end
+            if ns.UpdateTracking then ns.Try("UpdateTracking", ns.UpdateTracking) end
+            if ns.UpdateVendorHelp then ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp) end
         end)
 
     CreateRow(window, 0, true,
@@ -281,7 +281,7 @@ local function CreateWindow()
         function() return ns.db.ammoWarn end,
         function()
             ns.db.ammoWarn = not ns.db.ammoWarn
-            if ns.UpdateAmmo then pcall(ns.UpdateAmmo) end
+            if ns.UpdateAmmo then ns.Try("UpdateAmmo", ns.UpdateAmmo) end
         end)
 
     CreateRow(window, 0, true,
@@ -294,7 +294,7 @@ local function CreateWindow()
         function() return ns.db.tidyBorders ~= false end,
         function()
             ns.db.tidyBorders = ns.db.tidyBorders == false
-            if ns.RefreshTidyBorders then pcall(ns.RefreshTidyBorders) end
+            if ns.RefreshTidyBorders then ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders) end
         end)
 
     CreateRow(window, 0, true,
@@ -307,7 +307,7 @@ local function CreateWindow()
         function() return ns.db.openBanner ~= false end,
         function()
             ns.db.openBanner = ns.db.openBanner == false
-            if ns.UpdateOpenBanner then pcall(ns.UpdateOpenBanner) end
+            if ns.UpdateOpenBanner then ns.Try("UpdateOpenBanner", ns.UpdateOpenBanner) end
         end)
 
     CreateRow(window, 0, true,
@@ -315,7 +315,7 @@ local function CreateWindow()
         function() return ns.db.tidyIcon ~= false end,
         function()
             ns.db.tidyIcon = ns.db.tidyIcon == false
-            if ns.UpdateTidyIcon then pcall(ns.UpdateTidyIcon) end
+            if ns.UpdateTidyIcon then ns.Try("UpdateTidyIcon", ns.UpdateTidyIcon) end
         end)
 
     CreateRow(window, 0, true,

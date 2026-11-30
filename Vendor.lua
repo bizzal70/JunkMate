@@ -17,7 +17,7 @@ function ns.JunkToSell()
     local db = ns.db
     local count, value = 0, 0
     if not db then return 0, 0 end
-    local ok, survey = pcall(ns.Survey)
+    local ok, survey = ns.Try("Survey", ns.Survey)
     if not ok or not survey then return 0, 0 end
     for _, item in ipairs(survey.list) do
         local sells = (item.tier == 1 and db.sellJunk and (item.value or 0) > 0)
@@ -82,7 +82,7 @@ notice:SetScript("OnDragStop", function(self)
 end)
 notice:SetScript("OnMouseUp", function(_, button)
     if dragged then dragged = false return end
-    if button == "LeftButton" then pcall(ns.PinNearestVendor) end
+    if button == "LeftButton" then ns.Try("PinNearestVendor", ns.PinNearestVendor) end
 end)
 notice:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -233,7 +233,7 @@ local function FollowPlayer(_, elapsed)
     elapsedSince = elapsedSince + (elapsed or 0)
     if elapsedSince < 0.1 then return end
     elapsedSince = 0
-    pcall(ns.UpdateVendorPins)
+    ns.Try("UpdateVendorPins", ns.UpdateVendorPins)
 end
 
 -- Counts the junk for the coin on the minimap button, the vendors on the
@@ -243,14 +243,14 @@ function ns.UpdateVendorHelp()
     local count, value = ns.JunkToSell()
     if ns.junkCount ~= count or ns.junkValue ~= value then
         ns.junkCount, ns.junkValue = count, value
-        if ns.UpdateMinimapButton then pcall(ns.UpdateMinimapButton) end
-        if ns.UpdateTracking then pcall(ns.UpdateTracking) end
+        if ns.UpdateMinimapButton then ns.Try("UpdateMinimapButton", ns.UpdateMinimapButton) end
+        if ns.UpdateTracking then ns.Try("UpdateTracking", ns.UpdateTracking) end
     end
     local showPins = ns.db.vendorMinimap and count > 0
     holder:SetScript("OnUpdate", showPins and FollowPlayer or nil)
-    pcall(ns.UpdateVendorPins)
+    ns.Try("UpdateVendorPins", ns.UpdateVendorPins)
     UpdateBanner(count, value)
-    pcall(ns.UpdateVendorWaypoint, count)
+    ns.Try("UpdateVendorWaypoint", ns.UpdateVendorWaypoint, count)
 end
 
 ----------------------------------------------------------------------------
@@ -295,7 +295,7 @@ function ns.ClearMapPin()
 end
 
 function JunkMate_ClearMapPin()
-    pcall(ns.ClearMapPin)
+    ns.Try("ClearMapPin", ns.ClearMapPin)
 end
 
 function ns.UpdateVendorWaypoint(count)
@@ -330,7 +330,7 @@ function ns.UpdateVendorWaypoint(count)
     local map, x, y = record.map, record.x, record.y
     if C_Map.GetUserWaypoint then
         local ok, point = pcall(C_Map.GetUserWaypoint)
-        local okParts, pMap, pX, pY = pcall(PinParts, point)
+        local okParts, pMap, pX, pY = ns.Try("PinParts", PinParts, point)
         if ok and okParts and type(pMap) == "number" and type(pX) == "number" and type(pY) == "number" then
             map, x, y = pMap, pX, pY
         end
@@ -342,7 +342,7 @@ end
 if C_Timer and C_Timer.NewTicker then
     C_Timer.NewTicker(3, function()
         -- While there's junk: the line's numbers and the nearest vendor's pin.
-        if (ns.junkCount or 0) > 0 or notice:IsShown() then pcall(ns.UpdateVendorHelp) end
+        if (ns.junkCount or 0) > 0 or notice:IsShown() then ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp) end
     end)
 end
 
@@ -436,7 +436,7 @@ function ns.LearnVendor(unit)
         faction = UnitFactionGroup and UnitFactionGroup("player") or nil, seen = time() }
     if not known then
         ns.SayLearned(name)
-        pcall(ns.UpdateVendorPins)
+        ns.Try("UpdateVendorPins", ns.UpdateVendorPins)
     end
     return true, close == nil and "learned (distance unknown, so at your position)" or "learned"
 end
@@ -485,11 +485,11 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "PLAYER_TARGET_CHANGED" then
-        pcall(ns.LearnVendor, "target")
-        pcall(ns.OnVendorTargeted)
+        ns.Try("LearnVendor", ns.LearnVendor, "target")
+        ns.Try("OnVendorTargeted", ns.OnVendorTargeted)
         return
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        pcall(ns.LearnVendor, "mouseover")
+        ns.Try("LearnVendor", ns.LearnVendor, "mouseover")
         return
     elseif event == "MERCHANT_SHOW" then
         notice:Hide()
@@ -498,11 +498,11 @@ events:SetScript("OnEvent", function(_, event)
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
                 and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip)
-                pcall(ns.AddVendorLine, tooltip)
+                ns.Try("AddVendorLine", ns.AddVendorLine, tooltip)
             end)
         end
     end
-    pcall(ns.UpdateVendorHelp)
+    ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp)
 end)
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_ENTERING_WORLD", "MERCHANT_SHOW", "MERCHANT_CLOSED",
         "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_LOGIN" }) do

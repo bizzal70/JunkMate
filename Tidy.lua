@@ -195,11 +195,11 @@ end
 -- aside.
 function ns.BagPlan()
     local plan = {}
-    local ok, survey = pcall(ns.Survey, true)
+    local ok, survey = ns.Try("Survey", ns.Survey, true)
     if not ok or type(survey) ~= "table" then return plan end
     for _, item in pairs(survey.bySlot or {}) do
         if not item.inBank and not plan[item.itemID] then
-            local okDecide, group, why = pcall(Decide, item)
+            local okDecide, group, why = ns.Try("Decide", Decide, item)
             if okDecide and group then plan[item.itemID] = { group = group, why = why } end
         end
     end
@@ -1112,7 +1112,7 @@ local function UpdateMailPanel()
             waited = 0
             -- Gone with the mailbox, even when the game doesn't say it closed.
             if not ns.MailOpen() then self:Hide(); return end
-            if ns.UpdateMailButtons then pcall(ns.UpdateMailButtons) end
+            if ns.UpdateMailButtons then ns.Try("UpdateMailButtons", ns.UpdateMailButtons) end
         end)
     end
     -- AltGlance's "Send materials" panel sits beside the mailbox too: dock
@@ -1199,7 +1199,7 @@ function ns.MailPanel() return mailPanel end
 -- it has (so it's clear the tidy looked, even with nothing to do).
 -- Runs the plan, saying so in chat if something goes wrong (never silently).
 local function SafeShow(byHand)
-    local ok, problem = pcall(ns.ShowTidy, byHand)
+    local ok, problem = ns.Try("ShowTidy", ns.ShowTidy, byHand)
     if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
 end
 
@@ -1634,7 +1634,7 @@ function ns.SellAllForVendor()
                 ns.Print(("Sold as the tidy suggested: %s (%s). Changed your mind? They're on the vendor's Buyback tab."):format(
                     ns.ItemNames(names), ns.Money(earned)))
             end
-            pcall(ns.UpdateVendorPanel)
+            ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel)
             return
         end
         local info = C_Container.GetContainerItemInfo(stack.bag, stack.slot)
@@ -1657,7 +1657,7 @@ local function KeepEntry(entry)
     db.keep[entry.itemID] = true
     if ns.InvalidateSurvey then ns.InvalidateSurvey() end
     ns.Print(("JunkMate will keep %s: it's on your keep list now (/junkmate keep shows the list)."):format(entry.name))
-    pcall(ns.UpdateVendorPanel)
+    ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel)
 end
 ns.KeepVendorEntry = KeepEntry
 
@@ -1787,15 +1787,15 @@ events:SetScript("OnEvent", function(_, event)
             local frame = _G[name]
             if frame and frame.HookScript and not frame.jmDockHooked then
                 frame.jmDockHooked = true
-                local function Again() C_Timer.After(0, function() pcall(ns.UpdateAuctionPanel) end) end
+                local function Again() C_Timer.After(0, function() ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end) end
                 pcall(frame.HookScript, frame, "OnShow", Again)
                 pcall(frame.HookScript, frame, "OnHide", Again)
                 pcall(frame.HookScript, frame, "OnDragStop", Again)
             end
         end
         -- After AuctionMate's window has placed itself.
-        C_Timer.After(0.4, function() pcall(ns.UpdateAuctionPanel) end)
-        C_Timer.After(1.2, function() pcall(ns.UpdateAuctionPanel) end)
+        C_Timer.After(0.4, function() ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end)
+        C_Timer.After(1.2, function() ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end)
         return
     elseif event == "AUCTION_HOUSE_CLOSED" then
         if auctionPanel then auctionPanel:Hide() end
@@ -1805,7 +1805,7 @@ events:SetScript("OnEvent", function(_, event)
         -- a second in), so the list is only what's left; at once with
         -- Shift held, when JunkMate sells nothing.
         if IsShiftKeyDown and IsShiftKeyDown() then
-            C_Timer.After(0.2, function() pcall(ns.UpdateVendorPanel) end)
+            C_Timer.After(0.2, function() ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel) end)
             return
         end
         local tries = 0
@@ -1816,7 +1816,7 @@ events:SetScript("OnEvent", function(_, event)
                 C_Timer.After(0.5, WhenSold)
                 return
             end
-            pcall(ns.UpdateVendorPanel)
+            ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel)
         end
         C_Timer.After(1.4, WhenSold)
         return
@@ -1831,7 +1831,7 @@ events:SetScript("OnEvent", function(_, event)
         local skip = ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown())
         C_Timer.After(0, function()
             if not ns.bankOpen then return end
-            pcall(ns.UpdateTidyButton)
+            ns.Try("UpdateTidyButton", ns.UpdateTidyButton)
             if not skip then SafeShow(false) end
         end)
         if skip then return end
@@ -1843,7 +1843,7 @@ events:SetScript("OnEvent", function(_, event)
                 C_Timer.After(0.5, Again)
                 return
             end
-            local ok, problem = pcall(ns.ReplanTidy)
+            local ok, problem = ns.Try("ReplanTidy", ns.ReplanTidy)
             if not ok then ns.Print("The bank tidy couldn't make its plan: " .. tostring(problem)) end
         end
         C_Timer.After(0.8, Again)
@@ -1852,19 +1852,19 @@ events:SetScript("OnEvent", function(_, event)
         if tidyButton then tidyButton:Hide() end
     elseif event == "MAIL_SHOW" then
         ns.mailOpen = true
-        C_Timer.After(0.3, function() pcall(UpdateMailPanel) end)
+        C_Timer.After(0.3, function() ns.Try("UpdateMailPanel", UpdateMailPanel) end)
         -- Again once AltGlance's panel has placed itself.
-        C_Timer.After(1.2, function() pcall(UpdateMailPanel) end)
+        C_Timer.After(1.2, function() ns.Try("UpdateMailPanel", UpdateMailPanel) end)
     elseif event == "MAIL_CLOSED" then
         ns.mailOpen = false
         if mailPanel then mailPanel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then
         if window and window:IsShown() and ns.bankOpen then
-            C_Timer.After(0.6, function() pcall(ns.ReplanTidy) end)
+            C_Timer.After(0.6, function() ns.Try("ReplanTidy", ns.ReplanTidy) end)
         end
-        if mailPanel and mailPanel:IsShown() then pcall(UpdateMailPanel) end
-        if auctionPanel and auctionPanel:IsShown() then pcall(ns.UpdateAuctionPanel) end
-        if vendorPanel and vendorPanel:IsShown() then pcall(ns.UpdateVendorPanel) end
+        if mailPanel and mailPanel:IsShown() then ns.Try("UpdateMailPanel", UpdateMailPanel) end
+        if auctionPanel and auctionPanel:IsShown() then ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end
+        if vendorPanel and vendorPanel:IsShown() then ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel) end
     end
 end)
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BAG_UPDATE_DELAYED",
@@ -1890,10 +1890,10 @@ function ns.SlotGroups()
         bankItems = ns.ContainerItems(ns.BankContainers())
         for _, item in ipairs(bankItems) do item.inBank = true end
     end
-    local ok, survey = pcall(ns.Survey, true, bankItems)
+    local ok, survey = ns.Try("Survey", ns.Survey, true, bankItems)
     if not ok or type(survey) ~= "table" then return map end
     for key, item in pairs(survey.bySlot or {}) do
-        local okDecide, group = pcall(Decide, item)
+        local okDecide, group = ns.Try("Decide", Decide, item)
         if okDecide and group and COLORS[group] and not (item.inBank and group == "bank") then map[key] = group end
     end
     -- The bags-only judgement is what everything else reads.
@@ -1974,7 +1974,7 @@ local function ItemButtons()
                 end
             end
         end
-        pcall(Walk, BankFrame, 1)
+        ns.Try("Walk", Walk, BankFrame, 1)
         bankWalk, bankWalkAt = {}, now
         for index = before + 1, #list do bankWalk[#bankWalk + 1] = list[index] end
     end
@@ -2080,14 +2080,14 @@ do
         local changed = stale or #buttons ~= lastCount
         if stale then
             stale = false
-            local ok, groups = pcall(ns.SlotGroups)
+            local ok, groups = ns.Try("SlotGroups", ns.SlotGroups)
             slotGroups = ok and groups or {}
         end
         -- Redrawn when something changed, and every two seconds anyway
         -- (bag windows reuse their buttons as they scroll).
         if changed or sinceDrawn >= 2 then
             lastCount, sinceDrawn = #buttons, 0
-            pcall(ns.ApplyTidyBorders)
+            ns.Try("ApplyTidyBorders", ns.ApplyTidyBorders)
         end
     end)
 end

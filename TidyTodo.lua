@@ -72,14 +72,14 @@ function ns.TidyTodo()
         snapshot = ns.BankSnapshot()
         if not snapshot then return nil end
     end
-    local ok, plan, stats = pcall(ns.TidyPlan, snapshot)
+    local ok, plan, stats = ns.Try("TidyPlan", ns.TidyPlan, snapshot)
     if snapshot and ns.InvalidateSurvey then ns.InvalidateSurvey() end
     if not ok or type(stats) ~= "table" then return todo end
     local moves, marks = 0, 0
     for _, row in ipairs(plan or {}) do
         if row.move then moves = moves + 1 elseif row.mark then marks = marks + 1 end
     end
-    local okSummary, summary = pcall(ns.TidySummary, stats, moves, marks, snapshot ~= nil)
+    local okSummary, summary = ns.Try("TidySummary", ns.TidySummary, stats, moves, marks, snapshot ~= nil)
     if not okSummary then return todo end
     local count = 0
     for _, line in ipairs(summary.todo) do
@@ -312,7 +312,7 @@ function ns.TidyTodoChanged(delay)
     waiting = true
     C_Timer.After(delay or 1, function()
         waiting = false
-        pcall(ns.UpdateTidyIcon)
+        ns.Try("UpdateTidyIcon", ns.UpdateTidyIcon)
     end)
 end
 
@@ -325,13 +325,13 @@ events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
     if event == "PLAYER_LOGIN" then
         ns.TidyTodoChanged(3)
-        if ns.db.tidyTodoShown then C_Timer.After(3.5, function() if not (panel and panel:IsShown()) then pcall(ns.ToggleTidyTodo) end end) end
+        if ns.db.tidyTodoShown then C_Timer.After(3.5, function() if not (panel and panel:IsShown()) then ns.Try("ToggleTidyTodo", ns.ToggleTidyTodo) end end) end
         return
     end
     -- While the bank is open, its copy follows every change (after the
     -- bank's own restacking has settled).
     if event == "BANKFRAME_OPENED" or (ns.bankOpen and (event == "PLAYERBANKSLOTS_CHANGED" or event == "BAG_UPDATE_DELAYED")) then
-        C_Timer.After(event == "BANKFRAME_OPENED" and 1.5 or 0.5, function() pcall(ns.SnapshotBank); ns.TidyTodoChanged(0.2) end)
+        C_Timer.After(event == "BANKFRAME_OPENED" and 1.5 or 0.5, function() ns.Try("SnapshotBank", ns.SnapshotBank); ns.TidyTodoChanged(0.2) end)
     end
     ns.TidyTodoChanged(event == "BAG_UPDATE_DELAYED" and 1 or 0.5)
 end)
