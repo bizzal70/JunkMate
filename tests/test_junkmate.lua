@@ -2280,10 +2280,19 @@ do
     check(pyKept and not pyFirst and not pyUnsure and pyText:find("kept in case a profession you take up later", 1, true),
         "a material no recipe it has seen uses is kept, quietly: " .. tostring(pyText))
     check(not ns.MarkStillHolds(90003), "and never stays marked to sell")
+    ITEMS[90005] = { name = "Green Dust", q = 2, stack = 20, price = 5, class = 7, sub = 11 }
+    ns.db.reagentUse[90005] = { Herbalism = true }
+    check(not ns.MarkStillHolds(90005), "an uncommon or better material never keeps an old mark to sell at a vendor")
+    ns.db.reagentUse[90005] = nil
     -- A recipe an alt hasn't learned yet uses it: kept for later, not sold.
     ns.db.reagentUse[90004] = { Alchemy = true }
     ITEMS[90004] = { name = "Odd Powder", q = 1, stack = 20, price = 5, class = 7, sub = 11 }
     ns.db.chars["Forever-Shannizz"].levelling = { Alchemy = {} }
+    -- Read before 0.43 (no list of recipes still to learn): kept for those recipes.
+    local oldText, oldFirst = ns.NeedText(90004)
+    check(oldFirst and oldText == "Shannizz's Alchemy has recipes that use it; kept for those",
+        "a window read before JunkMate listed recipes still to learn keeps what its recipes use: " .. tostring(oldText))
+    ns.db.chars["Forever-Shannizz"].laterUse = { Alchemy = {} }
     check(ns.NeedText(90004) == "none of your characters uses it", "a material only for recipes already grey isn't needed")
     ns.db.chars["Forever-Shannizz"].laterUse = { Alchemy = { [90004] = true } }
     local laterText, laterFirst = ns.NeedText(90004)

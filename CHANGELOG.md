@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.44.2
+
+- **Pyrite and other scarce materials really are kept now:** a profession window opened before 0.43 (when JunkMate started noting recipes not learned yet) now counts every recipe of it that uses a material, so that material is kept for that character ("Shannbizz's Tailoring has recipes that use it") instead of offered for sale. There's no need to open the window again.
+- **Old "sell it" marks on uncommon or better materials are dropped:** a mark made by an earlier version no longer sells a green-or-better material at a vendor.
+
 ## 0.44.1
 
 - **Every failure goes in the error log:** when a part of JunkMate runs into trouble and carries on (the ones it used to catch quietly), that's now noted in the error log too, with which part it was, as well as Lua errors. `/junkmate errors` shows them; with your saved data shared, they can be read from either device.

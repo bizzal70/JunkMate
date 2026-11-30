@@ -525,6 +525,9 @@ function ns.WhoNeeds(itemID)
                 -- A recipe of theirs not learned yet uses it.
                 local laterList = record.laterUse and type(record.laterUse[profession.name]) == "table" and record.laterUse[profession.name]
                 local later = laterList and laterList[itemID] == true and not now and not byGuide
+                -- Read before JunkMate noted recipes still to learn (0.43): any
+                -- recipe of theirs that uses it may be one of those, so it's kept.
+                if read and not laterList and use == true and not now and not byGuide then later = "unsorted" end
                 local needs
                 if read then
                     needs = now or byGuide or later
@@ -629,6 +632,9 @@ function ns.NeedText(itemID)
     end
     if first.later then
         local whose = first.me and ("your " .. first.profession) or ("%s's %s"):format(first.name, first.profession)
+        if first.later == "unsorted" then
+            return ("%s has recipes that use it; kept for those"):format(whose), first
+        end
         return ("%s has recipes still to learn that use it; kept for those"):format(whose), first
     end
     if first.me and first.levelsNow then
@@ -686,6 +692,8 @@ end
 -- Whether Tidy up's "sell it" mark still holds: none of your characters
 -- uses it, and JunkMate is sure of that.
 function ns.MarkStillHolds(itemID)
+    local facts = ns.ItemFacts and ns.ItemFacts(itemID)
+    if facts and (facts.quality or 0) >= 2 then return false end
     local ok, text, first, unsure, kept = ns.Try("NeedText", ns.NeedText, itemID)
     -- Can't tell yet (this character's professions aren't known): kept as is.
     if not ok or text == nil then return true end
