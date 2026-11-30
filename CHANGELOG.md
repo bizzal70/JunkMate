@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.44.3
+
+- **The to-do panel fits its last line:** "Bank as of ... Updates as your bags change." can wrap onto two lines on a handheld; the panel now grows to fit it instead of the end spilling out below.
+
 ## 0.44.2
 
 - **Pyrite and other scarce materials really are kept now:** a profession window opened before 0.43 (when JunkMate started noting recipes not learned yet) now counts every recipe of it that uses a material, so that material is kept for that character ("Shannbizz's Tailoring has recipes that use it") instead of offered for sale. There's no need to open the window again.

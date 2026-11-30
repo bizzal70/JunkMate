@@ -2691,6 +2691,13 @@ do
         check(ns.tidyIcon:IsShown() and ns.tidyIconCount:GetText() == tostring(list.count), "and the minimap icon shows how many things there are to do")
         ns.ToggleTidyTodo()
         check(ns.TidyTodoPanel():IsShown(), "clicking it keeps the list on screen")
+        do
+            local todoPanel, height = ns.TidyTodoPanel(), nil
+            rawset(todoPanel, "SetHeight", function(_, h) height = h end)
+            rawset(todoPanel.footer, "GetStringHeight", function() return 40 end)
+            ns.RefreshTidyTodoPanel()
+            check(height and height >= 32 + 4 + 40 + 12, "the panel grows to fit a footer that wraps: " .. tostring(height))
+        end
         ns.ToggleTidyTodo()
         ns.db.bankSnapshots = nil
         ns.TidyTodoChanged(0)

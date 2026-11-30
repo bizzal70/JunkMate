@@ -226,7 +226,11 @@ local function RefreshPanel()
         or ("Bank as of " .. (Age(list.bankWhen) or "your last visit") .. ". Updates as your bags change.")) or "")
     panel.footer:ClearAllPoints()
     panel.footer:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y - 4)
-    panel:SetHeight(-y + 28)
+    -- The footer can wrap (a handheld's bigger text): the panel is as tall as it is.
+    panel.footer:SetHeight(1000)
+    local footerHeight = math.max(12, math.ceil(tonumber((panel.footer:GetStringHeight())) or 12))
+    panel.footer:SetHeight(footerHeight + 1)
+    panel:SetHeight(-y + 4 + footerHeight + 12)
 end
 ns.RefreshTidyTodoPanel = RefreshPanel
 
