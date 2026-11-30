@@ -307,6 +307,23 @@ function ns.IsScarce(item)
         end
     end
     scarceChecked[item.itemID] = false
+    -- Uncommon or better crafting materials: their tooltip is kept too (up
+    -- to 60 kinds), so how Forever marks such items can be read from the
+    -- saved data (JunkMateDB.tooltipSamples[itemID]) even when it isn't a
+    -- "Scarce" line.
+    local facts = item.facts
+    if db and facts and facts.classID == 7 and (item.quality or facts.quality or 0) >= 2 then
+        db.tooltipSamples = type(db.tooltipSamples) == "table" and db.tooltipSamples or {}
+        if not db.tooltipSamples[item.itemID] then
+            local count = 0
+            for _ in pairs(db.tooltipSamples) do count = count + 1 end
+            if count < 60 then
+                local kept = {}
+                for index = 1, math.min(#lines, 12) do kept[index] = lines[index] end
+                db.tooltipSamples[item.itemID] = { name = facts.name or lines[1], quality = item.quality or facts.quality, lines = kept, seen = time() }
+            end
+        end
+    end
     return false
 end
 

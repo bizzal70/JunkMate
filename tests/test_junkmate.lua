@@ -2295,6 +2295,10 @@ do
         check(not ns.IsScarce({ itemID = 90010, bag = 0, slot = 8, facts = { name = "Desert Water" } }),
             "but not one that only mentions the word in a long description")
         check(not ns.MarkStillHolds(249391), "a Scarce item never stays marked to sell")
+        check(not ns.IsScarce({ itemID = 90011, bag = 0, slot = 9, quality = 2, facts = { name = "Odd Gem", classID = 7 } })
+            and ns.db.tooltipSamples and ns.db.tooltipSamples[90011] and ns.db.tooltipSamples[90011].lines[1] == "Something",
+            "an uncommon material that doesn't say Scarce has its tooltip kept, to learn how Forever marks it")
+        ns.db.tooltipSamples = nil
         SlashCmdList.JUNKMATE("scarce")
         check(PRINTED[#PRINTED]:find("Scarce items met so far (1), always kept: Pyrite.", 1, true), "/junkmate scarce lists them: " .. PRINTED[#PRINTED])
         C_TooltipInfo = realTooltip

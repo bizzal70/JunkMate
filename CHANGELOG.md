@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.45.1
+
+- **Learning how Forever marks special materials:** for uncommon or better crafting materials that don't say "Scarce" on a line of their own, JunkMate keeps a copy of their tooltip text in your saved data (up to 60 kinds), so the way Forever marks them can be found and handled.
+
 ## 0.45.0
 
 - **Scarce items are always kept:** Forever marks some items Scarce (Pyrite is one). JunkMate spots them from their tooltip and never sells them, marks them to sell, offers to destroy them or suggests the auction house; a Scarce crafting material can still go into your bank or to the alt who uses it. The item's tooltip says "JunkMate won't sell this: Scarce...".
