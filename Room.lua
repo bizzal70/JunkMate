@@ -277,6 +277,39 @@ local function TooltipLines(bag, slot)
     return lines
 end
 
+ns.TooltipLines = TooltipLines
+
+-- Scarce (a Forever category, Pyrite among them): its tooltip has a short
+-- line with the word. Learned once per item and remembered in
+-- JunkMateDB.scarce[itemID] = { name, line, quality, lines (the tooltip),
+-- seen }, so /junkmate scarce can list every kind met so far.
+local scarceChecked = {}
+function ns.IsScarce(item)
+    if type(item) ~= "table" or not item.itemID then return false end
+    local db = ns.db
+    if db and type(db.scarce) == "table" and db.scarce[item.itemID] then return true end
+    if scarceChecked[item.itemID] ~= nil then return scarceChecked[item.itemID] end
+    if not (item.bag and item.slot) then return false end
+    local lines = TooltipLines(item.bag, item.slot)
+    if #lines == 0 then return false end   -- not readable now (a bank bag while it's closed): ask again later
+    for _, text in ipairs(lines) do
+        local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%s*(.-)%s*$")
+        if #plain <= 40 and plain:lower():find("%f[%a]scarce%f[%A]") then
+            scarceChecked[item.itemID] = true
+            if db then
+                db.scarce = type(db.scarce) == "table" and db.scarce or {}
+                local kept = {}
+                for index = 1, math.min(#lines, 10) do kept[index] = lines[index] end
+                db.scarce[item.itemID] = { name = item.facts and item.facts.name or lines[1], line = plain,
+                    quality = item.quality, lines = kept, seen = time() }
+            end
+            return true
+        end
+    end
+    scarceChecked[item.itemID] = false
+    return false
+end
+
 -- Buff food says on its tooltip that you will become well fed.
 local function IsBuffFood(bag, slot)
     for _, text in ipairs(TooltipLines(bag, slot)) do
@@ -489,6 +522,11 @@ function ns.Survey(fresh, extra)
         local facts = item.facts
         if not facts or item.locked then return end
         if keep[item.itemID] then return nil, "on your keep list" end
+        -- Scarce: never sold or offered. A Scarce crafting material carries
+        -- on below, so it can still go into the bank or to an alt.
+        local scarce = ns.IsScarce(item)
+        if scarce and ns.db and type(ns.db.sellMarked) == "table" then ns.db.sellMarked[item.itemID] = nil end
+        if scarce and facts.classID ~= 7 then return nil, "Scarce: always kept" end
         -- Marked by Tidy up: none of your characters uses it, and the
         -- auction house pays no more than a vendor. Checked again each time:
         -- once a character needs it (or JunkMate isn't sure), the mark goes.
@@ -736,7 +774,9 @@ function ns.WhyLine(bag, slot, itemID)
         -- A crafting material: who uses it (Professions.lua).
         if item.reason == "a crafting material" and ns.NeedText then
             local need = ns.NeedText(item.itemID)
-            if need then return "JunkMate won't sell this: a crafting material; " .. need end
+            if need then
+                return "JunkMate won't sell this: " .. (ns.IsScarce(item) and "Scarce, " or "") .. "a crafting material; " .. need
+            end
         end
         return "JunkMate won't sell this: " .. item.reason
     end

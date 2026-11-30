@@ -86,6 +86,8 @@ local function Decide(item)
         -- Not sure yet whether a character of yours uses it: kept, and the
         -- to-do list says how JunkMate can find out.
         if unsure then return "unsure", text end
+        -- Scarce: kept, even when nobody uses it yet.
+        if ns.IsScarce and ns.IsScarce(item) then return nil end
         -- None of your characters uses it: sell it, where it's known to fetch more.
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
@@ -96,7 +98,7 @@ local function Decide(item)
         return "unpriced"
     end
     if reason == "a recipe" then return "bank", "a recipe" end
-    if reason:find("^bind on equip") then
+    if reason:find("^bind on equip") and not (ns.IsScarce and ns.IsScarce(item)) then
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, false, facts.price)
         if more and kind == "auction" then return "auction", "bind on equip; " .. more, value * count end
     end

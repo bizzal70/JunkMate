@@ -580,6 +580,20 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("The worn-gear warning is " .. (ns.db.durabilityWarn and ("on, below %d%%."):format(ns.db.durabilityLevel) or "off."))
         ns.RefreshOptions()
         return
+    elseif command == "scarce" then
+        local list = {}
+        for itemID, entry in pairs(type(ns.db.scarce) == "table" and ns.db.scarce or {}) do
+            list[#list + 1] = { name = type(entry) == "table" and entry.name or ("item " .. itemID), line = type(entry) == "table" and entry.line }
+        end
+        table.sort(list, function(a, b) return a.name < b.name end)
+        if #list == 0 then
+            ns.Print("No Scarce items met yet. JunkMate notices them in your bags (their tooltip says Scarce) and never sells them.")
+        else
+            local names = {}
+            for _, entry in ipairs(list) do names[#names + 1] = entry.name end
+            ns.Print(("Scarce items met so far (%d), always kept: %s."):format(#list, table.concat(names, ", ")))
+        end
+        return
     elseif command == "forget" then
         local rest = (msg or ""):match("^%s*%S+%s*(.-)%s*$") or ""
         local name, problem = ns.ForgetCharacter(rest)
@@ -632,6 +646,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy clear unmarks)")
         ns.Print("/junkmate tidy icon - the Tidy up to-do icon on the minimap, on or off (tidy todo: keep the list on screen)")
         ns.Print("/junkmate forget <name> - a character you no longer have")
+        ns.Print("/junkmate scarce - the Scarce items met so far (never sold)")
         ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")

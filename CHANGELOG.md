@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.45.0
+
+- **Scarce items are always kept:** Forever marks some items Scarce (Pyrite is one). JunkMate spots them from their tooltip and never sells them, marks them to sell, offers to destroy them or suggests the auction house; a Scarce crafting material can still go into your bank or to the alt who uses it. The item's tooltip says "JunkMate won't sell this: Scarce...".
+- **`/junkmate scarce`** lists every kind of Scarce item JunkMate has met so far, on any of your characters.
+
 ## 0.44.3
 
 - **The to-do panel fits its last line:** "Bank as of ... Updates as your bags change." can wrap onto two lines on a handheld; the panel now grows to fit it instead of the end spilling out below.

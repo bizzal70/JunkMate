@@ -694,6 +694,7 @@ end
 function ns.MarkStillHolds(itemID)
     local facts = ns.ItemFacts and ns.ItemFacts(itemID)
     if facts and (facts.quality or 0) >= 2 then return false end
+    if ns.db and type(ns.db.scarce) == "table" and ns.db.scarce[itemID] then return false end
     local ok, text, first, unsure, kept = ns.Try("NeedText", ns.NeedText, itemID)
     -- Can't tell yet (this character's professions aren't known): kept as is.
     if not ok or text == nil then return true end

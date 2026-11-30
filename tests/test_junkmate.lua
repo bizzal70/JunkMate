@@ -2280,6 +2280,26 @@ do
     check(pyKept and not pyFirst and not pyUnsure and pyText:find("kept in case a profession you take up later", 1, true),
         "a material no recipe it has seen uses is kept, quietly: " .. tostring(pyText))
     check(not ns.MarkStillHolds(90003), "and never stays marked to sell")
+    -- Scarce (a Forever category): spotted from the tooltip, remembered, always kept.
+    do
+        local realTooltip = C_TooltipInfo
+        C_TooltipInfo = { GetBagItem = function(bag, slot)
+            if bag == 0 and slot == 7 then return { lines = { { leftText = "Pyrite" }, { leftText = "Scarce" }, { leftText = "Crafting Reagent" } } } end
+            if bag == 0 and slot == 8 then return { lines = { { leftText = "Desert Water" }, { leftText = "Water is scarce out here, so drink it slowly and carefully." } } } end
+            return { lines = { { leftText = "Something" } } }
+        end }
+        ns.db.scarce = nil
+        check(ns.IsScarce({ itemID = 249391, bag = 0, slot = 7, quality = 2, facts = { name = "Pyrite" } })
+            and ns.db.scarce[249391].line == "Scarce" and ns.db.scarce[249391].name == "Pyrite",
+            "an item whose tooltip says Scarce is spotted and remembered, with the exact wording")
+        check(not ns.IsScarce({ itemID = 90010, bag = 0, slot = 8, facts = { name = "Desert Water" } }),
+            "but not one that only mentions the word in a long description")
+        check(not ns.MarkStillHolds(249391), "a Scarce item never stays marked to sell")
+        SlashCmdList.JUNKMATE("scarce")
+        check(PRINTED[#PRINTED]:find("Scarce items met so far (1), always kept: Pyrite.", 1, true), "/junkmate scarce lists them: " .. PRINTED[#PRINTED])
+        C_TooltipInfo = realTooltip
+        ns.db.scarce = nil
+    end
     ITEMS[90005] = { name = "Green Dust", q = 2, stack = 20, price = 5, class = 7, sub = 11 }
     ns.db.reagentUse[90005] = { Herbalism = true }
     check(not ns.MarkStillHolds(90005), "an uncommon or better material never keeps an old mark to sell at a vendor")
