@@ -239,7 +239,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 32, "the options have thirty-two controls")
+check(#rows == 33, "the options have thirty-three controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -2519,6 +2519,17 @@ do
         check(c.buttons == 3 and c.mapped == 3 and c.marked == 2 and c.bankMarked == 2, "and the border check counts them")
         BankFrame:Hide(); BankFrame = nil; _G.BankFrameItem2 = nil
         ns.SlotGroups = realGroups
+        -- A green + on upgrades, judged by SwiftQuest.
+        local realContainer = C_Container
+        C_Container = setmetatable({ GetContainerItemLink = function(bag, slot) return bag == 0 and slot == 1 and "item:701" or nil end },
+            { __index = realContainer })
+        check(ns.ApplyUpgradeMarks() == 0, "without SwiftQuest, nothing is marked as an upgrade")
+        SwiftQuest_IsUpgrade = function(link) return link == "item:701", "over your Flimsy Chain Bracers: +14 armor" end
+        check(ns.ApplyUpgradeMarks() == 1 and button.jmUpgrade and button.jmUpgrade:IsShown(), "with SwiftQuest, an upgrade in the bags gets a green +")
+        ns.db.upgradeMarks = false
+        check(ns.ApplyUpgradeMarks() == 0 and not button.jmUpgrade:IsShown(), "and the option turns the marks off")
+        ns.db.upgradeMarks = true
+        SwiftQuest_IsUpgrade, C_Container = nil, realContainer
         ContainerFrame1:Hide()
     end
 
@@ -2786,4 +2797,15 @@ do
     local vx, vy = ns.XY({ GetXY = function() return 0.1, 0.2 end })
     check(vx == 0.1 and vy == 0.2, "and so is a position object")
     check(ns.XY(nil) == nil, "and nothing at all gives nothing, without an error")
+end
+
+-- 0.46.0: with SwiftQuest, "is it an upgrade?" is its answer.
+do
+    SwiftQuest_IsUpgrade = function(link) if link == "item:9001" then return true, "over your Old Gloves: +6 armor" end return false, "not better than your Old Gloves (-2 armor)" end
+    local up, why = ns.IsUpgrade({ classID = 4, link = "item:9001", equipLoc = "INVTYPE_HAND", itemLevel = 1 }, {})
+    check(up == true and why == "over your Old Gloves: +6 armor", "SwiftQuest's verdict is used, with its reason")
+    up = ns.IsUpgrade({ classID = 4, link = "item:9002", equipLoc = "INVTYPE_HAND", itemLevel = 99 }, {})
+    check(up == false, "even when the item level alone would say otherwise")
+    check(ns.IsUpgrade({ classID = 7, link = "item:9001" }, {}) == false, "and only gear is asked about")
+    SwiftQuest_IsUpgrade = nil
 end

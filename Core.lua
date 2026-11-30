@@ -79,6 +79,7 @@ local defaults = {
     autoPrice = true,
     -- Coloured borders on the items the tidy has a job for (Tidy.lua).
     tidyBorders = true,
+    upgradeMarks = true,
     -- The Tidy up to-do icon on the minimap (TidyTodo.lua).
     tidyIcon = true,
     -- A banker whose only choice is the bank opens it straight away (Bank.lua).
@@ -449,6 +450,12 @@ SlashCmdList.JUNKMATE = function(msg)
             if c.buttons > 0 and c.mapped < c.buttons then
                 ns.Print("Some slots weren't understood: a screenshot of this line with the bank open helps fix it.")
             end
+        elseif rest == "upgrades" then
+            ns.db.upgradeMarks = ns.db.upgradeMarks == false
+            ns.Print("A green + on upgrades in your bags and bank is " .. (ns.db.upgradeMarks
+                and (type(SwiftQuest_IsUpgrade) == "function" and "on." or "on (it needs SwiftQuest, which judges what's an upgrade).")
+                or "off."))
+            ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
         elseif rest == "borders" then
             ns.db.tidyBorders = ns.db.tidyBorders == false
             ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
@@ -643,7 +650,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
         ns.Print("/junkmate bank - restack the open bank now (partial stacks put together, bag materials topped up)")
         ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
-        ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy clear unmarks)")
+        ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy upgrades: the green + on upgrades on/off; tidy clear unmarks)")
         ns.Print("/junkmate tidy icon - the Tidy up to-do icon on the minimap, on or off (tidy todo: keep the list on screen)")
         ns.Print("/junkmate forget <name> - a character you no longer have")
         ns.Print("/junkmate scarce - the Scarce items met so far (never sold)")

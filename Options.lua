@@ -79,7 +79,7 @@ end
 
 local function CreateWindow()
     window = CreateFrame("Frame", addonName .. "Options", UIParent)
-    window:SetSize(652, 644)
+    window:SetSize(652, 672)
     window:SetPoint("CENTER")
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
@@ -323,6 +323,14 @@ local function CreateWindow()
         function() return ns.db.autoPrice ~= false end,
         function() ns.db.autoPrice = ns.db.autoPrice == false end)
 
+    CreateRow(window, 0, true,
+        function() return "Mark upgrades in bags and bank with a green +" end,
+        function() return ns.db.upgradeMarks ~= false end,
+        function()
+            ns.db.upgradeMarks = ns.db.upgradeMarks == false
+            if ns.RefreshTidyBorders then ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders) end
+        end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -335,7 +343,7 @@ local function CreateWindow()
     Heading("At a vendor", LEFT, -88)
     Heading("Worn gear", LEFT, -314)
     Heading("Bags", RIGHT, -88)
-    Heading("Tooltips and minimap", RIGHT, -448)
+    Heading("Tooltips and minimap", RIGHT, -476)
     Heading("Auction house", LEFT, -508)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
@@ -363,11 +371,12 @@ local function CreateWindow()
         [29] = { RIGHT, -362 }, -- bankers open the bank
         [30] = { RIGHT, -390 }, -- the click-to-open line
         [31] = { RIGHT, -418 }, -- the Tidy up icon
-        [8] = { RIGHT, -468 },  -- vendor prices on tooltips
-        [22] = { RIGHT, -496 }, -- auction prices on tooltips
-        [24] = { RIGHT, -524 }, -- disenchant values on tooltips
-        [14] = { RIGHT, -552 }, -- say on tooltips what JunkMate does
-        [9] = { RIGHT, -580 },  -- the minimap button
+        [33] = { RIGHT, -446 }, -- a green + on upgrades
+        [8] = { RIGHT, -496 },  -- vendor prices on tooltips
+        [22] = { RIGHT, -524 }, -- auction prices on tooltips
+        [24] = { RIGHT, -552 }, -- disenchant values on tooltips
+        [14] = { RIGHT, -580 }, -- say on tooltips what JunkMate does
+        [9] = { RIGHT, -608 },  -- the minimap button
         [23] = { LEFT, -528 },  -- read the auction house when it opens
         [32] = { LEFT, -556 },  -- price what I put up
     }

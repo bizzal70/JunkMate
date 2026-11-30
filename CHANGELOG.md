@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.46.0
+
+- **Upgrades marked in your bags and bank:** gear that would be an upgrade for the character you're playing gets a green **+** on its slot, the same mark as on quest rewards, so it's easy to spot. SwiftQuest does the judging (your spec, talents and the gear you have on; gear you can't wear is never marked), and hovering the item says why: "+ Upgrade? over your Flimsy Chain Bracers: +14 armor". Turn it off in the options or with `/junkmate tidy upgrades`. Without SwiftQuest, nothing is marked.
+- **One answer to "is it an upgrade?":** with SwiftQuest installed, JunkMate's own checks (gear it would offer when your bags fill, gear it keeps) use SwiftQuest's verdict too, so an item with a green + is never offered up as "no upgrade". Without SwiftQuest it compares item levels, as before.
+
 ## 0.45.2
 
 - **The vendor map pin works on Forever:** Forever gives a map pin's position as plain numbers rather than the object other clients use, so reading it failed every time the pin was updated (the new error log caught it: 145 times in a quarter of an hour). Positions are now read either way.

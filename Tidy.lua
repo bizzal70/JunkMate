@@ -2049,8 +2049,41 @@ function ns.ApplyTidyBorders()
     return count
 end
 
+-- A green + on gear in the bags and bank that would be an upgrade for the
+-- character being played (db.upgradeMarks), the same mark SwiftQuest puts
+-- on quest rewards. SwiftQuest does the judging (spec, talents, the gear
+-- worn); without it, nothing is marked.
+local upgraded = {}
+function ns.ApplyUpgradeMarks(buttons)
+    for button in pairs(upgraded) do
+        if button.jmUpgrade then button.jmUpgrade:Hide() end
+        upgraded[button] = nil
+    end
+    if not (ns.db and ns.db.upgradeMarks ~= false and type(SwiftQuest_IsUpgrade) == "function") then return 0 end
+    if not (C_Container and C_Container.GetContainerItemLink) then return 0 end
+    local count = 0
+    for _, button in ipairs(buttons or ItemButtons()) do
+        local bag, slot = ButtonBagSlot(button)
+        local ok, link = false, nil
+        if bag then ok, link = pcall(C_Container.GetContainerItemLink, bag, slot) end
+        if ok and link and SwiftQuest_IsUpgrade(link) then
+            if not button.jmUpgrade then
+                local mark = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+                mark:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -1)
+                mark:SetText("|cff50d050+|r")
+                button.jmUpgrade = mark
+            end
+            button.jmUpgrade:Show()
+            upgraded[button] = true
+            count = count + 1
+        end
+    end
+    return count
+end
+
 function ns.RefreshTidyBorders()
     bankWalk = nil
+    ns.Try("ApplyUpgradeMarks", ns.ApplyUpgradeMarks)
     if ns.db and ns.db.tidyBorders ~= false then
         slotGroups = ns.SlotGroups()
     else
@@ -2066,7 +2099,7 @@ do
     local watch = CreateFrame("Frame")
     local stale, waited = true, 0
     for _, event in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED",
-            "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "AUCTION_HOUSE_CLOSED" }) do
+            "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "AUCTION_HOUSE_CLOSED", "PLAYER_EQUIPMENT_CHANGED" }) do
         pcall(watch.RegisterEvent, watch, event)
     end
     watch:SetScript("OnEvent", function() stale = true; bankWalk = nil end)
@@ -2078,7 +2111,7 @@ do
         waited = 0
         if not ns.db then return end
         local buttons = ItemButtons()
-        if #buttons == 0 and not next(bordered) then lastCount = 0; return end
+        if #buttons == 0 and not next(bordered) and not next(upgraded) then lastCount = 0; return end
         local changed = stale or #buttons ~= lastCount
         if stale then
             stale = false
@@ -2090,6 +2123,7 @@ do
         if changed or sinceDrawn >= 2 then
             lastCount, sinceDrawn = #buttons, 0
             ns.Try("ApplyTidyBorders", ns.ApplyTidyBorders)
+            ns.Try("ApplyUpgradeMarks", ns.ApplyUpgradeMarks, buttons)
         end
     end)
 end

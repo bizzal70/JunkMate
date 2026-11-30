@@ -438,10 +438,16 @@ function ns.CanWear(facts, context)
     return false
 end
 
--- Gear this character can wear with a higher item level than what it has
--- on in that slot (for rings and trinkets, the weaker of the two).
+-- Gear that would be an upgrade for this character, and why. SwiftQuest's
+-- judgement when it's installed (spec, talents, the stats of the gear worn:
+-- the same verdict as its green + in the bags); otherwise a higher item
+-- level than what's on in that slot (for rings and trinkets, the weaker).
 function ns.IsUpgrade(facts, context)
     if facts.classID ~= ARMOR and facts.classID ~= WEAPON then return false end
+    if type(SwiftQuest_IsUpgrade) == "function" and facts.link then
+        local upgrade, why = SwiftQuest_IsUpgrade(facts.link)
+        if upgrade ~= nil then return upgrade, why end
+    end
     local slots = facts.equipLoc and SLOTS[facts.equipLoc]
     if not slots or not facts.itemLevel or not ns.CanWear(facts, context) then return false end
     local weakest
@@ -604,7 +610,9 @@ function ns.Survey(fresh, extra)
             end
             local effect = HasEffect(item)
             if effect then return nil, effect end
-            if ns.IsUpgrade(facts, context) then
+            local upgrade, why = ns.IsUpgrade(facts, context)
+            if upgrade then
+                if why then return nil, "an upgrade for you (" .. why .. ")" end
                 local worn = WornLevel(facts)
                 return nil, worn and ("an upgrade for you (item level %d; you wear %d there)"):format(facts.itemLevel or 0, worn)
                     or "an upgrade for you (nothing worn there)"
@@ -616,7 +624,7 @@ function ns.Survey(fresh, extra)
             item.wearable = ns.CanWear(facts, context)
             if item.wearable then
                 local worn = WornLevel(facts)
-                item.detail = worn and ("it's no upgrade (item level %d; what you wear there is %d)"):format(facts.itemLevel or 0, worn)
+                item.detail = why and ("it's no upgrade (" .. why .. ")") or worn and ("it's no upgrade (item level %d; what you wear there is %d)"):format(facts.itemLevel or 0, worn)
                     or "it's no upgrade"
             else
                 item.detail = ("your class can't use %s"):format(
