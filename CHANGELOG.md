@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.46.3
+
+- **Tidy up:** the list starts under the "Untick what you don't want" hint however many lines it wraps to (on a handheld it ran into the first heading).
+- A to-do list with one line isn't numbered: "Nothing to do: everything is where it should be", not "1. Nothing to do".
+- The Tidy up to-do panel stays above the game's windows (the auction house's tabs covered its title).
+
 ## 0.46.2
 
 - **The Tidy up to-do button no longer says 1 when there's nothing to do.** Its "Nothing to do: everything is where it should be" line was counted as a to-do.

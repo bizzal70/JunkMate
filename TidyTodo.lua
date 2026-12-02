@@ -171,7 +171,7 @@ icon:SetScript("OnEnter", function(self)
         GameTooltip:AddLine("Open your bank once on this character: Tidy up then keeps its to-do list here, and updates it as you go.", 1, 1, 1, true)
     else
         for index, line in ipairs(list.lines) do
-            GameTooltip:AddLine(("%d. %s"):format(index, line[1]), line[2], line[3], line[4], true)
+            GameTooltip:AddLine(#list.lines > 1 and ("%d. %s"):format(index, line[1]) or line[1], line[2], line[3], line[4], true)
         end
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(list.atBank and "The bank is open: this is up to date."
@@ -207,14 +207,17 @@ local function RefreshPanel()
             row.text:SetSpacing(2)
             panelLines[index] = row
         end
-        row.number:SetText(list and (index .. ".") or "")
+        -- Numbers only for a list of things to do: a lone line ("Nothing
+        -- to do: everything is where it should be.") isn't step 1 of 1.
+        local numbered = list and #lines > 1
+        row.number:SetText(numbered and (index .. ".") or "")
         row.text:SetText(line[1])
         row.number:SetTextColor(line[2], line[3], line[4])
         row.text:SetTextColor(line[2], line[3], line[4])
         row.number:ClearAllPoints()
         row.number:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
         row.text:ClearAllPoints()
-        row.text:SetPoint("TOPLEFT", panel, "TOPLEFT", 30, y)
+        row.text:SetPoint("TOPLEFT", panel, "TOPLEFT", numbered and 30 or 12, y)
         row.number:Show(); row.text:Show()
         row.text:SetHeight(1000)
         local height = math.max(12, math.ceil(tonumber((row.text:GetStringHeight())) or 12))
@@ -238,7 +241,8 @@ function ns.ToggleTidyTodo()
     if not panel then
         panel = CreateFrame("Frame", "JunkMateTidyTodo", UIParent)
         panel:SetSize(PANEL_WIDTH, 120)
-        panel:SetFrameStrata("MEDIUM")
+        -- Above the game's windows (the auction house's tabs hid its title).
+        panel:SetFrameStrata("HIGH")
         panel:SetClampedToScreen(true)
         panel:EnableMouse(true)
         panel:SetMovable(true)

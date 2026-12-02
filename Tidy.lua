@@ -517,7 +517,7 @@ end
 -- The window
 ----------------------------------------------------------------------------
 
-local window, rows, plan, offset, summary, goButton, card, emptyText, stats, listTop, infoHover
+local window, rows, plan, offset, summary, goButton, card, emptyText, stats, listTop, infoHover, intro
 local display = {}
 local shownRows = ROWS
 
@@ -586,14 +586,14 @@ local function Refresh()
     for index = 1, MAX_TODO do
         local item, line = seen.todo[index], card.todoLines[index]
         if item then
-            line.number:SetText(index .. ".")
+            line.number:SetText(#seen.todo > 1 and (index .. ".") or "")
             line.text:SetText(item[1])
             line.number:SetTextColor(item[2], item[3], item[4])
             line.text:SetTextColor(item[2], item[3], item[4])
             line.number:ClearAllPoints()
             line.number:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + 12, y)
             line.text:ClearAllPoints()
-            line.text:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + 30, y)
+            line.text:SetPoint("TOPLEFT", card, "TOPLEFT", LABEL_WIDTH + (#seen.todo > 1 and 30 or 12), y)
             line.number:Show(); line.text:Show()
             y = y - Measure(line.text) - 6
         else
@@ -608,8 +608,18 @@ local function Refresh()
     infoHover:SetHeight(craftersHeight + 8)
     listTop:ClearAllPoints()
     listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(40 + cardHeight + 8))
+    -- The rows start under the hint, however many lines it wraps to (two
+    -- on a handheld's larger text, where it ran into the first heading).
+    intro:SetHeight(1000)
+    local introHeight = math.max(12, math.ceil(tonumber((intro:GetStringHeight())) or 12))
+    intro:SetHeight(introHeight + 1)
+    local rowsTop = math.max(26, 8 + introHeight + 8)
+    for i, line in ipairs(rows) do
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", listTop, "TOPLEFT", 12, -rowsTop - (i - 1) * ROW_HEIGHT)
+    end
     -- As many plan rows as the screen has room for (a handheld's is short).
-    local fixed = 40 + cardHeight + 8 + 26 + 76
+    local fixed = 40 + cardHeight + 8 + rowsTop + 76
     local screen = Number(UIParent and UIParent.GetHeight and UIParent:GetHeight())
     if not screen or screen < 400 then screen = 768 end
     shownRows = math.max(4, math.min(ROWS, math.floor((screen - 24 - fixed) / ROW_HEIGHT)))
@@ -790,7 +800,7 @@ local function CreateWindow()
     divider:SetColorTexture(0.85, 0.63, 0.40, 0.35)
     divider:SetSize(WIDTH - 24, 1)
     divider:SetPoint("TOPLEFT", listTop, "TOPLEFT", 12, 0)
-    local intro = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    intro = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
