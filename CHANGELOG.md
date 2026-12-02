@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.46.1
+
+- **No more "JunkMate has been blocked" at the auction house:** the Sell button on the "to sell here" panel put the item into the auction window's sell slot itself, which the game counts against an addon, and closing the windows afterwards was blocked. Sell now picks the item up: click the sell slot to drop it in, then post it as usual.
+- **The "to sell here" panel stays on top of your bags.** On a handheld the bags open right where the panel sits, and it went underneath them, so after the first Sell the rest of the list seemed to be gone.
+
 ## 0.46.0
 
 - **Upgrades marked in your bags and bank:** gear that would be an upgrade for the character you're playing gets a green **+** on its slot, the same mark as on quest rewards, so it's easy to spot. SwiftQuest does the judging (your spec, talents and the gear you have on; gear you can't wear is never marked), and hovering the item says why: "+ Upgrade? over your Flimsy Chain Bracers: +14 armor". Turn it off in the options or with `/junkmate tidy upgrades`. Without SwiftQuest, nothing is marked.

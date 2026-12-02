@@ -1288,8 +1288,12 @@ function ns.AuctionToSell()
     return list
 end
 
--- Puts one stack into the auction house's sell slot: the game's own ways
--- first; else on the cursor, to drop into the slot. Never posts anything.
+-- Puts one stack on the cursor, to drop into the auction house's sell
+-- slot (the older auction house takes it straight in). Never posts anything.
+-- Never AuctionHouseFrame:SetPostItem: an addon calling it taints the
+-- game's auction window, and closing it afterwards gets "JunkMate has been
+-- blocked from an action only available to the Blizzard UI" (Legion Go,
+-- 2026-12-01). The cursor is the game's own, so nothing is tainted.
 function ns.PutInSellSlot(entry)
     local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
     if type(info) ~= "table" or info.itemID ~= entry.itemID then
@@ -1298,14 +1302,7 @@ function ns.PutInSellSlot(entry)
             if item.itemID == entry.itemID and not item.locked then entry.bag, entry.slot = item.bag, item.slot break end
         end
     end
-    local house = AuctionHouseFrame
-    if house and house.SetPostItem and ItemLocation and ItemLocation.CreateFromBagAndSlot then
-        local okLocation, location = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, entry.bag, entry.slot)
-        if okLocation and location and pcall(house.SetPostItem, house, location) then
-            ns.PriceWhenPlaced(entry)
-            return "slot"
-        end
-    end
+    if ClearCursor and CursorHasItem and CursorHasItem() then pcall(ClearCursor) end
     if ClickAuctionSellItemButton and C_Container.PickupContainerItem then
         C_Container.PickupContainerItem(entry.bag, entry.slot)
         if pcall(ClickAuctionSellItemButton) and not (CursorHasItem and CursorHasItem()) then
@@ -1315,7 +1312,8 @@ function ns.PutInSellSlot(entry)
     elseif C_Container.PickupContainerItem then
         C_Container.PickupContainerItem(entry.bag, entry.slot)
     end
-    ns.Print(("%s is on your cursor: drop it into the auction house's sell slot."):format(entry.name))
+    ns.PriceWhenPlaced(entry)
+    ns.Print(("%s is on your cursor: click the auction house's sell slot to put it there."):format(entry.name))
     return "cursor"
 end
 
@@ -1470,7 +1468,9 @@ function ns.UpdateAuctionPanel()
     end
     if not auctionPanel then
         auctionPanel = CreateFrame("Frame", "JunkMateAuctionHelp", UIParent)
-        auctionPanel:SetFrameStrata("HIGH")
+        -- Above your bags, which the auction house opens where this docks
+        -- on a handheld's screen (it went under them, 2026-12-01).
+        auctionPanel:SetFrameStrata("DIALOG")
         ns.Fill(auctionPanel, 0.08, 0.08, 0.09, 0.97)
         ns.Outline(auctionPanel, 0.55)
         local title = auctionPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -1481,7 +1481,7 @@ function ns.UpdateAuctionPanel()
         hint:SetWidth(310)
         hint:SetJustifyH("LEFT")
         hint:SetTextColor(0.8, 0.8, 0.8)
-        hint:SetText("What JunkMate's tidy says fetches more here. Sell puts it in the sell slot; you post it.")
+        hint:SetText("What JunkMate's tidy says fetches more here. Sell picks it up: click the sell slot, then post it.")
         auctionPanel.hint = hint
     end
     -- Docked to AuctionMate's window when it's open (under it, or beside it

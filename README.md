@@ -57,7 +57,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Tidy up's to-do list, anywhere:** a note icon on the minimap shows how many things Tidy up has for you to do; hover it for the list, click it to keep the list on screen. JunkMate remembers your bank each time it's open, so the list stays right away from the bank and updates itself as you mail, sell, log in on other characters or open profession windows. `/junkmate tidy icon` switches the icon off or on; `/junkmate forget <name>` removes a character you no longer have.
 
-**To sell here:** at the auction house and at a vendor, a small JunkMate panel lists what Tidy up says to sell there. At the auction house, Sell puts it in the sell slot and you post it; at a vendor, Sell sells it and Keep keeps it for good. Drag any of these panels to move it; `/junkmate panels reset` puts them back.
+**To sell here:** at the auction house and at a vendor, a small JunkMate panel lists what Tidy up says to sell there. At the auction house, Sell picks it up: click the sell slot and post it; at a vendor, Sell sells it and Keep keeps it for good. Drag any of these panels to move it; `/junkmate panels reset` puts them back.
 
 **Straight to your bank:** talking to a banker opens the bank at once, without the "deposit box" chat. A banker with anything else to say shows the chat as usual, and holding Shift always does.
 

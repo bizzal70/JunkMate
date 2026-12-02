@@ -2611,11 +2611,16 @@ do
     judgedAH = "auction"
     ns.db.toAuction[4306] = true
     forSale = ns.AuctionToSell()
-    local posted
+    local posted, picked
     AuctionHouseFrame = CreateFrame("Frame"); AuctionHouseFrame:Show()
     rawset(AuctionHouseFrame, "SetPostItem", function(_, location) posted = location end)
     ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
-    check(ns.PutInSellSlot(forSale[1]) == "slot" and posted and posted.bag == 0 and posted.slot == 1, "Sell puts it into the sell slot")
+    local realPickup = C_Container.PickupContainerItem
+    C_Container.PickupContainerItem = function(bag, slot) picked = { bag = bag, slot = slot } end
+    check(ns.PutInSellSlot(forSale[1]) == "cursor" and picked and picked.bag == 0 and picked.slot == 1
+        and PRINTED[#PRINTED]:find("click the auction house's sell slot", 1, true), "Sell picks it up for the sell slot: " .. PRINTED[#PRINTED])
+    check(posted == nil, "and never calls the auction window's own SetPostItem (that taints it: blocked when closing)")
+    C_Container.PickupContainerItem = realPickup
     -- Side panels: under the panel they dock to when there's room, else beside it.
     do
         local function Fake(bottom, right, w, h)
