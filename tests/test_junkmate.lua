@@ -2485,6 +2485,10 @@ do
         for _, item in ipairs(summary.todo) do if item.group == "auction" then line = item[1] end end
         local marksOnly = ns.TidySummary({ bankUsed = 0, bankSlots = 28, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
             disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0 }, 0, 2)
+        local nothing = ns.TidySummary({ bankUsed = 0, bankSlots = 28, auction = { n = 0, value = 0 }, vendor = { n = 0, value = 0 },
+            disenchant = 0, alts = {}, unpriced = 0, mine = {}, recipes = 0, bankOther = 0, bankAlt = 0, bankSell = 0 }, 0, 0)
+        check(#nothing.todo == 1 and nothing.todo[1][1]:find("Nothing to do", 1, true) and nothing.todo[1].done,
+            "with nothing to do, that line isn't a thing to do (the minimap icon showed 1)")
         check(marksOnly.todo[1][1]:find("Press Tidy now: 2 to mark for selling", 1, true),
             "with only things to mark, the to-do still says to press Tidy now: " .. marksOnly.todo[1][1])
         check(line and line:find("Silk Cloth x8, Iron Ore x5 (1 still in the bank", 1, true) and line:find("WHITE8X8", 1, true),

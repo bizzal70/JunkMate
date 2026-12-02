@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.46.2
+
+- **The Tidy up to-do button no longer says 1 when there's nothing to do.** Its "Nothing to do: everything is where it should be" line was counted as a to-do.
+
 ## 0.46.1
 
 - **No more "JunkMate has been blocked" at the auction house:** the Sell button on the "to sell here" panel put the item into the auction window's sell slot itself, which the game counts against an addon, and closing the windows afterwards was blocked. Sell now picks the item up: click the sell slot to drop it in, then post it as usual.

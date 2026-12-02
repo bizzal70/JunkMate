@@ -389,7 +389,12 @@ function ns.TidySummary(stats, moves, marks, away)
     if tight and moves == 0 then
         Todo("Space is tight: sell what you have most of, or buy a bank bag slot.", WARN)
     end
-    if #summary.todo == 0 then Todo("Nothing to do: everything is where it should be.", GOOD) end
+    -- Not a thing to do: done, so the minimap icon doesn't count it (it
+    -- showed "1" with nothing to do, 2026-12-01).
+    if #summary.todo == 0 then
+        Todo("Nothing to do: everything is where it should be.", GOOD)
+        summary.todo[1].done = true
+    end
     return summary
 end
 
