@@ -1029,7 +1029,7 @@ function ns.MailForAlts()
     return list
 end
 
--- For BankMate's Tidy up tab: the plan and what it saw; running it; whether
+-- For BagMate's Tidy up tab: the plan and what it saw; running it; whether
 -- things are being moved now; and whether an item is wanted in the bags.
 function JunkMate_BankTidy()
     if not (ns.db and ns.bankOpen) then return nil end
@@ -1888,8 +1888,8 @@ events:SetScript("OnEvent", function(_, event)
         local skip = ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown())
         C_Timer.After(0, function()
             if not ns.bankOpen then return end
-            -- BankMate's window has the same on its Tidy up tab.
-            if BankMateHouse and BankMateHouse.IsShown and BankMateHouse:IsShown() then return end
+            -- BagMate's window has the same on its Tidy up tab.
+            if BagMateHouse and BagMateHouse.IsShown and BagMateHouse:IsShown() then return end
             ns.Try("UpdateTidyButton", ns.UpdateTidyButton)
             if not skip then SafeShow(false) end
         end)
@@ -1999,14 +1999,14 @@ local function ItemButtons()
             for slot = 1, 40 do Add(_G["ContainerFrame" .. index .. "Item" .. slot]) end
         end
     end
-    local unseenBank = BankMateHouse and BankMateHouse.IsShown and BankMateHouse:IsShown()
+    local unseenBank = BagMateHouse and BagMateHouse.IsShown and BagMateHouse:IsShown()
     for _, name in ipairs({ "ContainerFrameCombinedBags", "BankPanel", "AccountBankPanel" }) do
         local frame = _G[name]
         if frame and not (unseenBank and name ~= "ContainerFrameCombinedBags") and frame.IsShown and frame:IsShown() and frame.EnumerateValidItems then
             pcall(function() for _, button in frame:EnumerateValidItems() do Add(button) end end)
         end
     end
-    -- With BankMate's window the game's is open but not seen: nothing to mark.
+    -- With BagMate's window the game's is open but not seen: nothing to mark.
     if BankFrame and BankFrame.IsShown and BankFrame:IsShown() and not unseenBank then
         for slot = 1, 40 do Add(_G["BankFrameItem" .. slot]) end
         -- Whatever else the bank window holds that looks like an item slot

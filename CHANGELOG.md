@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.47.0
+
+- **Works with MailMate and BagMate:** with either installed, JunkMate's mail and bank panels leave the screen to their windows, and its lists (what to mail to your other characters, what Tidy up would do at the bank) show there instead.
+
 ## 0.46.3
 
 - **Tidy up:** the list starts under the "Untick what you don't want" hint however many lines it wraps to (on a handheld it ran into the first heading).
