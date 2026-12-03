@@ -1999,13 +1999,15 @@ local function ItemButtons()
             for slot = 1, 40 do Add(_G["ContainerFrame" .. index .. "Item" .. slot]) end
         end
     end
+    local unseenBank = BankMateHouse and BankMateHouse.IsShown and BankMateHouse:IsShown()
     for _, name in ipairs({ "ContainerFrameCombinedBags", "BankPanel", "AccountBankPanel" }) do
         local frame = _G[name]
-        if frame and frame.IsShown and frame:IsShown() and frame.EnumerateValidItems then
+        if frame and not (unseenBank and name ~= "ContainerFrameCombinedBags") and frame.IsShown and frame:IsShown() and frame.EnumerateValidItems then
             pcall(function() for _, button in frame:EnumerateValidItems() do Add(button) end end)
         end
     end
-    if BankFrame and BankFrame.IsShown and BankFrame:IsShown() then
+    -- With BankMate's window the game's is open but not seen: nothing to mark.
+    if BankFrame and BankFrame.IsShown and BankFrame:IsShown() and not unseenBank then
         for slot = 1, 40 do Add(_G["BankFrameItem" .. slot]) end
         -- Whatever else the bank window holds that looks like an item slot
         -- (bank windows differ between game versions), looked for again
