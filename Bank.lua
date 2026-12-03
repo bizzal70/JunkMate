@@ -212,6 +212,8 @@ end
 function ns.SkipBankerChat()
     if not (ns.db and ns.db.skipBanker ~= false) then return false end
     if IsShiftKeyDown and IsShiftKeyDown() then return false end
+    -- BankMate does the same, and keeps the chat out of sight.
+    if BankMate_BankerChat and BankMate_BankerChat() then return true end
     local option = ns.BankerChoice()
     if not option then return false end
     local gossip = C_GossipInfo
