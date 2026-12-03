@@ -1131,6 +1131,11 @@ function ns.MailOpen()
 end
 
 local function UpdateMailPanel()
+    -- MailMate's window has the same on its Quick send tab.
+    if MailMateHouse and MailMateHouse.IsShown and MailMateHouse:IsShown() then
+        if mailPanel then mailPanel:Hide() end
+        return
+    end
     local mail = MailFrame
     if not ns.MailOpen() then
         if mailPanel then mailPanel:Hide() end
@@ -1883,6 +1888,8 @@ events:SetScript("OnEvent", function(_, event)
         local skip = ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown())
         C_Timer.After(0, function()
             if not ns.bankOpen then return end
+            -- BankMate's window has the same on its Tidy up tab.
+            if BankMateHouse and BankMateHouse.IsShown and BankMateHouse:IsShown() then return end
             ns.Try("UpdateTidyButton", ns.UpdateTidyButton)
             if not skip then SafeShow(false) end
         end)
