@@ -1029,6 +1029,13 @@ function ns.MailForAlts()
     return list
 end
 
+-- For MailMate's Quick send: the same list.
+function JunkMate_MailForAlts()
+    if not ns.db then return nil end
+    local ok, list = ns.Try("MailForAlts", ns.MailForAlts)
+    return ok and list or nil
+end
+
 -- Sends one mail of an alt's materials, the way AltGlance does on Forever
 -- (proven there): from this button's own click, attach up to 12 stacks and
 -- send it to the alt's full name. Nothing is typed into the game's mail
