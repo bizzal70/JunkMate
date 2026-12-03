@@ -1029,6 +1029,34 @@ function ns.MailForAlts()
     return list
 end
 
+-- For BankMate's Tidy up tab: the plan and what it saw; running it; whether
+-- things are being moved now; and whether an item is wanted in the bags.
+function JunkMate_BankTidy()
+    if not (ns.db and ns.bankOpen) then return nil end
+    local ok, rows, seen = ns.Try("TidyPlan", ns.TidyPlan)
+    if not ok or type(rows) ~= "table" then return nil end
+    local moves, marks = 0, 0
+    for _, row in ipairs(rows) do
+        if row.move then moves = moves + 1 elseif row.mark then marks = marks + 1 end
+        for _, group in ipairs(GROUPS) do if group.key == row.group then row.title = group.title end end
+    end
+    local okSummary, summary = ns.Try("TidySummary", ns.TidySummary, seen, moves, marks)
+    if not okSummary then summary = { todo = {} } end
+    return { rows = rows, todo = summary.todo, space = summary.space, spaceWarn = summary.spaceWarn }
+end
+function JunkMate_RunBankTidy(rows, onDone)
+    if not ns.db then return false end
+    return ns.RunTidy(rows, onDone)
+end
+function JunkMate_BankBusy()
+    return ns.TidyBusy() or (ns.Restacking and ns.Restacking()) or false
+end
+function JunkMate_KeepInBags(itemID)
+    if not ns.db then return false end
+    local ok, keep = ns.Try("TidyKeepsInBags", ns.TidyKeepsInBags, itemID)
+    return ok and keep and true or false
+end
+
 -- For MailMate's Quick send: the same list.
 function JunkMate_MailForAlts()
     if not ns.db then return nil end
