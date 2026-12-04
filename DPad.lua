@@ -342,7 +342,9 @@ end
 Pad.GoTarget = GoTarget
 
 local function Glyph(button)
-    local size = math.max(14, math.min(26, math.floor((button:GetHeight() or 22) - 4)))
+    local height = button:GetHeight() or 0
+    if height < 10 then height = 22 end   -- not sized yet
+    local size = math.max(14, math.min(26, math.floor(height - 4)))
     local glyph = CreateFrame("Frame", nil, button)
     glyph:SetSize(size, size)
     glyph:SetPoint("LEFT", 4, 0)
@@ -391,9 +393,21 @@ local function MarkGo(target)
             button.glyphOn = on
             button.yGlyph:SetShown(on)
             local label = button.label or (button.GetFontString and button:GetFontString())
-            if label then
+            if label and label.GetNumPoints and label.GetPoint then
+                -- Where the words sat, kept the first time: centred words
+                -- move over by half the Y, words held at the left edge clear it.
+                if not button.yPoints then
+                    button.yPoints = {}
+                    for i = 1, label:GetNumPoints() do button.yPoints[i] = { label:GetPoint(i) } end
+                end
                 label:ClearAllPoints()
-                label:SetPoint("CENTER", on and math.floor(button.yGlyphSize / 2) or 0, 0)
+                local size = button.yGlyphSize
+                for _, at in ipairs(button.yPoints) do
+                    local point, relativeTo, relativePoint, x, y = at[1], at[2], at[3], at[4] or 0, at[5] or 0
+                    if on and point:find("LEFT") then x = math.max(x, size + 8)
+                    elseif on and not point:find("RIGHT") then x = x + math.floor(size / 2) end
+                    label:SetPoint(point, relativeTo, relativePoint, x, y)
+                end
             end
         end
     end

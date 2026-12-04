@@ -86,7 +86,14 @@ do
     local made = {}
     local function Frame(_, name)
         local f = { shown = true, enabled = true, scripts = {}, kids = {} }
-        function f:SetSize() end; function f:SetPoint() end; function f:ClearAllPoints() end
+        function f:SetSize() end
+        function f:SetPoint(point, rel, relPoint, x, y)
+            self.points = self.points or {}
+            self.points[#self.points + 1] = { point, rel, relPoint or point, x or 0, y or 0 }
+        end
+        function f:ClearAllPoints() self.points = {} end
+        function f:GetNumPoints() return #(self.points or {}) end
+        function f:GetPoint(i) return unpack(self.points[i]) end
         function f:SetAllPoints() end; function f:SetTexture() end; function f:SetVertexColor() end
         function f:SetText() end; function f:SetTextColor() end; function f:SetAtlas() end
         function f:GetHeight() return 22 end
@@ -111,6 +118,8 @@ do
     GetBindingAction = function(key) return bound[key] and ("CLICK " .. bound[key] .. ":LeftButton") or "" end
     local main, other = Frame(), Frame()
     main.label, other.label = Frame(), Frame()
+    main.label:SetPoint("CENTER")
+    other.label:SetPoint("LEFT", other, "LEFT", 8, 0); other.label:SetPoint("RIGHT", other, "RIGHT", -8, 0)
     Pad.Go(main, 1)
     Pad.Go(other, 2)
     local function Tick() for _, f in ipairs(made) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 1) end end end
@@ -121,6 +130,8 @@ do
     check(main.clicked == 1 and not other.clicked, "Y: and pressing Y presses it")
     main:Hide(); Tick()
     check(Pad.GoTarget() == other and other.yGlyph.shown, "Y: when it goes, the next one takes the Y")
+    check(main.label.points[1][4] == 0 and other.label.points[1][4] == 26 and other.label.points[2][4] == -8,
+        "Y: the words go back, or move clear of the Y")
     bound.PAD4 = "SomeoneElse"; Tick()
     check(bound.PAD4 == "TestPadGo", "Y: taken back when the game's menus take it")
     bound.PAD4 = "BagMateHouseGo"; Tick()
