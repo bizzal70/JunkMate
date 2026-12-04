@@ -9,6 +9,7 @@
 ## AddonCompartmentFunc: JunkMate_OnAddonCompartmentClick
 
 ErrorLog.lua
+DPad.lua
 Core.lua
 Durability.lua
 Bags.lua

@@ -3,6 +3,7 @@
 ## 0.47.0
 
 - **Works with MailMate and BagMate:** with either installed, JunkMate's mail and bank panels leave the screen to their windows, and its lists (what to mail to your other characters, what Tidy up would do at the bank) show there instead.
+- **The controller's D-pad moves through the Options and Tidy windows (the junk offer keeps its own D-pad buttons):** A presses, B closes, and the cursor goes where you look: Up and Down keep to the same column, Left and Right to the same row, and back the way you came returns you.
 
 ## 0.46.3
 
