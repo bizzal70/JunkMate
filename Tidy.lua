@@ -883,6 +883,7 @@ local function CreateWindow()
         end) then Refresh() end
     end)
     goButton:SetPoint("BOTTOMRIGHT", -14, 12)
+    if ns.DPad then ns.DPad.Go(goButton) end
     local later = Button(window, "Not now", 90, function() window:Hide() end)
     later:SetPoint("RIGHT", goButton, "LEFT", -8, 0)
 end
@@ -1756,6 +1757,7 @@ function ns.UpdateVendorPanel()
         vendorPanel.footer:SetTextColor(1, 0.82, 0.35)
         vendorPanel.sellAll = Button(vendorPanel, "Sell all", 90, function() ns.SellAllForVendor() end)
         vendorPanel.sellAll:SetPoint("BOTTOMRIGHT", -10, 8)
+        if ns.DPad then ns.DPad.Go(vendorPanel.sellAll) end
         vendorPanel.sellAll:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine("Sell all")

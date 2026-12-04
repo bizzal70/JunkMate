@@ -81,4 +81,53 @@ do
     check(Go(put, all, "LEFT", false) == "kind12", "deposit: Left from the button goes to the kind level with it")
 end
 
+-- Y: the main button on screen gets the Y, and Y is bound to press it.
+do
+    local made = {}
+    local function Frame(_, name)
+        local f = { shown = true, enabled = true, scripts = {}, kids = {} }
+        function f:SetSize() end; function f:SetPoint() end; function f:ClearAllPoints() end
+        function f:SetAllPoints() end; function f:SetTexture() end; function f:SetVertexColor() end
+        function f:SetText() end; function f:SetTextColor() end; function f:SetAtlas() end
+        function f:GetHeight() return 22 end
+        function f:CreateTexture() return Frame() end
+        function f:CreateFontString() return Frame() end
+        function f:Hide() self.shown = false end; function f:Show() self.shown = true end
+        function f:SetShown(on) self.shown = on and true or false end
+        function f:IsVisible() return self.shown end
+        function f:IsEnabled() return self.enabled end
+        function f:EnableMouse() end; function f:RegisterForClicks() end; function f:RegisterEvent() end
+        function f:SetScript(k, fn) self.scripts[k] = fn end
+        function f:Click() self.clicked = (self.clicked or 0) + 1 end
+        made[#made + 1] = f
+        if name then _G[name] = f end
+        return f
+    end
+    CreateFrame = Frame
+    InputUtil = { IsGamepadUIEnabled = function() return true end }
+    local bound = {}
+    SetOverrideBindingClick = function(owner, _, key, name) bound[key] = name end
+    ClearOverrideBindings = function() bound = {} end
+    GetBindingAction = function(key) return bound[key] and ("CLICK " .. bound[key] .. ":LeftButton") or "" end
+    local main, other = Frame(), Frame()
+    main.label, other.label = Frame(), Frame()
+    Pad.Go(main, 1)
+    Pad.Go(other, 2)
+    local function Tick() for _, f in ipairs(made) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 1) end end end
+    Tick()
+    check(Pad.GoTarget() == main and main.yGlyph.shown and not other.yGlyph.shown, "Y: the main button on screen shows the Y")
+    check(bound.PAD4 == "TestPadGo" and _G.TestPadGo, "Y: Y is bound to press it")
+    _G.TestPadGo.scripts.OnClick()
+    check(main.clicked == 1 and not other.clicked, "Y: and pressing Y presses it")
+    main:Hide(); Tick()
+    check(Pad.GoTarget() == other and other.yGlyph.shown, "Y: when it goes, the next one takes the Y")
+    bound.PAD4 = "SomeoneElse"; Tick()
+    check(bound.PAD4 == "TestPadGo", "Y: taken back when the game's menus take it")
+    bound.PAD4 = "BagMateHouseGo"; Tick()
+    check(bound.PAD4 == "BagMateHouseGo", "Y: but left alone while another addon's window has it")
+    other:Hide(); bound.PAD4 = "TestPadGo"; Tick()
+    check(bound.PAD4 == nil, "Y: let go when no such button is on screen")
+    CreateFrame, InputUtil, SetOverrideBindingClick, ClearOverrideBindings, GetBindingAction = nil, nil, nil, nil, nil
+end
+
 if failed > 0 then error(failed .. " D-pad test(s) failed") end
