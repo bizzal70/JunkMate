@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.47.1
+
+- **The controller's Y:** a greyed-out button no longer takes the Y (pressing it did nothing, and the game took the press for its own), and the game's yellow pointer is put away if it stays on screen after a window closes (it held the stick and D-pad until the screen was tapped).
+
 ## 0.47.0
 
 - **Works with MailMate and BagMate:** with either installed, JunkMate's mail and bank panels leave the screen to their windows, and its lists (what to mail to your other characters, what Tidy up would do at the bank) show there instead.

@@ -260,6 +260,27 @@ Pad.PadUI = PadUI
 
 local function Manager() return type(GamepadMode) == "table" and GamepadMode.FrameControlsManager or nil end
 
+-- The game's yellow pointer can stay up after a window has gone, holding the
+-- stick and D-pad until the screen is tapped (seen 4 Dec 2026). With no
+-- window of the game's left open, it is put away with the game's own
+-- HideCursor.
+function Pad.PointerLeftOver()
+    if Fighting() then return false end
+    local manager, nav = Manager(), SmartNavigation
+    if not (manager and manager.GetShownFrameCount and type(nav) == "table" and nav.HideCursor and nav.IsShown and nav.GetAlpha) then return false end
+    local ok, count = pcall(manager.GetShownFrameCount, manager)
+    if not ok or count ~= 0 then return false end
+    local okShown, shown = pcall(nav.IsShown, nav)
+    local okAlpha, alpha = pcall(nav.GetAlpha, nav)
+    if not (okShown and shown and okAlpha and type(alpha) == "number" and alpha > 0.5) then return false end
+    pcall(nav.HideCursor, nav)
+    return true
+end
+
+local function TidyLater()
+    if C_Timer and C_Timer.After then C_Timer.After(0.2, function() pcall(Pad.PointerLeftOver) end) end
+end
+
 local windows, late = {}, nil
 function Pad.Window(window)
     if not window or windows[window] then return end
@@ -277,6 +298,7 @@ function Pad.Window(window)
         local manager = Manager()
         if manager then pcall(manager.FrameHidden, manager, window) end
         state.on, state.stale = false, false
+        TidyLater()
     end
     state.attach, state.detach = Attach, Detach
     window.SmartNavigationCloseHandler = function() window:Hide(); return true end
@@ -335,7 +357,10 @@ local GO_NAME = (addonName or "Pad") .. "PadGo"
 local function GoTarget()
     local best
     for _, button in ipairs(goButtons) do
-        if button:IsVisible() and (not best or button.yRank < best.yRank) then best = button end
+        -- A greyed-out button is passed over: Y pressing it did nothing,
+        -- and the game took the press for its own.
+        local enabled = not button.IsEnabled or button:IsEnabled()
+        if enabled and button:IsVisible() and (not best or button.yRank < best.yRank) then best = button end
     end
     return best
 end

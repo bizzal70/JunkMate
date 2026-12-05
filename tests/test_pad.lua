@@ -138,6 +138,17 @@ do
     check(bound.PAD4 == "BagMateHouseGo", "Y: but left alone while another addon's window has it")
     other:Hide(); bound.PAD4 = "TestPadGo"; Tick()
     check(bound.PAD4 == nil, "Y: let go when no such button is on screen")
+    main:Show(); other:Show(); main.enabled = false; Tick()
+    check(Pad.GoTarget() == other and other.yGlyph.shown and not main.yGlyph.shown, "Y: a greyed-out button is passed over")
+    main.enabled = true
+    local put = false
+    GamepadMode = { FrameControlsManager = { GetShownFrameCount = function() return 0 end } }
+    SmartNavigation = { IsShown = function() return true end, GetAlpha = function() return 1 end, HideCursor = function() put = true end }
+    check(Pad.PointerLeftOver() and put, "the game's pointer left up with no window open is put away")
+    GamepadMode.FrameControlsManager.GetShownFrameCount = function() return 1 end
+    put = false
+    check(not Pad.PointerLeftOver() and not put, "while a game window is open the pointer is left alone")
+    GamepadMode, SmartNavigation = nil, nil
     CreateFrame, InputUtil, SetOverrideBindingClick, ClearOverrideBindings, GetBindingAction = nil, nil, nil, nil, nil
 end
 
