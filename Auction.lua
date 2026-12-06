@@ -59,6 +59,41 @@ function ns.AuctionStore()
     return store
 end
 
+-- Keeps the saved prices from growing forever: prices nobody has seen for
+-- 90 days go (anything over 30 days is never acted on anyway), and so do
+-- stores filed under an empty realm name (before 0.29.3; never read again).
+-- Returns how many prices went.
+local FORGET = 90 * 86400
+function ns.PruneAuctionStore(now)
+    if not (ns.db and type(ns.db.auction) == "table") then return 0 end
+    now = now or time()
+    local gone = 0
+    for key, store in pairs(ns.db.auction) do
+        if type(key) == "string" and key:sub(1, 1) == "-" or type(store) ~= "table" then
+            if type(store) == "table" and type(store.prices) == "table" then
+                for _ in pairs(store.prices) do gone = gone + 1 end
+            end
+            ns.db.auction[key] = nil
+        else
+            local prices, seen = store.prices, store.seen
+            if type(prices) == "table" and type(seen) == "table" then
+                for itemID, when in pairs(seen) do
+                    if type(when) == "number" and now - when > FORGET then
+                        seen[itemID] = nil
+                        if prices[itemID] ~= nil then prices[itemID], gone = nil, gone + 1 end
+                    end
+                end
+            end
+        end
+    end
+    return gone
+end
+do
+    local login = CreateFrame("Frame")
+    login:RegisterEvent("PLAYER_LOGIN")
+    login:SetScript("OnEvent", function() ns.Try("PruneAuctionStore", ns.PruneAuctionStore) end)
+end
+
 -- Notes one price seen just now: the lowest for that item in this look.
 -- `low` gathers a full read before it's kept.
 local function Note(low, itemID, each)

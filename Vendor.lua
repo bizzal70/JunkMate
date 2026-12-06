@@ -237,11 +237,24 @@ function ns.UpdateVendorPins()
 end
 
 -- Kept in place as you move, only while there is junk to show them for.
-local elapsedSince = 0
+-- Five times a second, and only when you've moved or turned.
+local elapsedSince, lastX, lastY, lastFacing = 0, nil, nil, nil
 local function FollowPlayer(_, elapsed)
     elapsedSince = elapsedSince + (elapsed or 0)
-    if elapsedSince < 0.1 then return end
+    if elapsedSince < 0.2 then return end
     elapsedSince = 0
+    local x, y = nil, nil
+    if UnitPosition then
+        local ok, posY, posX = pcall(UnitPosition, "player")
+        if ok and type(posY) == "number" and type(posX) == "number"
+                and not (issecretvalue and (issecretvalue(posY) or issecretvalue(posX))) then
+            x, y = posX, posY
+        end
+    end
+    local facing = GetPlayerFacing and GetPlayerFacing() or nil
+    if type(facing) ~= "number" or (issecretvalue and issecretvalue(facing)) then facing = nil end
+    if x and x == lastX and y == lastY and facing == lastFacing then return end
+    lastX, lastY, lastFacing = x, y, facing
     ns.Try("UpdateVendorPins", ns.UpdateVendorPins)
 end
 
@@ -510,6 +523,12 @@ events:SetScript("OnEvent", function(_, event)
                 ns.Try("AddVendorLine", ns.AddVendorLine, tooltip)
             end)
         end
+    end
+    -- The bags change many times while looting (with every shot for a
+    -- hunter): count the junk once things settle, and not mid-fight.
+    if event == "BAG_UPDATE_DELAYED" then
+        ns.Soon("UpdateVendorHelp", 0.5, ns.UpdateVendorHelp, true)
+        return
     end
     ns.Try("UpdateVendorHelp", ns.UpdateVendorHelp)
 end)

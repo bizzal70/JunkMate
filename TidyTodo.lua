@@ -72,8 +72,9 @@ function ns.TidyTodo()
         snapshot = ns.BankSnapshot()
         if not snapshot then return nil end
     end
+    -- The bank look isn't kept by ns.Survey, so the bags' own judgement
+    -- (which everything else reads) stays as it is.
     local ok, plan, stats = ns.Try("TidyPlan", ns.TidyPlan, snapshot)
-    if snapshot and ns.InvalidateSurvey then ns.InvalidateSurvey() end
     if not ok or type(stats) ~= "table" then return todo end
     local moves, marks = 0, 0
     for _, row in ipairs(plan or {}) do
@@ -313,15 +314,10 @@ function ns.UpdateTidyIcon()
 end
 
 -- Something changed: work it out again shortly (once, however many changes).
-local waiting = false
+-- Not mid-fight: for a hunter the bags change with every shot.
 function ns.TidyTodoChanged(delay)
     dirty = true
-    if waiting then return end
-    waiting = true
-    C_Timer.After(delay or 1, function()
-        waiting = false
-        ns.Try("UpdateTidyIcon", ns.UpdateTidyIcon)
-    end)
+    ns.Soon("UpdateTidyIcon", delay or 1, ns.UpdateTidyIcon, true)
 end
 
 local events = CreateFrame("Frame")

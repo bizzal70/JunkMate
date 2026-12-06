@@ -16,6 +16,42 @@ local SELL_INTERVAL = 0.15
 local FIRST_BAG, LAST_BAG = 0, 4
 local JUNK_QUALITY = 0
 
+-- Runs fn once, `delay` seconds after the first call for `key`, however
+-- many calls come in between (the bags change many times a second while
+-- looting, and with every shot for a hunter). notInFight: if a fight is on
+-- when it's due, it waits for the fight to end.
+local soonPending, soonAfterFight = {}, {}
+local peace = CreateFrame("Frame")
+pcall(peace.RegisterEvent, peace, "PLAYER_REGEN_ENABLED")
+peace:SetScript("OnEvent", function()
+    local due = soonAfterFight
+    soonAfterFight = {}
+    for key, fn in pairs(due) do ns.Try(key, fn) end
+end)
+local soonPeaceful = {}
+local function RunSoon(key)
+    local run = soonPending[key]
+    soonPending[key] = nil
+    if not run then return end
+    if soonPeaceful[key] and InCombatLockdown and InCombatLockdown() then
+        soonAfterFight[key] = run
+    else
+        ns.Try(key, run)
+    end
+end
+function ns.Soon(key, delay, fn, notInFight)
+    soonPeaceful[key] = notInFight and true or nil
+    if soonPending[key] then soonPending[key] = fn; return end
+    soonPending[key] = fn
+    C_Timer.After(delay, function() RunSoon(key) end)
+end
+-- Everything waiting, now (for the tests).
+function ns.FlushSoon()
+    local keys = {}
+    for key in pairs(soonPending) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do RunSoon(key) end
+end
+
 local defaults = {
     sellJunk = true,
     repair = true,

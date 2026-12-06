@@ -195,22 +195,22 @@ end
 check(ns.db.bagWarn and ns.db.bagLevel == 4, "the bags warning starts on, at 4 free slots")
 Fill(0, 13, 3)
 local before = #PRINTED
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(ns.bagsLow == 3 and PRINTED[#PRINTED]:find("Only 3 bag slots left.", 1, true) ~= nil, "3 free slots warns in chat: " .. tostring(PRINTED[#PRINTED]))
 check(ns.bagBadge.__shown and ns.badgeMark.__text == "3", "and the minimap button shows how many slots are left: " .. tostring(ns.badgeMark.__text))
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(#PRINTED == before + 1, "it says so once, not on every change")
 Fill(0, 16, 0)
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(ns.bagsLow == 0 and PRINTED[#PRINTED]:find("bags are full", 1, true) ~= nil and #PRINTED == before + 2, "and once more when the bags are full")
 check(ns.bagBadge.__shown and ns.badgeMark.__text == "!", "full bags turn the number into a flashing !")
 check(select(1, ns.BagStatus()):find("Bags full: 0 of 16 slots free", 1, true) ~= nil, "the options say the bags are full: " .. ns.BagStatus())
 Fill(0, 6, 10)
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(ns.bagsLow == nil and not ns.bagBadge.__shown, "with room again the ! goes away")
 check(select(1, ns.BagStatus()) == "Bags: 10 of 16 slots free.", "and the options show the free slots: " .. ns.BagStatus())
 Fill(0, 14, 2)
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(#PRINTED == before + 3, "and it warns afresh the next time")
 -- The game's own count, where it has one; a herb bag's free slots do not count.
 Fill(1, 0, 20)
@@ -219,7 +219,7 @@ C_Container.GetContainerNumFreeSlots = function(bag)
     for _, item in ipairs(BAGS[bag]) do if not item then free = free + 1 end end
     return free, bag == 1 and 32 or 0
 end
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 check(ns.bagsLow == 2, "a herb bag's empty slots do not count as room")
 SlashCmdList.JUNKMATE("bags")
 check(not ns.db.bagWarn and ns.bagsLow == nil and not ns.bagBadge.__shown, "/junkmate bags turns the warning off")
@@ -230,7 +230,7 @@ C_Container.GetContainerNumFreeSlots = function() error("something this client d
 check(pcall(Fire, "BAG_UPDATE_DELAYED"), "a surprise from the game while checking bags does not raise an error")
 C_Container.GetContainerNumFreeSlots = numFree
 Fill(0, 2, 14); Fill(1, 0, 0)
-Fire("BAG_UPDATE_DELAYED")
+Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 
 -- options window
 SlashCmdList.JUNKMATE("")
@@ -641,7 +641,7 @@ do
     list[14], list[15] = Item(2589, 3), Item(2589, 4)
     BAGS[0] = Bag(list, 16)
     local before = #PRINTED
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(#PRINTED == before and #tickers == 1, "down to 1 free slot with stacks to merge, it restacks before warning")
     RunTickers()
     check(BAGS[0][15].stackCount == 7 and BAGS[0][14] == false, "the two linen stacks become one")
@@ -650,7 +650,7 @@ do
     ns.db.restack = false
     BAGS[0][14] = Item(2589, 3)
     NOW = NOW + 60
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(#tickers == 0, "with restacking switched off, it does not")
     ns.db.restack = true
 
@@ -677,7 +677,7 @@ do
     check(DELETED[1] == 9001 and BAGS[0][16] == false and not room:IsShown(), "pressing Destroy destroys it")
     check(Said():find("Destroyed item:9001 (worth 5c) to make room.", 1, true) ~= nil, "and says what went: " .. Said())
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(LOOTED[1] == 1, "once the bags have room, the green is looted")
 
     -- Not this one, and keep always.
@@ -793,7 +793,7 @@ do
     JunkMate_DestroyOffered()
     check(#DELETED == deleted + 1 and not room:IsShown(), "the key binding destroys the offered item, even in a fight")
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(LOOTED[#LOOTED] == 1, "and the quest item is looted")
     Fire("LOOT_CLOSED")
     BAGS[0][16] = Item(9001)
@@ -1010,7 +1010,7 @@ do
     end
     for bag = 1, 4 do BAGS[bag] = {} end
     BAGS[0] = { Item(9010, 3), Item(9011, 4), Item(9021), Item(9022), Item(9070, 1, false), Item(9071), Item(9072), Item(9073) }
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
 
     local names = {}
     for _, item in ipairs(ns.RoomCandidates()) do names[#names + 1] = item.name end
@@ -1082,7 +1082,7 @@ do
         ns.db.keep[9002] = nil
         BAGS[0], BAGS[1] = saved0, saved1
         JUNK = 0
-        Fire("BAG_UPDATE_DELAYED")
+        Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     end
 
     -- The tooltip line.
@@ -1151,7 +1151,7 @@ do
     local many = {}
     for i = 1, 16 do many[i] = Item(9021) end
     BAGS[0] = many
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     ticks, USED = {}, {}
     Fire("MERCHANT_SHOW")
     timers = AFTERS; AFTERS = {}
@@ -1193,7 +1193,7 @@ do
     room.__scripts.OnHide(room)
     BAGS[0][14] = Item(9043)   -- the meat arrives in the freed slot
     local looted = #LOOTED
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     RunAfters()
     check(room.why:GetText() == "To make room for item:9042 (worth 6c).", "the offer says what the loot is worth: " .. tostring(room.why:GetText()))
     check(LOOTED[looted + 1] == 1 and room:IsShown() and room.why:GetText():find("item:9042", 1, true),
@@ -1202,7 +1202,7 @@ do
     -- With nothing cheaper than the tusk left, it says so instead.
     BAGS[0][15] = Item(9022)
     LOOTS[1].link, LOOTS[1].name = nil, nil
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     Fire("UI_ERROR_MESSAGE", 3, "Inventory is full.")
     RunAfters()
     check(not room:IsShown() and PRINTED[#PRINTED]:find("item:9042 is worth less than", 1, true), "a tusk worth less than anything on offer is left, and chat says so")
@@ -1248,7 +1248,7 @@ do
     NOW = NOW + 2
     room.destroy.__scripts.OnClick(room.destroy)
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     RunAfters()
     check(#HANDED == 1 and HANDED[1] == 0, "once there's room, the quest is handed in")
     Fire("QUEST_FINISHED")
@@ -1265,7 +1265,7 @@ do
     NOW = NOW + 2
     room.destroy.__scripts.OnClick(room.destroy)
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     RunAfters()
     check(#HANDED == 1 and PRINTED[#PRINTED]:find("talk to the quest giver again", 1, true), "with the quest window gone, it says to talk to the quest giver again: " .. PRINTED[#PRINTED])
 
@@ -1283,7 +1283,7 @@ do
     NOW = NOW + 2
     room.destroy.__scripts.OnClick(room.destroy)
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     RunAfters()
     check(#HANDED == 1 and PRINTED[#PRINTED]:find("pick it and complete the quest", 1, true), "with a reward to choose, it never chooses: it says to pick it")
     Fire("QUEST_FINISHED")
@@ -1399,7 +1399,7 @@ do
     Bags()
     NOW = NOW + 100
     local said = #PRINTED
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(#ticks == 1 and #PRINTED == said, "down to the warning with clams in the bags: they are opened, before any warning")
     for _ = 1, 6 do Tick() end
     check(table.concat(USED, " ") == "0:13 0:14 0:15" and #LOOTED >= 3, "each clam is opened in turn, and what's inside taken")
@@ -1450,13 +1450,13 @@ do
     BAGS[0][16] = Item(9022)
     SlashCmdList.JUNKMATE("open")
     check(#ticks == 0 and PRINTED[#PRINTED]:find("Free one slot first", 1, true), "with no free slot, it says one is needed first")
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     local item = ns.Survey(true).bySlot["0:13"]
     check(item and item.reason == "it opens; JunkMate opens it when your bags get full", "the tooltip says it will be opened")
     ns.db.openContainers = false
     BAGS[0][16] = false
     NOW = NOW + 100
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(#ticks == 0, "with the option off, nothing is opened")
     ns.db.openContainers = true
 end
@@ -1608,7 +1608,7 @@ do
     BAGS[0] = list
     for i = 8, 16 do BAGS[0][i] = false end
     for bag = 1, 4 do BAGS[bag] = {} end
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(ns.junkBadge:IsShown(), "junk to sell shows a coin on the minimap button")
     check(Hover():find("Junk to sell: 1 item (5c) | Nearest vendor: Mike Miller, 120 yd", 1, true)
         and Hover():find("Right-click: map pin on the nearest vendor", 1, true), "hovering the button says what it's worth and the nearest vendor: " .. Hover())
@@ -1617,10 +1617,10 @@ do
     check(WAYPOINT and math.abs(WAYPOINT[2] - 0.62) < 0.001, "right-clicking the button pins the vendor")
     -- No junk: no coin, nothing said.
     BAGS[0][7] = Item(9020)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(not ns.junkBadge:IsShown() and not Hover():find("Junk to sell", 1, true), "nothing to sell: no coin")
     BAGS[0][7] = Item(9001)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     -- Known vendors: tooltip and target.
     rawset(GameTooltip, "GetUnit", function() return "Mike Miller", "mouseover" end)
     UNITS.mouseover = { name = "Mike Miller" }
@@ -1667,7 +1667,7 @@ do
     list[7] = Item(9001)
     BAGS[0] = list
     for i = 8, 16 do BAGS[0][i] = false end
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(not notice:IsShown(), "off by default")
     SlashCmdList.JUNKMATE("junkbanner")
     local label
@@ -1684,7 +1684,7 @@ do
     SlashCmdList.JUNKMATE("junkbanner reset")
     check(ns.db.junkNoticePosition == nil and notice.__point[5] == -180, "/junkmate junkbanner reset puts it back")
     BAGS[0][7] = Item(9020)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(not notice:IsShown(), "nothing to sell: it goes away")
     SlashCmdList.JUNKMATE("junkbanner")
     check(not ns.db.junkBanner, "and /junkmate junkbanner switches it off again")
@@ -1715,7 +1715,7 @@ do
     for i = 8, 16 do BAGS[0][i] = false end
     for bag = 1, 4 do BAGS[bag] = {} end
     ns.junkCount = nil
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(TRACK[2] and TRACK[3] and TRACK[4] and not TRACK[1], "with junk to sell, the minimap tracks food and drink, reagent and repair vendors")
     local shown = {}
     for _, pin in ipairs(ns.vendorPins) do if pin:IsShown() then shown[#shown + 1] = pin end end
@@ -1723,19 +1723,19 @@ do
         "a known vendor in view gets a coin on the minimap, 50 yd east: " .. tostring(shown[1] and shown[1].__point[4]))
     -- Nothing left to sell: the tracking JunkMate switched on goes off, the coins go.
     BAGS[0][7] = Item(9020)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     shown = 0
     for _, pin in ipairs(ns.vendorPins) do if pin:IsShown() then shown = shown + 1 end end
     check(not TRACK[2] and not TRACK[3] and not TRACK[4] and shown == 0, "nothing left to sell: the tracking goes off, and the coins go")
     -- Tracking you switched on yourself is left alone.
     TRACK[2] = true
-    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED")
-    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED")
+    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
+    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(TRACK[2] == true, "food and drink tracking you switched on yourself stays on")
     -- The option off: no tracking, no coins.
     TRACK[2] = false
     ns.db.vendorMinimap = false
-    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED")
+    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     shown = 0
     for _, pin in ipairs(ns.vendorPins) do if pin:IsShown() then shown = shown + 1 end end
     check(not TRACK[3] and shown == 0, "with the option off, nothing on the minimap")
@@ -1861,7 +1861,7 @@ do
     BAGS[0] = list
     for i = 8, 16 do BAGS[0][i] = false end
     ns.junkCount = nil
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT and math.abs(WAYPOINT[2] - 0.55) < 0.001 and SUPERTRACKED, "with junk, the nearest vendor gets the map pin and arrow")
     -- Walk towards the other one: the pin moves.
     PLAYER.x = 0.78
@@ -1869,33 +1869,33 @@ do
     check(WAYPOINT and math.abs(WAYPOINT[2] - 0.8) < 0.001, "a closer vendor takes the pin")
     -- Sold out: the pin goes.
     BAGS[0][7] = Item(9020)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT == nil and ns.db.vendorWaypoint == nil, "nothing left to sell: the pin is cleared")
     -- Your own pin is left alone.
     WAYPOINT = { 1, 0.1, 0.1 }
     BAGS[0][7] = Item(9001)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT[2] == 0.1, "a map pin you placed yourself is never moved")
     BAGS[0][7] = Item(9020)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT and WAYPOINT[2] == 0.1, "or removed")
     -- Removing JunkMate's pin: not put back on that vendor this time.
     WAYPOINT = nil
     BAGS[0][7] = Item(9001)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT ~= nil, "(pinned again with new junk)")
     WAYPOINT = nil
     ns.UpdateVendorHelp()
     check(WAYPOINT == nil, "if you remove JunkMate's pin, it stays removed")
-    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED")
-    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED")
+    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
+    BAGS[0][7] = Item(9001); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT ~= nil, "until the next time you have junk")
     -- Option off: no pin.
     ns.db.vendorGuide = false
     ns.UpdateVendorHelp()
     check(WAYPOINT == nil, "with the option off, the pin JunkMate placed is cleared")
     ns.db.vendorGuide = true
-    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED")
+    BAGS[0][7] = Item(9020); Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     WAYPOINT = nil
 end
 
@@ -1992,7 +1992,7 @@ do
         "one press destroys all three")
     check(PRINTED[#PRINTED]:find("Destroyed 3 grey items (worth 61c) to make room.", 1, true), "and says so: " .. PRINTED[#PRINTED])
     room.__scripts.OnHide(room)
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     Fire("LOOT_CLOSED")
     -- One grey: no all-greys button.
     BAGS[0][14], BAGS[0][15], BAGS[0][16] = Item(9001), Item(9020), Item(9020)
@@ -2002,11 +2002,11 @@ do
     -- Help before full: the warning says what's next, and offers the greys.
     local saved = BAGS[0]
     BAGS[0] = { false, false, false, false, false, false, false, false }
-    Fire("BAG_UPDATE_DELAYED")   -- room again, so the warning can be given afresh
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()   -- room again, so the warning can be given afresh
     BAGS[0] = saved
     BAGS[0][15], BAGS[0][16] = false, Item(9002)
     NOW = NOW + 100
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     local warning
     for i = #PRINTED, math.max(1, #PRINTED - 5), -1 do
         if PRINTED[i]:find("Only 1 bag slot left.", 1, true) then warning = PRINTED[i] break end
@@ -2049,12 +2049,12 @@ do
     for i = 8, 16 do BAGS[0][i] = false end
     for bag = 1, 4 do BAGS[bag] = {} end
     ns.junkCount = nil
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT ~= nil, "(the vendor is pinned)")
     ns.UpdateVendorHelp()
     check(WAYPOINT ~= nil, "(and stays pinned while there's junk)")
     BAGS[0][7] = Item(9020)   -- sold
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(WAYPOINT == nil, "after selling, the pin is cleared even though the game rounded its position")
     C_Map.SetUserWaypoint = set
 end
@@ -2204,7 +2204,7 @@ do
     check(WAYPOINT and ns.db.vendorWaypoint, "(clicking pins the vendor)")
     for bag = 0, 4 do BAGS[bag] = {} end
     ns.junkCount = nil
-    Fire("BAG_UPDATE_DELAYED")
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     pcall(ns.UpdateVendorWaypoint, 0)
     check(WAYPOINT == nil and ns.db.vendorWaypoint == nil, "once there's no junk left, the vendor's pin is cleared")
     ns.db.vendorGuide = true
@@ -2814,6 +2814,47 @@ do
     for bag = 0, 4 do BAGS[bag] = {} end
     ns.InvalidateSurvey()
 end
+
+-- 0.47.3: bag changes are counted once things settle, and not mid-fight.
+do
+    local runs = 0
+    local function Count() runs = runs + 1 end
+    AFTERS = {}
+    for _ = 1, 5 do ns.Soon("test", 0.5, Count) end
+    check(#AFTERS == 1, "five changes in a row wait on one timer")
+    for _, fn in ipairs(AFTERS) do fn() end
+    AFTERS = {}
+    check(runs == 1, "and the work is done once")
+    IN_COMBAT = true
+    ns.Soon("test", 0.5, Count, true)
+    for _, fn in ipairs(AFTERS) do fn() end
+    AFTERS = {}
+    check(runs == 1, "mid-fight, work that can wait does")
+    IN_COMBAT = false
+    Fire("PLAYER_REGEN_ENABLED")
+    check(runs == 2, "and is done when the fight ends")
+    ns.Soon("test", 0.5, Count)
+    ns.FlushSoon()
+    for _, fn in ipairs(AFTERS) do fn() end
+    AFTERS = {}
+    check(runs == 3, "flushing runs it once, and the timer finds nothing left")
+end
+
+-- 0.47.3: the saved auction prices don't grow forever.
+do
+    local now = 100 * 86400 * 10
+    ns.db.auction = {
+        ["-Alliance"] = { prices = { [1] = 5, [2] = 6 }, seen = { [1] = now, [2] = now } },
+        ["Realm-Alliance"] = { prices = { [1] = 5, [2] = 6, [3] = 7 }, seen = { [1] = now - 91 * 86400, [2] = now - 10 * 86400 } },
+    }
+    local gone = ns.PruneAuctionStore(now)
+    local kept = ns.db.auction["Realm-Alliance"]
+    check(ns.db.auction["-Alliance"] == nil, "a store under an empty realm name is let go")
+    check(kept and kept.prices[1] == nil and kept.seen[1] == nil and kept.prices[2] == 6, "prices unseen for 90 days go, recent ones stay")
+    check(kept.prices[3] == 7, "a price with no time noted is left alone")
+    check(gone == 3, "and it counts what went: " .. tostring(gone))
+end
+
 
 -- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.
 do

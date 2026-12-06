@@ -1920,12 +1920,19 @@ events:SetScript("OnEvent", function(_, event)
         ns.mailOpen = false
         if mailPanel then mailPanel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then
+        -- Once things settle (selling or mailing changes the bags several
+        -- times a second), not once per change.
         if window and window:IsShown() and ns.bankOpen then
-            C_Timer.After(0.6, function() ns.Try("ReplanTidy", ns.ReplanTidy) end)
+            ns.Soon("ReplanTidy", 0.6, ns.ReplanTidy)
         end
-        if mailPanel and mailPanel:IsShown() then ns.Try("UpdateMailPanel", UpdateMailPanel) end
-        if auctionPanel and auctionPanel:IsShown() then ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end
-        if vendorPanel and vendorPanel:IsShown() then ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel) end
+        if (mailPanel and mailPanel:IsShown()) or (auctionPanel and auctionPanel:IsShown())
+                or (vendorPanel and vendorPanel:IsShown()) then
+            ns.Soon("UpdateTidyPanels", 0.3, function()
+                if mailPanel and mailPanel:IsShown() then ns.Try("UpdateMailPanel", UpdateMailPanel) end
+                if auctionPanel and auctionPanel:IsShown() then ns.Try("UpdateAuctionPanel", ns.UpdateAuctionPanel) end
+                if vendorPanel and vendorPanel:IsShown() then ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel) end
+            end)
+        end
     end
 end)
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BAG_UPDATE_DELAYED",
@@ -1957,8 +1964,8 @@ function ns.SlotGroups()
         local okDecide, group = ns.Try("Decide", Decide, item)
         if okDecide and group and COLORS[group] and not (item.inBank and group == "bank") then map[key] = group end
     end
-    -- The bags-only judgement is what everything else reads.
-    if bankItems and ns.InvalidateSurvey then ns.InvalidateSurvey() end
+    -- A look with the bank's items isn't kept (ns.Survey), so the
+    -- bags-only judgement everything else reads is untouched.
     return map
 end
 
@@ -2173,8 +2180,11 @@ do
         if not ns.db then return end
         local buttons = ItemButtons()
         if #buttons == 0 and not next(bordered) and not next(upgraded) then lastCount = 0; return end
-        local changed = stale or #buttons ~= lastCount
-        if stale then
+        -- Not worked out again mid-fight (for a hunter the bags change with
+        -- every shot); the borders already drawn stay until it ends.
+        local fighting = InCombatLockdown and InCombatLockdown()
+        local changed = (stale and not fighting) or #buttons ~= lastCount
+        if stale and not fighting then
             stale = false
             local ok, groups = ns.Try("SlotGroups", ns.SlotGroups)
             slotGroups = ok and groups or {}

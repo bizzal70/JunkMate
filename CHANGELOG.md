@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.47.3
+
+- **Smoother while looting and fighting:** when your bags change (every loot, and every shot for a hunter), JunkMate now counts your junk, works out the Tidy up to-do list and redraws the bag borders once things settle, not once per change. Mid-fight it waits until the fight ends. Making room for loot is as quick as before.
+- The vendor arrows on the minimap update five times a second, and only when you move or turn.
+- **Smaller saved file:** auction prices nobody has seen for 90 days are let go (anything over 30 days was never acted on), along with an old copy saved under an empty realm name before 0.29.3.
+- Errors from other addons cost less: JunkMate only looks closer when an error could be its own, and not again for the same error repeating.
+
 ## 0.47.2
 
 - **Quest items the game doesn't mark:** JunkMate now reads what your quests still ask you to collect (for example "Goretusk Snout: 1/3"). When your bags are full, that loot is treated like a quest item, so JunkMate offers to make room for it even though it sells for nothing. It also never offers to sell or destroy something a quest still needs. Once the quest has enough, the item goes back to normal.
