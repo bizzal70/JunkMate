@@ -524,8 +524,10 @@ end
 
 local function ReadNeeds()
     local found = {}
-    local function Add(text, kind, finished)
-        if finished or (kind ~= nil and kind ~= "item") then return end
+    -- A goal that's done ("14/14") still needs the items: they are handed
+    -- in when the quest is. Only leaving the log lets them go.
+    local function Add(text, kind)
+        if kind ~= nil and kind ~= "item" then return end
         local name = ns.ObjectiveItemName(text)
         if name then found[name] = true end
     end
@@ -858,6 +860,44 @@ local function BagSlotOf(tooltip)
     if owner.GetID then slot = owner:GetID() end
     bag, slot = Number(bag), Number(slot)
     if bag and slot and bag >= FIRST_BAG and bag <= LAST_BAG and slot >= 1 then return bag, slot end
+    if bag and slot and slot >= 1 and ns.IsBankBag(bag) then return bag, slot, true end
+end
+
+-- Whether a container is part of the bank (the bank itself, its bags or
+-- tabs, the reagent bank), not your bags.
+function ns.IsBankBag(bag)
+    bag = Number(bag)
+    if not bag then return false end
+    if bag == (Number(BANK_CONTAINER) or -1) or bag == (Number(REAGENTBANK_CONTAINER) or -3) then return true end
+    local index = Enum and Enum.BagIndex
+    if type(index) == "table" then
+        for name, id in pairs(index) do
+            if id == bag and type(name) == "string" and (name:find("^BankBag_") or name:find("^CharacterBankTab_")
+                    or name:find("^AccountBankTab_") or name == "Bank" or name == "Reagentbank") then
+                return true
+            end
+        end
+        if index.ReagentBag and bag == index.ReagentBag then return false end
+    end
+    -- Older clients: bags 5 to 11 are the bank's.
+    return bag > LAST_BAG and bag <= LAST_BAG + (Number(NUM_BANKBAGSLOTS) or 7) and not (index and index.ReagentBag == bag)
+end
+
+-- The tooltip line for something in the bank: only when a quest still
+-- needs it, since everything else there is kept anyway.
+function ns.BankWhyLine(itemID)
+    local name
+    if C_Item and C_Item.GetItemNameByID then
+        local ok, found = pcall(C_Item.GetItemNameByID, itemID)
+        if ok and Usable(found) then name = found end
+    end
+    if not name and C_Item and C_Item.GetItemInfo then
+        local ok, found = pcall(C_Item.GetItemInfo, itemID)
+        if ok and Usable(found) then name = found end
+    end
+    if name and ns.QuestNeeds(name) then
+        return "JunkMate: a quest still needs this. Take it out of the bank."
+    end
 end
 
 -- The tooltip line for the item in a bag slot, or nil.
@@ -887,7 +927,7 @@ function ns.AddWhyLine(tooltip, data)
     if not (ns.db and ns.db.whyTooltip) or tooltip ~= GameTooltip then return end
     local itemID = data and data.id
     if not Number(itemID) then return end
-    local bag, slot = BagSlotOf(tooltip)
+    local bag, slot, inBank = BagSlotOf(tooltip)
     -- Bag addons (Bagnon, AdiBags, Baganator...) use their own buttons: the
     -- tooltip's own data says which item it is, and the game where it is.
     if not bag and data.guid and C_Item and C_Item.GetItemLocation then
@@ -895,10 +935,19 @@ function ns.AddWhyLine(tooltip, data)
         if ok and type(location) == "table" and location.IsBagAndSlot and location:IsBagAndSlot() then
             local okSlot, b, s = pcall(location.GetBagAndSlot, location)
             b, s = okSlot and Number(b), okSlot and Number(s)
-            if b and s and b >= FIRST_BAG and b <= LAST_BAG then bag, slot = b, s end
+            if b and s and b >= FIRST_BAG and b <= LAST_BAG then bag, slot = b, s
+            elseif b and s and ns.IsBankBag(b) then bag, slot, inBank = b, s, true end
         end
     end
     if not bag then return end
+    if inBank then
+        local line = ns.BankWhyLine(itemID)
+        if line then
+            tooltip:AddLine(line, 1, 0.82, 0.3, true)
+            tooltip:Show()
+        end
+        return
+    end
     local line = ns.WhyLine(bag, slot, itemID)
     if not line then return end
     tooltip:AddLine(line, 0.85, 0.63, 0.40, true)

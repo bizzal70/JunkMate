@@ -732,7 +732,11 @@ do
     Fire("LOOT_CLOSED")
     room.__scripts.OnHide(room)
     OBJECTIVES[1].finished = true
-    check(ns.RefreshQuestNeeds() and not ns.QuestNeeds("Shiny Pebble"), "once the quest has enough, it isn't needed any more")
+    OBJECTIVES[1].text = "Shiny Pebble: 3/3"
+    ns.RefreshQuestNeeds()
+    check(ns.QuestNeeds("Shiny Pebble"), "a goal that's done still needs the items until the quest is handed in")
+    OBJECTIVES = {}
+    check(ns.RefreshQuestNeeds() and not ns.QuestNeeds("Shiny Pebble"), "once the quest is handed in, it isn't needed any more")
     C_QuestLog = savedLog
     ns.RefreshQuestNeeds()
 
@@ -1104,6 +1108,22 @@ do
     check(Why(6, 9999) == "", "nothing is said if the item there is not the one on the tooltip")
     owner.GetBagID = function() return 7 end
     check(Why(1, 9010) == "", "nor for anything that is not in the bags")
+    -- In the bank: said only when a quest still needs it.
+    local savedLog, savedName = C_QuestLog, C_Item.GetItemNameByID
+    C_QuestLog = {
+        GetNumQuestLogEntries = function() return 1 end,
+        GetInfo = function() return { questID = 40 } end,
+        GetQuestObjectives = function() return { { text = "3/3 Goretusk Snout", type = "item", finished = true } } end,
+    }
+    ns.RefreshQuestNeeds()
+    C_Item.GetItemNameByID = function(id) return id == 9010 and "Goretusk Snout" or "Something Else" end
+    owner.GetBagID = function() return -1 end
+    check(Why(1, 9010) == "JunkMate: a quest still needs this. Take it out of the bank.", "a quest item in the bank says to take it out: " .. Why(1, 9010))
+    check(Why(1, 9011) == "", "anything else in the bank says nothing")
+    check(ns.IsBankBag(-1) and ns.IsBankBag(6) and not ns.IsBankBag(0) and not ns.IsBankBag(4), "bank containers are told from bags")
+    C_QuestLog, C_Item.GetItemNameByID = savedLog, savedName
+    ns.RefreshQuestNeeds()
+    owner.GetBagID = function() return 7 end
     -- A bag addon's button: no bag number on it, but the tooltip's item GUID says where it is.
     local bagAddonButton = {}
     rawset(GameTooltip, "GetOwner", function() return bagAddonButton end)

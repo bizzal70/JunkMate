@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.47.5
+
+- **Quest items stay quest items until you hand the quest in:** a goal that's done (14/14 Golem Isospring) no longer turns its items back into crafting materials.
+- **Quest items in the bank say so:** hovering one there tells you a quest still needs it, so you take it out.
+
 ## 0.47.4
 
 - **The controller cursor does less in the background:** it only looks the window over while a controller is in use, and once a second (not four times) while it stays on one button.
