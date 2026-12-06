@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.47.4
+
+- **The controller cursor does less in the background:** it only looks the window over while a controller is in use, and once a second (not four times) while it stays on one button.
+
 ## 0.47.3
 
 - **Smoother while looting and fighting:** when your bags change (every loot, and every shot for a hunter), JunkMate now counts your junk, works out the Tidy up to-do list and redraws the bag borders once things settle, not once per change. Mid-fight it waits until the fight ends. Making room for loot is as quick as before.
