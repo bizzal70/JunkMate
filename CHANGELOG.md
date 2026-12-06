@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.47.2
+
+- **Quest items the game doesn't mark:** JunkMate now reads what your quests still ask you to collect (for example "Goretusk Snout: 1/3"). When your bags are full, that loot is treated like a quest item, so JunkMate offers to make room for it even though it sells for nothing. It also never offers to sell or destroy something a quest still needs. Once the quest has enough, the item goes back to normal.
+
 ## 0.47.1
 
 - **The controller's Y:** a greyed-out button no longer takes the Y (pressing it did nothing, and the game took the press for its own), and the game's yellow pointer is put away if it stays on screen after a window closes (it held the stick and D-pad until the screen was tapped).

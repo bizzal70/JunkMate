@@ -499,6 +499,81 @@ function ns.InvalidateSurvey()
     survey = nil
 end
 
+----------------------------------------------------------------------------
+-- What your quests still need
+----------------------------------------------------------------------------
+
+-- Names (lower case) of the items your quests still ask you to collect:
+-- "Goretusk Snout: 1/3" or "1/3 Goretusk Snout" in the quest log. Some of
+-- these the game doesn't call quest items, so without this JunkMate could
+-- pass them over when the bags are full, or offer them for sale.
+local needs = {}
+local needsKey = ""
+
+-- "Goretusk Snout: 1/3", "1/3 Goretusk Snout", "Goretusk Snout (Complete)"
+-- -> "goretusk snout"
+function ns.ObjectiveItemName(text)
+    if not Usable(text) or type(text) ~= "string" then return end
+    local name = text:gsub("%s*%(.-%)%s*$", "")
+    name = name:gsub("^%s*%d+%s*/%s*%d+%s*", "")
+    name = name:gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
+    name = name:gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then return end
+    return name:lower()
+end
+
+local function ReadNeeds()
+    local found = {}
+    local function Add(text, kind, finished)
+        if finished or (kind ~= nil and kind ~= "item") then return end
+        local name = ns.ObjectiveItemName(text)
+        if name then found[name] = true end
+    end
+    local log = C_QuestLog
+    if log and log.GetNumQuestLogEntries and log.GetInfo and log.GetQuestObjectives then
+        local count = Number(log.GetNumQuestLogEntries()) or 0
+        for index = 1, count do
+            local info = log.GetInfo(index)
+            local questID = type(info) == "table" and not info.isHeader and Number(info.questID)
+            if questID then
+                for _, objective in ipairs(log.GetQuestObjectives(questID) or {}) do
+                    if type(objective) == "table" then
+                        Add(objective.text, objective.type, objective.finished)
+                    end
+                end
+            end
+        end
+    elseif GetNumQuestLogEntries and GetQuestLogLeaderBoard and GetNumQuestLeaderBoards then
+        local count = Number((GetNumQuestLogEntries())) or 0
+        for index = 1, count do
+            for board = 1, Number(GetNumQuestLeaderBoards(index)) or 0 do
+                Add(GetQuestLogLeaderBoard(board, index))
+            end
+        end
+    end
+    return found
+end
+
+-- Look at the quest log again; true if what it needs changed.
+function ns.RefreshQuestNeeds()
+    local ok, found = pcall(ReadNeeds)
+    if not ok or type(found) ~= "table" then return false end
+    local names = {}
+    for name in pairs(found) do names[#names + 1] = name end
+    table.sort(names)
+    local key = table.concat(names, "|")
+    if key == needsKey then return false end
+    needs, needsKey = found, key
+    return true
+end
+
+-- True if a quest still asks you to collect this item (a name or a link).
+function ns.QuestNeeds(name)
+    if not Usable(name) or type(name) ~= "string" then return false end
+    name = name:match("%[(.-)%]") or name
+    return needs[name:lower()] == true
+end
+
 -- A look through the bags: every item gets either a tier (1 grey, 2
 -- outgrown food or drink, 3 gear) and a description, or the reason it is
 -- kept. Returns { list = the items that could go, cheapest first, with
@@ -567,6 +642,7 @@ function ns.Survey(fresh, extra)
             if ok and type(quest) == "table" and (quest.isQuestItem or quest.questID) then return nil, "a quest item" end
         end
         if facts.classID == 12 then return nil, "a quest item" end
+        if ns.QuestNeeds(facts.name) then return nil, "a quest still needs it" end
         if TOOLS[item.itemID] then return nil, "a profession tool" end
         if KEEP[item.itemID] then return nil, "always kept" end
         local quality = item.quality or facts.quality
@@ -838,6 +914,7 @@ end
 -- better and upgrades 2, anything else 1.
 function ns.LootWanted(skip)
     if not (GetNumLootItems and GetLootSlotInfo and GetLootSlotLink) then return end
+    if ns.RefreshQuestNeeds() then ns.InvalidateSurvey() end
     local count = Number(GetNumLootItems()) or 0
     local context, best = Context(), nil
     for slot = 1, count do if slot ~= skip then
@@ -847,7 +924,8 @@ function ns.LootWanted(skip)
             local facts = ns.ItemFacts(link)
             quality = Number(quality) or (facts and facts.quality) or 1
             local score = 1
-            if isQuestItem or Number(questID) or (facts and facts.classID == 12) then
+            if isQuestItem or Number(questID) or (facts and facts.classID == 12)
+                    or ns.QuestNeeds(name) or ns.QuestNeeds(link) then
                 score = 4
             elseif facts and facts.classID == 7 then
                 score = 3
@@ -881,6 +959,7 @@ local current            -- { item, loot } on offer
 local skipped = {}       -- bag:slot passed over with "Not this one"
 local armedAt = 0
 local said = false       -- a "nothing to destroy" line already said for this loot
+local questLook = false  -- a quest log look is on its way
 ns.pendingLoot = nil     -- loot slot to take once the bags have room
 ns.destroyed = {}        -- this session's destroyed items, for /junkmate destroyed
 
@@ -1618,7 +1697,17 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "PLAYER_LEVEL_UP" or event == "EQUIPMENT_SETS_CHANGED" then
         ns.InvalidateSurvey()
+    elseif event == "QUEST_LOG_UPDATE" then
+        -- Fires often; look once things settle.
+        if not questLook then
+            questLook = true
+            C_Timer.After(0.5, function()
+                questLook = false
+                if ns.RefreshQuestNeeds() then ns.InvalidateSurvey() end
+            end)
+        end
     elseif event == "PLAYER_LOGIN" then
+        ns.RefreshQuestNeeds()
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
                 and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
@@ -1638,6 +1727,6 @@ events:SetScript("OnEvent", function(_, event, ...)
 end)
 for _, event in ipairs({ "UI_ERROR_MESSAGE", "LOOT_CLOSED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
         "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "EQUIPMENT_SETS_CHANGED", "PLAYER_LOGIN",
-        "CHAT_MSG_SYSTEM", "QUEST_COMPLETE", "QUEST_FINISHED" }) do
+        "CHAT_MSG_SYSTEM", "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_LOG_UPDATE" }) do
     pcall(events.RegisterEvent, events, event)
 end

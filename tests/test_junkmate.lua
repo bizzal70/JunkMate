@@ -710,6 +710,32 @@ do
     check(#PRINTED == before + 1, "only once per loot window")
     Fire("LOOT_CLOSED")
 
+    -- Loot a quest still asks for, though the game doesn't call it a quest item.
+    check(ns.ObjectiveItemName("Goretusk Snout: 1/3") == "goretusk snout"
+        and ns.ObjectiveItemName("1/3 Goretusk Snout") == "goretusk snout"
+        and ns.ObjectiveItemName("Goretusk Snout: 3/3 (Complete)") == "goretusk snout"
+        and ns.ObjectiveItemName("") == nil, "quest objective lines give the item's name")
+    local savedLog = C_QuestLog
+    local OBJECTIVES = { { text = "Shiny Pebble: 1/3", type = "item", finished = false },
+                         { text = "Kobolds slain: 2/8", type = "monster", finished = false } }
+    C_QuestLog = {
+        GetNumQuestLogEntries = function() return 2 end,
+        GetInfo = function(i) if i == 1 then return { isHeader = true } end return { questID = 38 } end,
+        GetQuestObjectives = function() return OBJECTIVES end,
+    }
+    check(ns.RefreshQuestNeeds() and ns.QuestNeeds("Shiny Pebble") and ns.QuestNeeds("[Shiny Pebble]")
+        and not ns.QuestNeeds("Kobolds slain"), "the quest log's item objectives are read, kill counts are not")
+    check(ns.LootWanted().score == 4, "loot a quest still needs counts as a quest item")
+    Fire("UI_ERROR_MESSAGE", 3, "Inventory is full.")
+    RunAfters()
+    check(room:IsShown(), "so the bags make room for it even though it's worth nothing")
+    Fire("LOOT_CLOSED")
+    room.__scripts.OnHide(room)
+    OBJECTIVES[1].finished = true
+    check(ns.RefreshQuestNeeds() and not ns.QuestNeeds("Shiny Pebble"), "once the quest has enough, it isn't needed any more")
+    C_QuestLog = savedLog
+    ns.RefreshQuestNeeds()
+
     -- Safety.
     LOOTS = {}
     SlashCmdList.JUNKMATE("room")
