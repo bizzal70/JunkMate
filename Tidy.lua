@@ -2149,6 +2149,25 @@ function ns.ApplyUpgradeMarks(buttons)
     return count
 end
 
+-- For BagMate's colour key and item tooltips (BagMate 1.3.0+): the tidy's
+-- border on a bag slot, while the borders are on. Returns the job's key,
+-- its colour (r, g, b), a short name and what to do, or nil.
+local BORDER_NAME = { bank = "Bank", alt = "Mail to alt", auction = "Auction", disenchant = "Disenchant", vendor = "Vendor" }
+local BORDER_WHY = {
+    bank = "put it in the bank: your professions use it",
+    alt = "mail it to an alt who uses it",
+    auction = "sell it at the auction house",
+    disenchant = "disenchant it",
+    vendor = "sell it to a vendor",
+}
+function JunkMate_TidyBorder(bag, slot)
+    if not (ns.db and ns.db.tidyBorders ~= false) or bag == nil or slot == nil then return nil end
+    local group = slotGroups[bag .. ":" .. slot]
+    local c = group and COLORS[group]
+    if not c then return nil end
+    return group, c[1], c[2], c[3], BORDER_NAME[group], BORDER_WHY[group]
+end
+
 function ns.RefreshTidyBorders()
     bankWalk = nil
     ns.Try("ApplyUpgradeMarks", ns.ApplyUpgradeMarks)

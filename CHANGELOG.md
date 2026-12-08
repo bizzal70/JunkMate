@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.47.6
+
+- BagMate 1.3.0 can now ask what each tidy border means, for its colour key and item tooltips.
+
 ## 0.47.5
 
 - **Quest items stay quest items until you hand the quest in:** a goal that's done (14/14 Golem Isospring) no longer turns its items back into crafting materials.
