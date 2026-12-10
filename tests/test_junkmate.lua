@@ -565,6 +565,10 @@ do
     check(bound[w] == nil, "when a fight starts, B is handed back at once")
     Fire("PLAYER_REGEN_ENABLED")
     check(bound[w] == "PAD2", "and borrowed again once the fight is over")
+    Fire("LOOT_OPENED")
+    check(bound[w] == nil, "while the loot window is open, B is the loot window's")
+    Fire("LOOT_CLOSED")
+    check(bound[w] == "PAD2", "and borrowed again once looting ends")
     w:Hide(); w.__scripts.OnHide(w)
 end
 
@@ -915,6 +919,15 @@ do
     check(bound.PAD4 == "CLICK JunkMateRoomDestroy:LeftButton" and bound.PADRSHOULDER == "CLICK JunkMateRoomNext:LeftButton"
         and bound.PADLSHOULDER == "CLICK JunkMateRoomKeep:LeftButton" and bound.PAD2 ~= nil and bound.PAD1 == nil and bound.PAD3 == nil,
         "Y destroys, RB skips, LB keeps and B closes; A and X are left to the loot window")
+    -- Bindings kept per window here: every window clears only its own.
+    local byOwner = {}
+    SetOverrideBinding = function(owner, _, key, command) byOwner[owner] = byOwner[owner] or {}; byOwner[owner][key] = command end
+    ClearOverrideBindings = function(owner) byOwner[owner] = nil end
+    Fire("LOOT_OPENED")
+    check(byOwner[room] and byOwner[room].PAD2 ~= nil and byOwner[room].PAD4 ~= nil, "the room offer keeps its buttons while the loot window is open")
+    Fire("LOOT_CLOSED")
+    SetOverrideBinding = function(_, _, key, command) bound[key] = command end
+    ClearOverrideBindings = function() bound = {} end
     room:Hide(); room.__scripts.OnHide(room)
     check(next(bound) == nil, "and they go back once it closes")
     ns.db.makeRoom = false

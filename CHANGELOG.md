@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.49.1
+
+- **B closes the loot window while JunkMate's windows are open.** It's borrowed again once looting ends.
+- Under the hood: the shared controller cursor (DPad.lua) is now the same in every addon of the suite.
+- Under the hood: README refreshed: the ammo warning row says it's for hunters, warriors and rogues; "More from this author" list refreshed.
+- Under the hood: when something inside the addon goes wrong, the error log keeps every answer the code was giving back (a function returning a gap, like 1, nil, 3, lost the 3).
+
 ## 0.49.0
 
 - **Every option has a tip:** hover a row in the options window, or move the controller's cursor onto it, for one line on what it does.

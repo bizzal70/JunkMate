@@ -1166,7 +1166,10 @@ window:HookScript("OnShow", function()
     end
 end)
 -- Not A, X or B's loot-window jobs (A loot, X loot all): Y destroys, the
--- shoulder buttons skip or keep.
+-- shoulder buttons skip or keep. This window belongs to looting, so it
+-- keeps its buttons while the loot window is open (other windows hand B to
+-- the loot window then).
+window.padWhileLooting = true
 ns.CloseWithPadB(window, { PAD4 = "JunkMateRoomDestroy", PADRSHOULDER = "JunkMateRoomNext", PADLSHOULDER = "JunkMateRoomKeep",
     PADDUP = "JunkMateRoomGreys" })
 
