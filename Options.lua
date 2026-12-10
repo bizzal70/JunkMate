@@ -298,9 +298,21 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
-        function() return "Bankers open the bank straight away" end,
-        function() return ns.db.skipBanker ~= false end,
-        function() ns.db.skipBanker = ns.db.skipBanker == false end)
+        -- With BagMate loaded it's BagMate's setting: shown greyed, with
+        -- where to change it.
+        function()
+            if ns.BagMateBanker() ~= nil then return "|cff888888Bankers: set in BagMate's options|r" end
+            return "Bankers open the bank straight away"
+        end,
+        function()
+            local bagMate = ns.BagMateBanker()
+            if bagMate ~= nil then return bagMate end
+            return ns.db.skipBanker ~= false
+        end,
+        function()
+            if ns.BagMateBanker() ~= nil then ns.SayBankerInBagMate(); return end
+            ns.db.skipBanker = ns.db.skipBanker == false
+        end)
 
     CreateRow(window, 0, true,
         function() return "Show the click-to-open line for clams" end,

@@ -9,11 +9,11 @@ Formerly called VendorMate. It was renamed in 0.3.0 because a Retail addon calle
 Every time you open a vendor window, JunkMate:
 
 - **sells the junk** in your bags (the grey items the game's own "Sell All Junk" button would sell), and
-- **repairs your gear**, if the vendor can and you can afford it,
+- **then repairs your gear**, if the vendor can and you can afford it (the junk money counts, so selling can pay for the repairs),
 
 then tells you in chat what that earned and cost, for example:
 
-> Sold 7 junk items for 12s 50c. Repaired for 34s.
+> Sold 7 junk items for 12s 50c, then repaired for 34s.
 
 Hold **Shift** while opening a vendor to skip both that time.
 
@@ -59,7 +59,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **To sell here:** at the auction house and at a vendor, a small JunkMate panel lists what Tidy up says to sell there. At the auction house, Sell picks it up: click the sell slot and post it; at a vendor, Sell sells it and Keep keeps it for good. Drag any of these panels to move it; `/junkmate panels reset` puts them back.
 
-**Straight to your bank:** talking to a banker opens the bank at once, without the "deposit box" chat. A banker with anything else to say shows the chat as usual, and holding Shift always does.
+**Straight to your bank:** talking to a banker opens the bank at once, without the "deposit box" chat. A banker with anything else to say shows the chat as usual, and holding Shift always does. With [BagMate](https://www.curseforge.com/wow/addons/bagmate) installed, this is BagMate's setting (Options > AddOns > BagMate), so the two can't undo each other.
 
 **Low on ammo:** with a bow, crossbow or gun, once your arrows or bullets drop below 200, an arrow or bullet shows on the minimap button (red and pulsing below 50), a line on screen says how many are left, and a map pin goes on the nearest vendor JunkMate knows who sells your kind (it learns them when you open their shop). Restock and it all goes away. `/junkmate ammo` turns it off; `/junkmate ammo 300` sets the level.
 
@@ -86,7 +86,7 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Restack the bank when it opens | (options window), or `/junkmate bank` to run it now |
 | Show the Tidy up window at the bank | `/junkmate tidy on` / `off`; `/junkmate tidy` opens it now |
 | Colour the borders of Tidy up's items | `/junkmate tidy borders` (`/junkmate tidy borders check` says what it can see) |
-| Bankers open the bank straight away | `/junkmate banker` |
+| Bankers open the bank straight away | `/junkmate banker` (set in BagMate when it's installed) |
 | Show the click-to-open line for clams | `/junkmate open banner` |
 | Price what I put up (without AuctionMate) | `/junkmate autoprice` |
 | Warn when ammo runs low | `/junkmate ammo` (`/junkmate ammo 300` sets the level) |

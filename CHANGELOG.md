@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.47.7
+
+- **Short on gold? The junk now pays for the repairs:** JunkMate sells your junk first, then repairs once the money is in, and says "Sold 3 junk items for 12s, then repaired for 34s." It only says you can't afford it when even the junk money isn't enough.
+- **One "skip the banker's chat" setting:** with BagMate installed, BagMate's tick decides. JunkMate's row now says "set in BagMate", so unticking one no longer looks broken because the other one was still on.
+- The error-copy window (`/junkmate errors copy`) no longer notes a new error each time it opens.
+
 ## 0.47.6
 
 - BagMate 1.3.0 can now ask what each tidy border means, for its colour key and item tooltips.

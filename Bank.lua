@@ -209,11 +209,33 @@ function ns.BankerChoice()
     return options[1]
 end
 
+-- With BagMate loaded, "skip the banker's chat" is BagMate's setting, so
+-- the two ticks can't undo each other: nil when BagMate isn't there, else
+-- BagMate's choice (true = skip). BagMate_SkipBanker is in BagMate 1.3.1+;
+-- an older BagMate still has BagMate_BankerChat, so it owns it too (on).
+function ns.BagMateBanker()
+    if type(BagMate_SkipBanker) == "function" then
+        local ok, skip = pcall(BagMate_SkipBanker)
+        return ok and skip and true or false
+    end
+    if type(BagMate_BankerChat) == "function" then return true end
+    return nil
+end
+
+function ns.SayBankerInBagMate()
+    ns.Print(("With BagMate installed, BagMate decides this (now %s): Options > AddOns > BagMate, or type /bagmate.")
+        :format(ns.BagMateBanker() and "bankers open the bank straight away" or "bankers show their chat first"))
+end
+
 function ns.SkipBankerChat()
-    if not (ns.db and ns.db.skipBanker ~= false) then return false end
+    if not ns.db then return false end
+    local bagMate = ns.BagMateBanker()
+    if bagMate == false then return false end
+    if bagMate == nil and ns.db.skipBanker == false then return false end
     if IsShiftKeyDown and IsShiftKeyDown() then return false end
-    -- BagMate does the same, and keeps the chat out of sight.
-    if BagMate_BankerChat and BagMate_BankerChat() then return true end
+    -- BagMate does the same, and keeps the chat out of sight. When it
+    -- doesn't (its own window off), its choice is still followed here.
+    if bagMate and BagMate_BankerChat and BagMate_BankerChat() then return true end
     local option = ns.BankerChoice()
     if not option then return false end
     local gossip = C_GossipInfo

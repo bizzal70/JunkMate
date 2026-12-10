@@ -74,7 +74,32 @@ check(REPAIRS == 1 and MONEY == 47850 and said:find("Repaired for 34s.", 1, true
 
 JUNK, JUNK_VALUE, REPAIR_COST = 1, 80, 500
 said = visit()
-check(said:find("Sold 1 junk item for 80c.", 1, true) ~= nil and said:find("Repaired for 5s.", 1, true) ~= nil, "selling and repairing together are reported correctly: " .. said)
+check(said:find("Sold 1 junk item for 80c, then repaired for 5s.", 1, true) ~= nil, "selling and repairing together are reported correctly: " .. said)
+
+-- Short on gold: the junk money pays for the repairs, so sell first.
+JUNK, JUNK_VALUE, REPAIR_COST, MONEY = 2, 2000, 1500, 1000
+local repairsBefore, sellsBefore = REPAIRS, SELL_CALLS
+Fire("MERCHANT_SHOW")
+check(REPAIRS == repairsBefore, "with junk to sell, repairing waits for the money to arrive")
+MONEY = MONEY + PENDING; PENDING = 0
+do local timers = AFTERS; AFTERS = {}; for _, fn in ipairs(timers) do fn() end end
+Fire("MERCHANT_CLOSED")
+check(REPAIRS == repairsBefore + 1 and MONEY == 1500, "the junk money pays for repairs the purse alone could not")
+check(PRINTED[#PRINTED]:find("Sold 2 junk items for 20s, then repaired for 15s.", 1, true) ~= nil, "and it says so: " .. PRINTED[#PRINTED])
+check(not PRINTED[#PRINTED - 1] or not PRINTED[#PRINTED - 1]:find("more than you are carrying", 1, true), "with no 'can't afford' line")
+-- Still short even after selling: say so, and don't repair.
+JUNK, JUNK_VALUE, REPAIR_COST, MONEY = 1, 100, 5000, 1000
+said = visit()
+check(REPAIRS == repairsBefore + 1 and said:find("more than you are carrying, even after selling the junk", 1, true) ~= nil
+    and said:find("Sold 1 junk item for 1s.", 1, true) ~= nil, "still short after selling: no repair, and it says why: " .. said)
+-- The vendor closed before the money arrived: no repair from a closed shop.
+JUNK, JUNK_VALUE, REPAIR_COST, MONEY = 1, 100, 500, 50000
+Fire("MERCHANT_SHOW"); Fire("MERCHANT_CLOSED")
+do local timers = AFTERS; AFTERS = {}; for _, fn in ipairs(timers) do fn() end end
+check(REPAIRS == repairsBefore + 1, "closing the vendor before the money arrives skips the repair")
+REPAIR_COST, MONEY, PENDING = 0, 50000, 0
+-- The counts the checks below were written with.
+REPAIRS, SELL_CALLS = repairsBefore, sellsBefore
 
 JUNK, JUNK_VALUE, REPAIR_COST = 2, 100, 700
 SHIFT = true
@@ -502,6 +527,26 @@ do
     check(bound[w] == nil, "when a fight starts, B is handed back at once")
     Fire("PLAYER_REGEN_ENABLED")
     check(bound[w] == "PAD2", "and borrowed again once the fight is over")
+    w:Hide(); w.__scripts.OnHide(w)
+end
+
+-- The shared ErrorLog.lua passes the window's name where the extra keys go:
+-- it's ignored, and showing the window logs no error.
+do
+    local w = CreateFrame("Frame", "PadNameTestWindow", UIParent)
+    w.HookScript = function(self, event, fn)
+        local previous = self.__scripts[event]
+        self.__scripts[event] = previous and function(...) previous(...); fn(...) end or fn
+    end
+    w.GetName = function() return "PadNameTestWindow" end
+    w:Hide()
+    local logged = 0
+    local logError = ns.LogError
+    ns.LogError = function(...) logged = logged + 1; return logError(...) end
+    ns.CloseWithPadB(w, "PadNameTestWindowErrorCopy")
+    w:Show(); w.__scripts.OnShow(w)
+    ns.LogError = logError
+    check(w.padKeys == nil and logged == 0, "a name instead of a key table is ignored, with no error logged")
     w:Hide(); w.__scripts.OnHide(w)
 end
 
@@ -2605,6 +2650,34 @@ do
         ns.db.skipBanker = false
         check(not ns.SkipBankerChat() and not picked, "and every banker, once it's switched off")
         ns.db.skipBanker = true
+
+        -- With BagMate loaded, it's BagMate's setting: JunkMate's own tick
+        -- no longer counts, and BagMate's is followed.
+        local bagMateSkip, bagMateDealt = true, false
+        BagMate_SkipBanker = function() return bagMateSkip end
+        BagMate_BankerChat = function() return bagMateDealt end
+        ns.db.skipBanker = false
+        check(ns.SkipBankerChat() and picked == 77, "with BagMate loaded, BagMate's tick decides, not JunkMate's")
+        picked = nil
+        bagMateDealt = true
+        check(ns.SkipBankerChat() and not picked, "BagMate deals with the banker itself when its window is in use")
+        bagMateDealt, bagMateSkip = false, false
+        ns.db.skipBanker = true
+        check(not ns.SkipBankerChat() and not picked, "and with BagMate's tick off, JunkMate skips nothing, whatever its own says")
+        -- The options row says where it's set, and clicking it says so too.
+        local label
+        for _, f in ipairs(Frames()) do
+            if rawget(f, "Refresh") and f.__scripts.OnClick then f.Refresh() end
+        end
+        for _, f in ipairs(Frames()) do
+            if rawget(f, "__text") and f.__text:find("Bankers: set in BagMate", 1, true) then label = f end
+        end
+        check(label ~= nil, "JunkMate's banker row says it's set in BagMate")
+        SlashCmdList.JUNKMATE("banker")
+        check(ns.db.skipBanker == true and PRINTED[#PRINTED]:find("BagMate decides this (now bankers show their chat first)", 1, true),
+            "/junkmate banker points to BagMate instead of changing a tick that wouldn't count: " .. PRINTED[#PRINTED])
+        BagMate_SkipBanker, BagMate_BankerChat = nil, nil
+        check(ns.BagMateBanker() == nil, "without BagMate, JunkMate's own tick is back")
         C_GossipInfo = realGossip
     end
 

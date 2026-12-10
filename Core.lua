@@ -193,6 +193,10 @@ function ns.CloseWithPadB(window, keys)
     close:EnableMouse(false)
     close:SetScript("OnClick", function() window:Hide() end)
     window.padClose = close
+    -- Anything but a table is ignored: the shared ErrorLog.lua passes the
+    -- window's name here, and pairs() on that logged an error every time
+    -- the error-copy window opened.
+    if type(keys) ~= "table" then keys = nil end
     window.padKeys = keys
     padWindows[#padWindows + 1] = window
     window:HookScript("OnShow", function(self) ns.Try("PadApply", PadApply, self) end)
@@ -270,7 +274,9 @@ end
 
 -- Repairs everything if this vendor can, it is needed, and the character
 -- can afford it. Returns what it cost, or nil if nothing was repaired.
-local function Repair()
+-- `afterSelling` only changes the wording when the money is short: the
+-- junk money is already counted, so say so.
+local function Repair(afterSelling)
     local canRepairHere = CanMerchantRepair()
     if not Usable(canRepairHere) or not canRepairHere then return end
     local cost, needed = GetRepairAllCost()
@@ -278,7 +284,8 @@ local function Repair()
     local money = CurrentMoney()
     if not money then return end
     if money < cost then
-        ns.Print(("Repairs would cost %s, which is more than you are carrying."):format(ns.Money(cost)))
+        ns.Print(("Repairs would cost %s, which is more than you are carrying%s."):format(ns.Money(cost),
+            afterSelling and ", even after selling the junk" or ""))
         return
     end
     RepairAllItems()
@@ -322,7 +329,8 @@ local function JunkSlots(kept)
     return slots
 end
 
--- Sells the junk. Returns how many items were (or are being) sold.
+-- Sells the junk. Returns how many items were (or are being) sold, and
+-- true when they go one at a time (so the money takes longer to arrive).
 local function SellJunk()
     local merchant = C_MerchantFrame
     -- The game's "sell all junk" sells every grey; with one to keep, sell
@@ -357,7 +365,7 @@ local function SellJunk()
             C_Container.UseContainerItem(entry[1], entry[2])
         end
     end)
-    return #slots
+    return #slots, true
 end
 
 ---------------------------------------------------------------------------
@@ -368,29 +376,37 @@ local function OnMerchantShow()
     -- Shift held: leave everything as it is this time.
     if IsShiftKeyDown() then return end
 
+    -- Sell first, then repair: the junk money can pay for the repairs of a
+    -- character who is short on gold. With nothing sold, repair at once.
     local before = CurrentMoney()
-    local repairCost = db.repair and Repair() or nil
-    local sold = db.sellJunk and SellJunk() or 0
+    local sold, oneByOne = 0, false
+    if db.sellJunk then sold, oneByOne = SellJunk() end
+    local repairCost = (db.repair and sold == 0) and Repair() or nil
 
-    -- The money arrives a moment after the items go, so look again shortly;
-    -- then sell the extras (outgrown food, gear you can't use), if any.
-    C_Timer.After(REPORT_SECONDS, function()
+    -- The money arrives a moment after the items go, so look again shortly
+    -- (longer when selling one at a time); repair once it is in, then sell
+    -- the extras (outgrown food, gear you can't use), if any.
+    local wait = REPORT_SECONDS
+    if oneByOne then wait = wait + sold * SELL_INTERVAL end
+    C_Timer.After(wait, function()
+        local afterSale = CurrentMoney()
+        if db.repair and sold > 0 and ns.merchantOpen then
+            local ok, cost = ns.Try("Repair", Repair, true)
+            if ok then repairCost = cost end
+        end
         if ns.SellExtras then ns.Try("SellExtras", ns.SellExtras) end
         if not db.report or (sold == 0 and not repairCost) then return end
-        local after = CurrentMoney()
-        local parts = {}
+        local text
         if sold > 0 then
-            local earned = before and after and (after - before + (repairCost or 0)) or nil
-            if earned and earned > 0 then
-                parts[#parts + 1] = ("Sold %d junk item%s for %s."):format(sold, sold == 1 and "" or "s", ns.Money(earned))
-            else
-                parts[#parts + 1] = ("Sold %d junk item%s."):format(sold, sold == 1 and "" or "s")
-            end
+            local earned = before and afterSale and (afterSale - before) or nil
+            local items = ("%d junk item%s"):format(sold, sold == 1 and "" or "s")
+            if earned and earned > 0 then items = items .. " for " .. ns.Money(earned) end
+            text = repairCost and ("Sold %s, then repaired for %s."):format(items, ns.Money(repairCost))
+                or ("Sold %s."):format(items)
+        else
+            text = ("Repaired for %s."):format(ns.Money(repairCost))
         end
-        if repairCost then
-            parts[#parts + 1] = ("Repaired for %s."):format(ns.Money(repairCost))
-        end
-        ns.Print(table.concat(parts, " "))
+        ns.Print(text)
     end)
 end
 
@@ -597,6 +613,9 @@ SlashCmdList.JUNKMATE = function(msg)
             any = true
         end
         if not any then ns.Print("Nothing on the keep list. Press Keep always in the make-room window to add an item.") end
+        return
+    elseif command == "banker" and ns.BagMateBanker() ~= nil then
+        ns.SayBankerInBagMate()
         return
     elseif command == "banker" then
         ns.db.skipBanker = ns.db.skipBanker == false
