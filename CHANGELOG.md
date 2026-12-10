@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.49.0
+
+- **Every option has a tip:** hover a row in the options window, or move the controller's cursor onto it, for one line on what it does.
+- **The ammo row shows only for hunters, warriors and rogues,** the classes that shoot bows and guns. Everyone else no longer sees an option they can't use.
+- **A shorter `/junkmate help`:** the everyday commands only, then `/junkmate help all` for the full list (it was over 30 lines of chat).
+
 ## 0.48.0
 
 - **Skip JunkMate once, on a controller:** holding Shift at a vendor or the bank can't be done with a controller, so there's now a key binding, "Skip JunkMate at the next vendor or bank" (Key Bindings > AddOns > JunkMate), and `/junkmate skip` for a macro. Press it before you open a vendor or the bank: chat says it's set, and then "Skipped this vendor, as you asked" when it's used. Press it again to cancel.

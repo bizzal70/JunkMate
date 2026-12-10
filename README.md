@@ -67,7 +67,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 ## Options
 
-Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), use the addon's entry in the minimap's addon list, or open the game's Options > AddOns > JunkMate. The window opens where you last put it. The top of the window always shows your gear's condition and your bags' free slots.
+Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), use the addon's entry in the minimap's addon list, or open the game's Options > AddOns > JunkMate. The window opens where you last put it. The top of the window always shows your gear's condition and your bags' free slots. Hover a row (or move the controller's cursor onto it) for a one-line tip on what it does. The ammo row shows only for hunters, warriors and rogues.
 
 | Setting | Command |
 |---|---|
@@ -92,6 +92,8 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Warn when ammo runs low | `/junkmate ammo` (`/junkmate ammo 300` sets the level) |
 | Also sell outgrown food and gear you can't use | (options window) |
 | Say on tooltips what JunkMate does with an item | (options window) |
+
+`/junkmate help` lists the everyday commands; `/junkmate help all` lists every one.
 
 Also: `/junkmate room` (make room now, without loot), `/junkmate restack` (restack now), `/junkmate keep` (what it never offers; `/junkmate keep clear` empties it) and `/junkmate destroyed` (what was destroyed this session).
 

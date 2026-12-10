@@ -462,6 +462,28 @@ local function Describe()
         db.report and ", and says what it did" or ", silently")
 end
 
+-- What /junkmate help shows: the commands most players use. Every setting is
+-- also a row in the options window, so that comes first.
+function ns.ShortHelp()
+    local lines = {
+        "/junkmate - open the options (every setting is there)",
+        "/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts",
+        "/junkmate room - offer the cheapest thing to destroy to free a slot",
+        "/junkmate greys - offer to destroy every grey item at once",
+        "/junkmate vendor - the nearest vendor you've used, with a map pin",
+        "/junkmate repairer - the nearest repairer you've used, with a map pin",
+        "/junkmate open - open clams and other things that open",
+    }
+    -- Shift can't be held on a controller: those players get the skip command.
+    if ns.PadUsed and ns.PadUsed() then
+        lines[#lines + 1] = "/junkmate skip - leave the next vendor or bank alone (also a key binding)"
+    else
+        lines[#lines + 1] = "Hold Shift while opening a vendor (or the bank) to skip it that time."
+    end
+    lines[#lines + 1] = "/junkmate help all - every command"
+    return lines
+end
+
 SLASH_JUNKMATE1 = "/junkmate"
 SLASH_JUNKMATE2 = "/jmate"
 SlashCmdList.JUNKMATE = function(msg)
@@ -723,6 +745,13 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print(("There's no /junkmate %s. Type /junkmate help for the list, or /junkmate for the options."):format(command))
         return
     else
+        -- The everyday few first; "help all" for the whole list (33 lines
+        -- was too many to read in chat).
+        local rest = (msg or ""):lower():match("^%s*%S+%s*(.-)%s*$") or ""
+        if rest ~= "all" then
+            for _, line in ipairs(ns.ShortHelp()) do ns.Print(line) end
+            return
+        end
         ns.Print("/junkmate - open the options")
         ns.Print("/junkmate junk - sell grey items when a vendor opens, on or off")
         ns.Print("/junkmate repair - repair when a vendor who can opens, on or off")

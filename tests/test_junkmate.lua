@@ -2997,6 +2997,93 @@ do
 end
 
 
+-- 0.49.0: a short /junkmate help, tips on every option row (mouse and
+-- controller), and the ammo row only for classes that use ammo.
+do
+    local realPadUsed = ns.PadUsed
+    ns.PadUsed = function() return false end
+    -- ErrorLog.lua adds its own "errors" line to any help: left out here.
+    local function Said(from)
+        local lines = {}
+        for i = from + 1, #PRINTED do
+            if not PRINTED[i]:find("/junkmate errors", 1, true) then lines[#lines + 1] = PRINTED[i] end
+        end
+        return lines
+    end
+    local before = #PRINTED
+    SlashCmdList.JUNKMATE("help")
+    local said = Said(before)
+    check(#said >= 6 and #said <= 10, "/junkmate help shows the everyday few: " .. #said .. " lines")
+    check(said[#said]:find("/junkmate help all %- every command$"), "and ends by saying how to see them all: " .. said[#said])
+    check(said[#said - 1]:find("Hold Shift", 1, true), "a mouse player is told about Shift")
+    ns.PadUsed = function() return true end
+    before = #PRINTED
+    SlashCmdList.JUNKMATE("help")
+    local padLines = table.concat(PRINTED, "\n", before + 1, #PRINTED)
+    check(padLines:find("/junkmate skip", 1, true) and not padLines:find("Shift", 1, true), "a controller player is told about skip instead")
+    ns.PadUsed = realPadUsed
+    before = #PRINTED
+    SlashCmdList.JUNKMATE("help all")
+    check(#PRINTED - before >= 30, "/junkmate help all still lists every command: " .. (#PRINTED - before))
+    check(table.concat(PRINTED, "\n", before + 1, #PRINTED):find("/junkmate autoprice", 1, true), "including the rare ones")
+
+    if not JunkMateOptions:IsShown() then ns.ToggleOptions() end
+    local rows = {}
+    for _, f in ipairs(Frames()) do
+        if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
+    end
+    local missing = {}
+    for index, row in ipairs(rows) do
+        local tip = row.tip
+        if type(tip) == "function" then tip = tip() end
+        if type(tip) ~= "string" or tip == "" or not row.__scripts.OnEnter or not row.__scripts.OnLeave then missing[#missing + 1] = index end
+    end
+    check(#rows == 33 and #missing == 0, "every option row has a one-line tip on hover (missing: " .. table.concat(missing, ",") .. ")")
+
+    local added
+    GameTooltip.AddLine = function(_, text) added = text end
+    GameTooltip.GetOwner = function(self) return self.__owner and self.__owner[1] end
+    GameTooltip.__shown = false
+    rows[1].__scripts.OnEnter(rows[1])
+    check(GameTooltip.__shown and GameTooltip.__text == "Sell junk when a vendor opens" and added == rows[1].tip,
+        "hovering a row shows its name and tip: " .. tostring(added))
+    rows[1].__scripts.OnLeave(rows[1])
+    check(not GameTooltip.__shown, "and moving off hides it")
+
+    -- The controller's cursor: arriving on a row shows its tip, moving on hides it.
+    GameTooltip.__shown, added = false, nil
+    AFTERS = {}
+    JunkMateOptions.SmartNavigationOnSelect(JunkMateOptions, rows[2])
+    for _, fn in ipairs(AFTERS) do fn() end
+    check(GameTooltip.__shown and added == rows[2].tip, "the controller's cursor arriving on a row shows its tip too")
+    AFTERS = {}
+    JunkMateOptions.SmartNavigationOnSelect(JunkMateOptions, JunkMateOptions)
+    check(not GameTooltip.__shown, "and it goes when the cursor moves on")
+
+    -- The banker row's tip follows who owns the setting.
+    local bagMate = ns.BagMateBanker
+    ns.BagMateBanker = function() return true end
+    check(rows[29].tip():find("BagMate", 1, true), "with BagMate the banker tip says it's BagMate's setting")
+    ns.BagMateBanker = bagMate
+
+    -- Ammo: hunters, warriors and rogues see the row; others don't, and the
+    -- rows under it move up.
+    local realClass = UnitClass
+    UnitClass = function() return "Mage", "MAGE" end
+    ns.RefreshOptions()
+    check(not rows[26]:IsShown(), "a mage doesn't see the ammo row")
+    check(rows[28].__point[3] == -306, "and the row under it moves up into its place")
+    check(rows[8].__point[3] == -496, "the tooltip rows stay where they are")
+    for _, class in ipairs({ "HUNTER", "WARRIOR", "ROGUE" }) do
+        UnitClass = function() return "x", class end
+        ns.RefreshOptions()
+        assert(rows[26]:IsShown() and rows[28].__point[3] == -334, class)
+    end
+    check(true, "hunters, warriors and rogues see it, in its place")
+    UnitClass = realClass
+    GameTooltip.AddLine, GameTooltip.GetOwner = nil, nil
+end
+
 -- 0.23.1: someone who already had JunkMate keeps their settings and gets no welcome.
 do
     for _, f in ipairs(Frames()) do f.__events = {} end

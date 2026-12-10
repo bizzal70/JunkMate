@@ -31,6 +31,17 @@ local ACCENT_R, ACCENT_G, ACCENT_B = 0.85, 0.63, 0.40
 local window
 local status, bagStatus, hint
 local controls = {}
+local ammoRow, ammoPlaced, PlaceRows
+
+-- The classes that can shoot a bow, crossbow or gun, and so carry ammo.
+-- Not knowing the class (the game hasn't said yet) shows the row.
+local AMMO_CLASSES = { HUNTER = true, WARRIOR = true, ROGUE = true }
+function ns.UsesAmmo()
+    if not UnitClass then return true end
+    local _, class = UnitClass("player")
+    if not class then return true end
+    return AMMO_CLASSES[class] or false
+end
 
 local function Fill(frame, r, g, b, a)
     local texture = frame:CreateTexture(nil, "BACKGROUND")
@@ -57,8 +68,29 @@ end
 -- is refreshed, and changes them when clicked.
 ns.Fill, ns.Outline = Fill, Outline
 
+-- The one-line tip under a row's name, shown when the mouse is over it or
+-- the controller's cursor arrives on it. `tip` is text, or a function
+-- giving it (for a row whose meaning changes, like the banker row).
+local function ShowRowTip(row)
+    local tip = row.tip
+    if type(tip) == "function" then tip = tip() end
+    if not (tip and GameTooltip) then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetText(row.label:GetText() or "", 1, 1, 1)
+    GameTooltip:AddLine(tip, nil, nil, nil, true)
+    GameTooltip:Show()
+end
+ns.ShowRowTip = ShowRowTip
+
+local function HideRowTip(row)
+    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() ~= row then return end
+    if GameTooltip then GameTooltip:Hide() end
+end
+
 local function CreateRow(parent, y, isCheckbox, getText, isTicked, onClick)
     local row = CreateFrame("Button", nil, parent)
+    row:SetScript("OnEnter", ShowRowTip)
+    row:SetScript("OnLeave", HideRowTip)
     row:SetSize(300, 24)
     row:SetPoint("TOPLEFT", 14, y)
     local hover = row:CreateTexture(nil, "HIGHLIGHT")
@@ -66,6 +98,7 @@ local function CreateRow(parent, y, isCheckbox, getText, isTicked, onClick)
     hover:SetColorTexture(1, 1, 1, 0.07)
 
     local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.label = label
     local tick
     if isCheckbox then
         local box = CreateFrame("Frame", nil, row)
@@ -95,6 +128,8 @@ local function CreateRow(parent, y, isCheckbox, getText, isTicked, onClick)
         ns.UpdateDurability()
         if ns.UpdateBags then ns.Try("UpdateBags", ns.UpdateBags) end
         ns.RefreshOptions()
+        -- The name may have changed (a level stepped up): the tip follows.
+        if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == row then ShowRowTip(row) end
     end)
     controls[#controls + 1] = row
     return row
@@ -425,13 +460,85 @@ local function CreateWindow()
         [23] = { LEFT, -528 },  -- read the auction house when it opens
         [32] = { LEFT, -556 },  -- price what I put up
     }
-    for index, row in ipairs(controls) do
-        local place = PLACES[index]
-        if place then
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", place[1], place[2])
+    -- One line each, for the mouse's hover and the controller's cursor.
+    local TIPS = {
+        [1] = "Grey items are sold the moment you open a vendor's shop.",
+        [2] = "Your gear is repaired at vendors who can, after the junk is sold.",
+        [3] = "One chat line after each vendor: what was sold, for how much, and what the repairs cost.",
+        [4] = "A line on screen and a hammer on the minimap button when a piece of gear is wearing out.",
+        [5] = "Click to step through the levels. The worn-gear warning starts when any piece drops below this.",
+        [6] = "A warning when your bags are almost out of free slots.",
+        [7] = "Click to step through the numbers. The bag warning starts at this many free slots.",
+        [8] = "Item tooltips say what a vendor pays for the item.",
+        [9] = "The JunkMate button on the minimap: click it for these options. A coin shows junk to sell, a hammer worn gear.",
+        [10] = "When loot won't fit, offers the cheapest thing in your bags to destroy so it does.",
+        [11] = "Puts partial stacks together when your bags are nearly full, to free slots.",
+        [12] = "At the bank, puts its partial stacks together and tops up its crafting materials from your bags.",
+        [13] = "Also sells food too low for your level and gear you can't use. Never the best food you carry.",
+        [14] = "Item tooltips say what JunkMate will do with the item, such as sell it or keep it.",
+        [15] = "Clams and other things that open are opened as your bags fill, to free slots.",
+        [16] = "Turns on the minimap's own repair tracking while your gear is worn.",
+        [17] = "While gear is worn, the line on screen names the nearest repairer you've used. Click it for a map pin.",
+        [18] = "With junk to sell, a map pin goes on the nearest vendor you've used.",
+        [19] = "The worn-gear line at the top of the screen. Off: the hammer on the minimap button still shows it.",
+        [20] = "The line on screen saying you have junk to sell. Off: the coin on the minimap button still shows it.",
+        [21] = "With junk to sell, vendors you know show as arrows on the minimap.",
+        [22] = "Item tooltips show the auction house price JunkMate last read.",
+        [23] = "Reads every price when you open the auction house. The game allows that once every 15 minutes.",
+        [24] = "Gear tooltips show what it disenchants into, and what that's worth.",
+        [25] = "With the TomTom addon installed, its arrow points at JunkMate's map pins too.",
+        [26] = "Below this many arrows or bullets: an arrow on the minimap button and a pin on the nearest ammo seller. /junkmate ammo 300 sets the number.",
+        [27] = "At the bank, a Tidy up window lists what to put in the bank, what to sell and what to mail your alts.",
+        [28] = "Item borders show Tidy up's plan: blue to mail an alt, gold auction house, red vendor, purple disenchant, green bank.",
+        [29] = function()
+            if ns.BagMateBanker() ~= nil then return "BagMate is installed, so this is BagMate's setting: change it in BagMate's options." end
+            return "Talking to a banker opens your bank at once. Hold Shift to talk to them instead."
+        end,
+        [30] = "The line on screen you click to open clams and the like. Off: /junkmate open still opens them.",
+        [31] = "A minimap icon while Tidy up has jobs for you. Hover it for the to-do list.",
+        [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
+        [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
+    }
+    for index, row in ipairs(controls) do row.tip = TIPS[index] end
+
+    -- The ammo row only for classes that shoot bows and guns. Below it in
+    -- the Bags column, the rows move up to close the gap.
+    ammoRow = controls[26]
+    function PlaceRows(showAmmo)
+        local ammoY = PLACES[26][2]
+        for index, row in ipairs(controls) do
+            local place = PLACES[index]
+            if place then
+                local y = place[2]
+                if not showAmmo and place[1] == RIGHT and y < ammoY and y > -476 then y = y + 28 end
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", place[1], y)
+            end
+        end
+        ammoRow:SetShown(showAmmo and true or false)
+        ammoPlaced = showAmmo and true or false
+    end
+    PlaceRows(ns.UsesAmmo())
+
+    -- The controller's cursor doesn't hover, so a row's tip comes up as the
+    -- cursor arrives on it, and goes as it leaves (AltGlance's PadCursor way).
+    local follow = window.SmartNavigationOnSelect
+    local focused
+    window.SmartNavigationOnSelect = function(self, button)
+        if follow then follow(self, button) end
+        if focused and focused ~= button then HideRowTip(focused) end
+        focused = button
+        if button and button.tip then
+            local function Enter()
+                if focused == button and button:IsVisible() then ns.Try("pad tip", ShowRowTip, button) end
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(0, Enter) else Enter() end
         end
     end
+    window:HookScript("OnHide", function()
+        if focused then HideRowTip(focused) end
+        focused = nil
+    end)
 
     hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", 16, 12)
@@ -451,6 +558,7 @@ end
 function ns.RefreshOptions()
     -- Called on every bag and gear change: nothing to do while it is closed.
     if not (window and window:IsShown()) then return end
+    if PlaceRows and ammoPlaced ~= ns.UsesAmmo() then PlaceRows(ns.UsesAmmo()) end
     for _, control in ipairs(controls) do
         control.Refresh()
     end
