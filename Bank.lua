@@ -8,7 +8,7 @@ local addonName, ns = ...
 -- Only crafting materials go from the bags to the bank, so food, potions,
 -- ammo and reagents you carry are never taken. Nothing goes into an empty
 -- bank slot, so your bags are never emptied into the bank. Holding Shift
--- while opening the bank skips it, as at a vendor.
+-- while opening the bank (or the skip key first) skips it, as at a vendor.
 
 local CRAFTING = 7
 -- A moment after the bank opens, so the game has filled it in.
@@ -158,7 +158,7 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if event == "BANKFRAME_OPENED" then
         ns.bankOpen = true
-        if not (ns.db and ns.db.bankTidy) or (IsShiftKeyDown and IsShiftKeyDown()) then return end
+        if not (ns.db and ns.db.bankTidy) or ns.SkipThisTime() then return end
         C_Timer.After(OPEN_DELAY, function()
             local ok, problem = ns.Try("TidyBank", ns.TidyBank)
             if not ok then
@@ -178,7 +178,8 @@ end
 -- Straight to the bank (db.skipBanker): a banker whose only choice is the
 -- bank opens it at once, without the "I would like to check my deposit
 -- box" step. A banker with anything else to offer (a quest, another
--- choice) shows the chat as usual, and so does any banker with Shift held.
+-- choice) shows the chat as usual, and so does any banker with Shift held (or the
+-- skip key pressed first).
 ----------------------------------------------------------------------------
 
 local BANK_ICON = 132050    -- the game's banker chat icon
@@ -232,7 +233,7 @@ function ns.SkipBankerChat()
     local bagMate = ns.BagMateBanker()
     if bagMate == false then return false end
     if bagMate == nil and ns.db.skipBanker == false then return false end
-    if IsShiftKeyDown and IsShiftKeyDown() then return false end
+    if ns.SkipThisTime() then return false end
     -- BagMate does the same, and keeps the chat out of sight. When it
     -- doesn't (its own window off), its choice is still followed here.
     if bagMate and BagMate_BankerChat and BagMate_BankerChat() then return true end

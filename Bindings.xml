@@ -5,4 +5,7 @@
 	<Binding name="JUNKMATE_UNPIN" category="ADDONS">
 		JunkMate_ClearMapPin()
 	</Binding>
+	<Binding name="JUNKMATE_SKIPNEXT" category="ADDONS">
+		JunkMate_SkipNext()
+	</Binding>
 </Bindings>

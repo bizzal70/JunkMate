@@ -15,7 +15,7 @@ then tells you in chat what that earned and cost, for example:
 
 > Sold 7 junk items for 12s 50c, then repaired for 34s.
 
-Hold **Shift** while opening a vendor to skip both that time.
+Hold **Shift** while opening a vendor to skip both that time. On a controller, where Shift can't be held, press the key binding "Skip JunkMate at the next vendor or bank" (Key Bindings > AddOns > JunkMate) or type `/junkmate skip` beforehand: the next vendor or bank is left alone, once, and chat says so.
 
 It also **warns you when your gear is wearing out**. While your most worn piece is below 25% durability, a line stays on screen ("Gear worn: 18% left"), with one line in chat when it first drops below. It clears once you repair. A blacksmith's hammer also pulses on JunkMate's minimap button; click it and the top of the window names the worn piece. You can drag the line to wherever you like, and set the level to 10%, 25% or 50%.
 
@@ -67,7 +67,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 ## Options
 
-Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), or use the addon's entry in the minimap's addon list. The top of the window always shows your gear's condition and your bags' free slots.
+Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), use the addon's entry in the minimap's addon list, or open the game's Options > AddOns > JunkMate. The window opens where you last put it. The top of the window always shows your gear's condition and your bags' free slots.
 
 | Setting | Command |
 |---|---|

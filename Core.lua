@@ -2,7 +2,7 @@ local addonName, ns = ...
 
 -- When a vendor window opens: sell the junk in the bags and repair worn
 -- gear, then say in chat what that earned and cost. Holding Shift while
--- opening the vendor skips both.
+-- opening the vendor (or the skip key pressed first) skips both.
 --
 -- Selling uses the game's own "Sell All Junk" rules (grey items), so what
 -- counts as junk is exactly what that button would sell. Where the client
@@ -139,9 +139,41 @@ end
 BINDING_HEADER_JUNKMATE = "JunkMate"
 BINDING_NAME_JUNKMATE_DESTROY = "Make room: destroy the offered item"
 BINDING_NAME_JUNKMATE_UNPIN = "Remove the map pin"
+BINDING_NAME_JUNKMATE_SKIPNEXT = "Skip JunkMate at the next vendor or bank"
 
 function ns.Print(msg)
     print("|cffd9a066JunkMate|r: " .. tostring(msg))
+end
+
+-- Leaving a vendor or the bank alone this once: Shift held while it opens,
+-- or, since Shift can't be held on a controller, the "skip the next one"
+-- key binding (or /junkmate skip) pressed beforehand. Every place that
+-- would act at a vendor or the bank asks here.
+ns.skipNext = false
+function ns.SkipThisTime()
+    if IsShiftKeyDown and IsShiftKeyDown() then return true end
+    return ns.skipNext and true or false
+end
+
+-- The key binding: arms the skip, or cancels it if pressed again.
+function JunkMate_SkipNext()
+    ns.skipNext = not ns.skipNext
+    ns.Print(ns.skipNext and "The next vendor or bank you open is left alone: no selling, repairing or tidying. Press again to cancel."
+        or "Cancelled: JunkMate works at the next vendor or bank as usual.")
+end
+
+-- Used up by the next vendor or bank. It is cleared a moment later, once
+-- every part of JunkMate that acts there has seen it.
+do
+    local skipWatch = CreateFrame("Frame")
+    pcall(skipWatch.RegisterEvent, skipWatch, "MERCHANT_SHOW")
+    pcall(skipWatch.RegisterEvent, skipWatch, "BANKFRAME_OPENED")
+    skipWatch:SetScript("OnEvent", function(_, event)
+        if not ns.skipNext then return end
+        ns.Print(event == "MERCHANT_SHOW" and "Skipped this vendor, as you asked: nothing sold or repaired."
+            or "Skipped this bank visit, as you asked: nothing restacked or tidied.")
+        C_Timer.After(0, function() ns.skipNext = false end)
+    end)
 end
 
 -- A value the client may withhold cannot be compared or added up.
@@ -373,8 +405,8 @@ end
 local function OnMerchantShow()
     ns.merchantOpen = true
     local db = ns.db
-    -- Shift held: leave everything as it is this time.
-    if IsShiftKeyDown() then return end
+    -- Shift held (or the skip key pressed): leave everything as it is this time.
+    if ns.SkipThisTime() then return end
 
     -- Sell first, then repair: the junk money can pay for the repairs of a
     -- character who is short on gold. With nothing sold, repair at once.
@@ -551,6 +583,9 @@ SlashCmdList.JUNKMATE = function(msg)
     elseif command == "unpin" then
         ns.ClearMapPin()
         return
+    elseif command == "skip" then
+        JunkMate_SkipNext()
+        return
     elseif command == "learn" then
         ns.LearnTargetCommand()
         return
@@ -721,6 +756,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")
+        ns.Print("/junkmate skip - leave the next vendor or bank alone, for a controller (also a key binding)")
         return
     end
     ns.Print(Describe())

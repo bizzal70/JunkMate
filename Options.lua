@@ -1,12 +1,35 @@
 local addonName, ns = ...
 
+-- A button on the game's Settings page that closes the Settings window and
+-- then does `after`. It presses the Settings window's own Close button as a
+-- secure click, so the close is the player's own, as if they had pressed it.
+-- Closing it from addon code (HideUIPanel) can leave the controller stuck.
+local function CloseSettingsThen(button, after)
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    local function Arm()
+        if InCombatLockdown and InCombatLockdown() then return end
+        local close = SettingsPanel and SettingsPanel.CloseButton
+        button:SetAttribute("type", close and "click" or nil)
+        button:SetAttribute("clickbutton", close)
+    end
+    Arm()
+    button:HookScript("OnShow", Arm)
+    local last = -1
+    button:SetScript("PostClick", function(...)
+        local now = GetTime and GetTime() or 0
+        if now - last < 0.3 then return end
+        last = now
+        after(...)
+    end)
+end
+
 -- A small options window, drawn from plain colours so it needs no texture
 -- files. Everything here can also be set with /junkmate.
 
 local ACCENT_R, ACCENT_G, ACCENT_B = 0.85, 0.63, 0.40
 
 local window
-local status, bagStatus
+local status, bagStatus, hint
 local controls = {}
 
 local function Fill(frame, r, g, b, a)
@@ -80,7 +103,13 @@ end
 local function CreateWindow()
     window = CreateFrame("Frame", addonName .. "Options", UIParent)
     window:SetSize(652, 672)
-    window:SetPoint("CENTER")
+    -- Where you last put it, or the middle.
+    local saved = ns.db and ns.db.optionsPoint
+    if type(saved) == "table" and saved[1] then
+        window:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+    else
+        window:SetPoint("CENTER")
+    end
     window:SetFrameStrata("HIGH")
     window:SetToplevel(true)
     window:EnableMouse(true)
@@ -88,7 +117,11 @@ local function CreateWindow()
     window:SetClampedToScreen(true)
     window:RegisterForDrag("LeftButton")
     window:SetScript("OnDragStart", window.StartMoving)
-    window:SetScript("OnDragStop", window.StopMovingOrSizing)
+    window:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = self:GetPoint()
+        if ns.db then ns.db.optionsPoint = { point, relativePoint, x, y } end
+    end)
     window:Hide()
     Fill(window, 0.05, 0.05, 0.06, 0.97)
     Outline(window, 0.55)
@@ -400,9 +433,19 @@ local function CreateWindow()
         end
     end
 
-    local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("BOTTOMLEFT", 16, 12)
-    hint:SetText("Hold Shift at a vendor or the bank to skip it. Drag the lines on screen to move them.")
+    hint:SetWidth(620)
+    hint:SetJustifyH("LEFT")
+end
+
+-- The line at the bottom. Holding Shift can't be done on a controller, so
+-- controller players are pointed at the key binding instead.
+function ns.SkipHint()
+    if ns.PadUsed and ns.PadUsed() then
+        return "To skip JunkMate once at a vendor or the bank, use the key binding \"Skip JunkMate at the next vendor or bank\"."
+    end
+    return "Hold Shift at a vendor or the bank to skip it. Drag the lines on screen to move them."
 end
 
 function ns.RefreshOptions()
@@ -411,6 +454,7 @@ function ns.RefreshOptions()
     for _, control in ipairs(controls) do
         control.Refresh()
     end
+    if hint then hint:SetText(ns.SkipHint()) end
     if status then
         local text, r, g, b = ns.GearStatus()
         status:SetText(text)
@@ -432,3 +476,36 @@ function ns.ToggleOptions()
         ns.RefreshOptions()
     end
 end
+
+-- Picking up the controller (or putting it down) swaps the hint at the bottom.
+function ns.OnPadChanged()
+    ns.RefreshOptions()
+end
+
+-- Listed in the game's own Options > AddOns, with a button that opens this
+-- window: that's where many players look first.
+local function RegisterSettings()
+    if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then return end
+    local panel = CreateFrame("Frame")
+    local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText("JunkMate")
+    local text = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
+    text:SetWidth(520)
+    text:SetJustifyH("LEFT")
+    text:SetText("Sells your junk and repairs your gear whenever you open a vendor, warns when gear is wearing out or your bags are nearly full, makes room for loot and tidies the bank.")
+    local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate,SecureActionButtonTemplate")
+    open:SetSize(220, 26)
+    -- A secure button can't be anchored to a line of text (the game refuses
+    -- and the page is never listed): to the page, just below the text.
+    open:SetPoint("TOPLEFT", text:GetParent(), "TOPLEFT", 16, -58 - math.max(15, text.GetStringHeight and tonumber((text:GetStringHeight())) or 30))
+    open:SetText("Open JunkMate's options")
+    CloseSettingsThen(open, function()
+        ns.ToggleOptions()
+    end)
+    ns.settingsButton = open
+    local category = Settings.RegisterCanvasLayoutCategory(panel, "JunkMate")
+    Settings.RegisterAddOnCategory(category)
+end
+ns.Try("RegisterSettings", RegisterSettings)

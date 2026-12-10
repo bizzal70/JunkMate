@@ -33,7 +33,23 @@ GEAR = {}
 GetInventoryItemDurability = function(slot) local g = GEAR[slot]; if g then return g[1], g[2] end end
 GetInventoryItemLink = function(_, slot) if slot == 5 then return "[Chestguard]" end end
 
+-- The game's Options > AddOns list, and the attributes set on secure buttons.
+SETTINGS_PAGES, SECURE_ATTRIBUTES = {}, {}
+Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name) return { panel = panel, name = name } end,
+    RegisterAddOnCategory = function(category) SETTINGS_PAGES[#SETTINGS_PAGES + 1] = category end,
+}
+SettingsPanel = { CloseButton = {} }
+local realCreateFrame = CreateFrame
+CreateFrame = function(kind, name, parent, template)
+    local f = realCreateFrame(kind, name, parent, template)
+    if type(template) == "string" and template:find("SecureActionButtonTemplate", 1, true) then
+        f.SetAttribute = function(_, key, value) SECURE_ATTRIBUTES[key] = value end
+    end
+    return f
+end
 local ns = LoadAddon(ADDON_DIR, "JunkMate")
+CreateFrame = realCreateFrame
 local function check(cond, what) if not cond then error("CHECK FAILED: " .. what, 2) end; io.write("pass  ", what, "\n") end
 -- Opens a vendor, lets the money from selling arrive, then runs the delayed report.
 local function visit()
@@ -106,6 +122,28 @@ SHIFT = true
 said = visit()
 check(SELL_CALLS == 2 and REPAIRS == 2 and said == "", "holding Shift skips both")
 SHIFT = false
+
+-- 0.48.0: Shift can't be held on a controller, so a key binding (or
+-- /junkmate skip) leaves the next vendor or bank alone, once.
+JunkMate_SkipNext()
+check(ns.skipNext and PRINTED[#PRINTED]:find("next vendor or bank you open is left alone", 1, true), "the skip key arms a skip, and says so")
+JunkMate_SkipNext()
+check(not ns.skipNext and PRINTED[#PRINTED]:find("Cancelled", 1, true), "pressed again, it cancels")
+SlashCmdList.JUNKMATE("skip")
+check(ns.skipNext, "/junkmate skip arms it too")
+said = visit()
+check(SELL_CALLS == 2 and REPAIRS == 2 and said:find("Skipped this vendor, as you asked", 1, true) and not said:find("Sold", 1, true),
+    "the next vendor is left alone, and it says it was skipped: " .. said)
+check(not ns.skipNext, "it's used up by that vendor")
+said = visit()
+check(SELL_CALLS == 3 and REPAIRS == 3 and said:find("Sold 2 junk items", 1, true), "and the vendor after that works as usual: " .. said)
+-- Back to where the checks below were written.
+JUNK, JUNK_VALUE, REPAIR_COST, SELL_CALLS, REPAIRS = 2, 100, 700, 2, 2
+check(BINDING_NAME_JUNKMATE_SKIPNEXT == "Skip JunkMate at the next vendor or bank", "the binding has a plain name in Key Bindings")
+do
+    local h = assert(io.open(ADDON_DIR .. "/Bindings.xml", "r")); local xml = h:read("*a"); h:close()
+    check(xml:find('name="JUNKMATE_SKIPNEXT"', 1, true) and xml:find("JunkMate_SkipNext()", 1, true), "Bindings.xml lists it")
+end
 
 REPAIR_COST, MONEY = 999999, 1000
 said = visit()
@@ -951,6 +989,16 @@ do
     RunAfters()
     check(#tickers == 0 and BAGS[-1][1].stackCount == 15, "holding Shift at the bank leaves it alone")
     SHIFT = false
+    Fire("BANKFRAME_CLOSED")
+
+    -- The skip key, for a controller: the next bank visit is left alone too.
+    Setup()
+    JunkMate_SkipNext()
+    Fire("BANKFRAME_OPENED")
+    check(Said():find("Skipped this bank visit, as you asked", 1, true), "the skip key leaves the bank alone, and says so: " .. Said())
+    RunAfters()
+    RunTickers()
+    check(#tickers == 0 and BAGS[-1][1].stackCount == 15 and not ns.skipNext, "nothing is moved, and the skip is used up")
     Fire("BANKFRAME_CLOSED")
 
     ns.db.bankTidy = false
@@ -2977,4 +3025,29 @@ do
     check(up == false, "even when the item level alone would say otherwise")
     check(ns.IsUpgrade({ classID = 7, link = "item:9001" }, {}) == false, "and only gear is asked about")
     SwiftQuest_IsUpgrade = nil
+end
+
+-- 0.48.0: an Options > AddOns page, a Shift hint only for mouse players,
+-- and the options window remembers where it was put.
+do
+    check(SETTINGS_PAGES[1] and SETTINGS_PAGES[1].name == "JunkMate", "JunkMate has a page in Options > AddOns")
+    check(SECURE_ATTRIBUTES.type == "click" and SECURE_ATTRIBUTES.clickbutton == SettingsPanel.CloseButton,
+        "its button closes the game's Settings with a secure click on the game's own Close (never HideUIPanel)")
+    if JunkMateOptions:IsShown() then ns.ToggleOptions() end
+    NOW = (NOW or 0) + 10
+    ns.settingsButton.__scripts.PostClick(ns.settingsButton, "LeftButton", false)
+    check(JunkMateOptions:IsShown(), "and then opens JunkMate's options")
+    ns.settingsButton.__scripts.PostClick(ns.settingsButton, "LeftButton", true)
+    check(JunkMateOptions:IsShown(), "the down and up of one press open it once, not open and close")
+
+    local realPadUsed = ns.PadUsed
+    ns.PadUsed = function() return false end
+    check(ns.SkipHint():find("Hold Shift", 1, true), "mouse players are told to hold Shift")
+    ns.PadUsed = function() return true end
+    check(not ns.SkipHint():find("Shift", 1, true) and ns.SkipHint():find("Skip JunkMate at the next vendor or bank", 1, true),
+        "controller players are pointed at the skip key binding instead")
+    ns.PadUsed = realPadUsed
+
+    JunkMateOptions.__scripts.OnDragStop(JunkMateOptions)
+    check(type(ns.db.optionsPoint) == "table" and ns.db.optionsPoint[1] == "CENTER", "moving the options window saves where it is")
 end

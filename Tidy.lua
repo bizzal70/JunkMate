@@ -1862,8 +1862,8 @@ events:SetScript("OnEvent", function(_, event)
     elseif event == "MERCHANT_SHOW" then
         -- Once JunkMate's own selling at the vendor has finished (it starts
         -- a second in), so the list is only what's left; at once with
-        -- Shift held, when JunkMate sells nothing.
-        if IsShiftKeyDown and IsShiftKeyDown() then
+        -- Shift held (or the skip key pressed), when JunkMate sells nothing.
+        if ns.SkipThisTime() then
             C_Timer.After(0.2, function() ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel) end)
             return
         end
@@ -1887,7 +1887,7 @@ events:SetScript("OnEvent", function(_, event)
         -- Opens with the bank (the next frame, once the bank window is up
         -- to sit beside), then brings itself up to date in place once the
         -- bank's own restacking (Bank.lua) has finished.
-        local skip = ns.db.bankPlan == false or (IsShiftKeyDown and IsShiftKeyDown())
+        local skip = ns.db.bankPlan == false or ns.SkipThisTime()
         C_Timer.After(0, function()
             if not ns.bankOpen then return end
             -- BagMate's window has the same on its Tidy up tab.

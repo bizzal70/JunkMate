@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.48.0
+
+- **Skip JunkMate once, on a controller:** holding Shift at a vendor or the bank can't be done with a controller, so there's now a key binding, "Skip JunkMate at the next vendor or bank" (Key Bindings > AddOns > JunkMate), and `/junkmate skip` for a macro. Press it before you open a vendor or the bank: chat says it's set, and then "Skipped this vendor, as you asked" when it's used. Press it again to cancel.
+- The options window's hint about Shift now shows only to mouse players; with a controller it points at the new key binding.
+- **JunkMate is in the game's Options > AddOns,** with a button that opens its options.
+- The options window remembers where you put it.
+
 ## 0.47.7
 
 - **Short on gold? The junk now pays for the repairs:** JunkMate sells your junk first, then repairs once the money is in, and says "Sold 3 junk items for 12s, then repaired for 34s." It only says you can't afford it when even the junk money isn't enough.
