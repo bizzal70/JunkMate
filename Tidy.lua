@@ -68,7 +68,7 @@ local function Decide(item)
     local reason = item.reason or ""
     local count = item.count or 1
     local soulbound = item.bound == true
-    if item.tier == 1 or item.marked or (item.tier and db.sellExtras and ns.IsExtraSale(item)) then
+    if item.tier == 1 or item.marked or item.always or (item.tier and db.sellExtras and ns.IsExtraSale(item)) then
         return "vendor", item.detail or item.reason, facts.price * count
     end
     if reason:find("^worth more at the auction house") then
@@ -1715,6 +1715,7 @@ local function KeepEntry(entry)
     db.keep[entry.itemID] = true
     if ns.InvalidateSurvey then ns.InvalidateSurvey() end
     ns.Print(("JunkMate will keep %s: it's on your keep list now (/junkmate keep shows the list)."):format(entry.name))
+    if ns.LeaveAlwaysSell then ns.LeaveAlwaysSell(entry.itemID) end
     ns.Try("UpdateVendorPanel", ns.UpdateVendorPanel)
 end
 ns.KeepVendorEntry = KeepEntry

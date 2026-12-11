@@ -1,5 +1,15 @@
 # JunkMate
 
+## 0.50.0
+
+- **Always sell what you name:** `/junkmate sell` and shift-click an item into chat (or type its name), and it's sold at every vendor with your greys, even when it isn't grey: a white trade good you never use, a food you keep looting. Chat names what went ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), and its tooltip says "JunkMate: always sold at vendors". The same command again takes it off.
+- **The list is in the options:** the new Always sell row opens it. Each item has a Take off button, and Add from your bags lists what you carry to pick from. On a controller the D-pad moves between them and B goes back to the options.
+- An item is on the always-sell list or the keep list, never both: adding it to one takes it off the other, and chat says so.
+- Never sold from the list: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift, or the skip key binding, skips it like the rest. When loot won't fit, always-sell items are offered right after the greys.
+- **Several things on a corpse that won't fit:** once you make room, the offer stays on screen while the loot is picked up, then moves straight on to the next item that still won't fit ("After this: 2 more items in the loot window"). When nothing is left, it closes with a line in chat. Before, it closed after the first and often didn't come back.
+- **Loot the same corpse again and the offer comes back:** opening a loot window with full bags now offers to make room straight away, without having to try looting first, and a closed offer reappears for whatever is still there. "Not this one" now holds for that loot window only.
+- Loot that stacks onto a stack you already carry no longer gets an offer: it fits.
+
 ## 0.49.1
 
 - **B closes the loot window while JunkMate's windows are open.** It's borrowed again once looting ends.

@@ -411,6 +411,16 @@ local function CreateWindow()
             if ns.RefreshTidyBorders then ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders) end
         end)
 
+    -- The always-sell list (AlwaysSell.lua): opens its own window, where
+    -- each item can be taken off and more added from your bags.
+    CreateRow(window, 0, false,
+        function()
+            local count = ns.AlwaysSellList and #ns.AlwaysSellList() or 0
+            return count == 0 and "Always sell: choose items..." or ("Always sell: %d item%s..."):format(count, count == 1 and "" or "s")
+        end,
+        nil,
+        function() if ns.ShowAlwaysSell then ns.ShowAlwaysSell(window) end end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -421,10 +431,10 @@ local function CreateWindow()
         heading:SetTextColor(ACCENT_R, ACCENT_G, ACCENT_B)
     end
     Heading("At a vendor", LEFT, -88)
-    Heading("Worn gear", LEFT, -314)
+    Heading("Worn gear", LEFT, -342)
     Heading("Bags", RIGHT, -88)
     Heading("Tooltips and minimap", RIGHT, -476)
-    Heading("Auction house", LEFT, -508)
+    Heading("Auction house", LEFT, -536)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
         [13] = { LEFT, -136 },  -- also sell outgrown food, unusable gear
@@ -433,12 +443,13 @@ local function CreateWindow()
         [18] = { LEFT, -220 },  -- name the nearest vendor
         [20] = { LEFT, -248 },  -- the junk line on screen
         [21] = { LEFT, -276 },  -- vendors on the minimap
-        [4] = { LEFT, -334 },   -- warn when gear is wearing out
-        [19] = { LEFT, -362 },  -- the worn-gear line on screen
-        [5] = { LEFT, -392 },   -- warn below N%
-        [16] = { LEFT, -422 },  -- track repairers on the minimap
-        [17] = { LEFT, -450 },  -- point to the nearest repairer
-        [25] = { LEFT, -478 },  -- TomTom's arrow too
+        [34] = { LEFT, -304 },  -- the always-sell list
+        [4] = { LEFT, -362 },   -- warn when gear is wearing out
+        [19] = { LEFT, -390 },  -- the worn-gear line on screen
+        [5] = { LEFT, -420 },   -- warn below N%
+        [16] = { LEFT, -450 },  -- track repairers on the minimap
+        [17] = { LEFT, -478 },  -- point to the nearest repairer
+        [25] = { LEFT, -506 },  -- TomTom's arrow too
         [6] = { RIGHT, -108 },  -- warn when bags are nearly full
         [7] = { RIGHT, -136 },  -- warn at N free slots
         [10] = { RIGHT, -166 }, -- make room when loot won't fit
@@ -457,8 +468,8 @@ local function CreateWindow()
         [24] = { RIGHT, -552 }, -- disenchant values on tooltips
         [14] = { RIGHT, -580 }, -- say on tooltips what JunkMate does
         [9] = { RIGHT, -608 },  -- the minimap button
-        [23] = { LEFT, -528 },  -- read the auction house when it opens
-        [32] = { LEFT, -556 },  -- price what I put up
+        [23] = { LEFT, -556 },  -- read the auction house when it opens
+        [32] = { LEFT, -584 },  -- price what I put up
     }
     -- One line each, for the mouse's hover and the controller's cursor.
     local TIPS = {
@@ -498,6 +509,7 @@ local function CreateWindow()
         [31] = "A minimap icon while Tidy up has jobs for you. Hover it for the to-do list.",
         [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
         [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
+        [34] = "Items you pick are sold at every vendor with your greys, even when they aren't grey. Click to see the list or add from your bags.",
     }
     for index, row in ipairs(controls) do row.tip = TIPS[index] end
 
@@ -573,6 +585,10 @@ function ns.RefreshOptions()
         bagStatus:SetText(text)
         bagStatus:SetTextColor(r, g, b)
     end
+end
+
+function ns.OptionsShown()
+    return window ~= nil and window:IsShown() and true or false
 end
 
 function ns.ToggleOptions()

@@ -617,6 +617,16 @@ function ns.Survey(fresh, extra)
         return level >= best[item.food]
     end
 
+    -- Why a quest still wants this item, or nil.
+    local function QuestReason(item, facts)
+        if C_Container.GetContainerItemQuestInfo then
+            local ok, quest = pcall(C_Container.GetContainerItemQuestInfo, item.bag, item.slot)
+            if ok and type(quest) == "table" and (quest.isQuestItem or quest.questID) then return "a quest item" end
+        end
+        if facts.classID == 12 then return "a quest item" end
+        if ns.QuestNeeds(facts.name) then return "a quest still needs it" end
+    end
+
     -- tier and description, or nil and the reason it is kept.
     local function Judge(item)
         local facts = item.facts
@@ -638,13 +648,19 @@ function ns.Survey(fresh, extra)
             end
             ns.db.sellMarked[item.itemID] = nil
         end
-        if item.opens then return nil, "it opens; JunkMate opens it when your bags get full" end
-        if C_Container.GetContainerItemQuestInfo then
-            local ok, quest = pcall(C_Container.GetContainerItemQuestInfo, item.bag, item.slot)
-            if ok and type(quest) == "table" and (quest.isQuestItem or quest.questID) then return nil, "a quest item" end
+        -- On your always-sell list (AlwaysSell.lua): you named it, so it's
+        -- sold with the greys and is among the first offered when loot
+        -- won't fit. Never while a quest still wants it, and never Scarce.
+        if not scarce and ns.IsAlwaysSell and ns.IsAlwaysSell(item.itemID) then
+            local quest = QuestReason(item, facts)
+            if quest then return nil, quest end
+            item.always = true
+            item.detail = "it's on your always-sell list"
+            return 2, "on your always-sell list"
         end
-        if facts.classID == 12 then return nil, "a quest item" end
-        if ns.QuestNeeds(facts.name) then return nil, "a quest still needs it" end
+        if item.opens then return nil, "it opens; JunkMate opens it when your bags get full" end
+        local quest = QuestReason(item, facts)
+        if quest then return nil, quest end
         if TOOLS[item.itemID] then return nil, "a profession tool" end
         if KEEP[item.itemID] then return nil, "always kept" end
         local quality = item.quality or facts.quality
@@ -787,19 +803,32 @@ end
 -- Whether JunkMate is selling extras at the vendor right now.
 function ns.SellingExtras() return extraTicker ~= nil end
 
+-- Always-sell items a vendor won't buy, already said this session (said
+-- once, not at every vendor).
+local noPriceSaid = {}
+
 function ns.SellExtras()
     if extraTicker or not (ns.db and ns.merchantOpen) then return end
-    local list = {}
+    local list, noPrice = {}, {}
     for _, item in ipairs(ns.Survey(true).list) do
-        -- What Tidy up marked is sold even with selling extras off:
-        -- you said so there.
-        local sells = (ns.db.sellExtras and ns.IsExtraSale(item)) or (item.marked and (item.value or 0) > 0)
+        -- What Tidy up marked, and your always-sell list, are sold even
+        -- with selling extras off: you said so there.
+        local sells = (ns.db.sellExtras and ns.IsExtraSale(item)) or ((item.marked or item.always) and (item.value or 0) > 0)
         if sells and #list < MAX_EXTRA_SALES then list[#list + 1] = item end
+        if item.always and (item.value or 0) <= 0 and not noPriceSaid[item.itemID] then
+            noPriceSaid[item.itemID] = true
+            noPrice[#noPrice + 1] = { item.facts and item.facts.name or ("item " .. item.itemID), 1 }
+        end
+    end
+    if #noPrice > 0 then
+        ns.Print(("Not sold from your always-sell list: %s. Vendors won't buy %s."):format(ns.ItemNames(noPrice),
+            #noPrice == 1 and "it" or "them"))
     end
     if #list == 0 then return end
     local index, sold = 0, 0
-    -- What was sold, by why: the tidy's picks, and outgrown or unusable things.
-    local tidy, extra = { names = {}, value = 0 }, { names = {}, value = 0 }
+    -- What was sold, by why: your always-sell list, the tidy's picks, and
+    -- outgrown or unusable things.
+    local always, tidy, extra = { names = {}, value = 0 }, { names = {}, value = 0 }, { names = {}, value = 0 }
     extraTicker = C_Timer.NewTicker(EXTRA_SELL_INTERVAL, function(ticker)
         index = index + 1
         local item = list[index]
@@ -808,6 +837,9 @@ function ns.SellExtras()
             extraTicker = nil
             if sold > 0 and ns.db.report then
                 local parts = {}
+                if #always.names > 0 then
+                    parts[#parts + 1] = ("Sold from your always-sell list: %s (%s)."):format(ns.ItemNames(always.names), ns.Money(always.value))
+                end
                 if #tidy.names > 0 then
                     parts[#parts + 1] = ("Sold as the tidy suggested: %s (%s)."):format(ns.ItemNames(tidy.names), ns.Money(tidy.value))
                 end
@@ -824,7 +856,7 @@ function ns.SellExtras()
         if type(info) == "table" and info.itemID == item.itemID and (info.stackCount or 1) == item.count and not info.isLocked then
             C_Container.UseContainerItem(item.bag, item.slot)
             sold = sold + 1
-            local into = item.marked and tidy or extra
+            local into = item.always and always or item.marked and tidy or extra
             into.names[#into.names + 1] = { item.facts and item.facts.name or ("item " .. item.itemID), item.count or 1 }
             into.value = into.value + (item.value or 0)
         end
@@ -907,6 +939,10 @@ function ns.WhyLine(bag, slot, itemID)
         item = ns.Survey(true).bySlot[bag .. ":" .. slot]
         if not item or item.itemID ~= itemID then return end
     end
+    if item.always then
+        if (item.value or 0) <= 0 then return "JunkMate: on your always-sell list, but vendors won't buy it" end
+        return "JunkMate: always sold at vendors (your always-sell list)"
+    end
     if item.tier then
         local sold = (item.tier == 1 and ns.db.sellJunk) or (ns.db.sellExtras and ns.IsExtraSale(item)) or item.marked
         local text = ("%s to go if your bags fill (%s)"):format(Ordinal(item.rank), item.reason)
@@ -961,15 +997,64 @@ end
 -- The most wanted item left in the open loot window: { slot, link, count,
 -- score, value }. Quest items score 4, crafting materials 3, green or
 -- better and upgrades 2, anything else 1.
+-- With no free bag slot: how many more of each item the partial stacks you
+-- carry can take (loot that stacks onto them needs no room). nil while a
+-- slot is free.
+local function StackRoom()
+    local okFree, free = pcall(ns.FreeBagSlots)
+    if okFree and type(free) == "number" and free > 0 then return nil end
+    local room = {}
+    for _, item in ipairs(ns.BagItems()) do
+        local facts = ns.ItemFacts(item.itemID)
+        if facts and facts.maxStack > item.count then
+            room[item.itemID] = (room[item.itemID] or 0) + facts.maxStack - item.count
+        end
+    end
+    return room
+end
+
+-- The loot window's item slots still to take: link and amount, skipping
+-- `skip` (a slot, or a set of slots) and loot that stacks onto what you
+-- carry.
+local function LootSlots(skip)
+    local slots = {}
+    if not (GetNumLootItems and GetLootSlotInfo and GetLootSlotLink) then return slots end
+    local count = Number(GetNumLootItems()) or 0
+    local room = StackRoom()
+    for slot = 1, count do
+        local out = type(skip) == "table" and skip[slot] or slot == skip
+        if not out then
+            local ok, _, name, quantity, currencyID, quality, _, isQuestItem, questID = pcall(GetLootSlotInfo, slot)
+            local okLink, link = pcall(GetLootSlotLink, slot)
+            if ok and okLink and Usable(link) and type(link) == "string" and not Number(currencyID) then
+                local amount = Number(quantity) or 1
+                local itemID = tonumber(link:match("item:(%d+)"))
+                if not (room and itemID and (room[itemID] or 0) >= amount) then
+                    slots[#slots + 1] = { slot = slot, link = link, name = name, amount = amount, quality = quality,
+                        isQuestItem = isQuestItem, questID = questID }
+                end
+            end
+        end
+    end
+    return slots
+end
+
+-- How many items in the loot window still need room, besides `slot`.
+function ns.LootLeft(skip, slot)
+    local left = 0
+    for _, entry in ipairs(LootSlots(skip)) do
+        if entry.slot ~= slot then left = left + 1 end
+    end
+    return left
+end
+
 function ns.LootWanted(skip)
     if not (GetNumLootItems and GetLootSlotInfo and GetLootSlotLink) then return end
     if ns.RefreshQuestNeeds() then ns.InvalidateSurvey() end
-    local count = Number(GetNumLootItems()) or 0
     local context, best = Context(), nil
-    for slot = 1, count do if slot ~= skip then
-        local ok, _, name, quantity, currencyID, quality, _, isQuestItem, questID = pcall(GetLootSlotInfo, slot)
-        local okLink, link = pcall(GetLootSlotLink, slot)
-        if ok and okLink and Usable(link) and type(link) == "string" and not Number(currencyID) then
+    for _, entry in ipairs(LootSlots(skip)) do
+        local slot, name, link, quality, isQuestItem, questID = entry.slot, entry.name, entry.link, entry.quality, entry.isQuestItem, entry.questID
+        do
             local facts = ns.ItemFacts(link)
             quality = Number(quality) or (facts and facts.quality) or 1
             local score = 1
@@ -981,13 +1066,13 @@ function ns.LootWanted(skip)
             elseif quality >= 2 or (facts and ns.IsUpgrade(facts, context)) then
                 score = 2
             end
-            local amount = Number(quantity) or 1
+            local amount = entry.amount
             local value = (facts and facts.price or 0) * amount
             if not best or score > best.score or (score == best.score and value > best.value) then
                 best = { slot = slot, link = link, name = Usable(name) and name or link, count = amount, score = score, value = value }
             end
         end
-    end end
+    end
     return best
 end
 
@@ -1005,7 +1090,15 @@ end
 ----------------------------------------------------------------------------
 
 local current            -- { item, loot } on offer
-local skipped = {}       -- bag:slot passed over with "Not this one"
+local taken = {}         -- loot slots JunkMate has taken after making room, this loot window
+local skipped = {}       -- bag:slot:item passed over with "Not this one", for this loot window
+local waitingNext = false -- room made: the window stays up while the loot is taken and the next looked at
+local function LootOpen()
+    return GetNumLootItems and (Number(GetNumLootItems()) or 0) > 0
+end
+-- The item as well as its place: once room is made, loot can land in a
+-- slot that held something you passed over.
+local function SkipKey(item) return item.bag .. ":" .. item.slot .. ":" .. tostring(item.itemID) end
 local armedAt = 0
 local said = false       -- a "nothing to destroy" line already said for this loot
 local questLook = false  -- a quest log look is on its way
@@ -1157,7 +1250,9 @@ local inFight = false
 window:HookScript("OnHide", function()
     if tucked then return end
     current = nil
-    skipped = {}
+    waitingNext = false
+    -- "Not this one" holds for the rest of this loot window.
+    if not LootOpen() then skipped = {} end
 end)
 window:HookScript("OnShow", function()
     if not window.placed then
@@ -1190,6 +1285,44 @@ local function Arm(seconds)
     end)
 end
 
+-- Room made for the loot: the window stays where it is (with the
+-- controller's buttons still on it) while the loot is taken and JunkMate
+-- looks at what's left, rather than closing and opening again. If nothing
+-- comes of it in a few seconds, it closes.
+local waitToken
+local function WaitForNext()
+    waitingNext, current = true, nil
+    armedAt = GetTime() + 1e9
+    for _, button in ipairs({ window.destroy, window.next, window.keep, window.greys }) do
+        button:SetAlpha(0.35)
+        button.dimmed = true
+    end
+    window.greys:Hide()
+    window:SetHeight(BASE_HEIGHT)
+    window.what:SetText("Room made. Taking the loot and looking at what's left...")
+    window.why:SetText("")
+    window.reason:SetText("")
+    local token, deadline = {}, GetTime() + 4
+    waitToken = token
+    local function GiveUp()
+        if not (waitingNext and waitToken == token) then return end
+        if GetTime() < deadline then C_Timer.After(1, GiveUp) return end
+        waitingNext = false
+        window:Hide()
+    end
+    C_Timer.After(4, GiveUp)
+end
+
+-- Whether the window is waiting for the loot to be taken (for the tests).
+function ns.RoomWaiting() return waitingNext end
+
+-- Closes the offer for good, with a word on why.
+local function CloseOffer(text)
+    waitingNext, current = false, nil
+    window:Hide()
+    if text then ns.Print(text) end
+end
+
 -- A quest item that will not fit: offered at once, even in a fight.
 function ns.IsEmergency(loot)
     return loot ~= nil and loot.score >= 4
@@ -1212,7 +1345,7 @@ local LEADS = { "", "with no grey items to offer, ", "with no grey items or outg
 local function Explain(pick, list, spareReason)
     local same, nextUp, seen = 0, nil, false
     for _, item in ipairs(list) do
-        if not skipped[item.bag .. ":" .. item.slot] then
+        if not skipped[SkipKey(item)] then
             if item == pick then
                 seen = true
             elseif seen and not nextUp then
@@ -1237,11 +1370,14 @@ end
 
 -- Puts the next thing JunkMate would destroy in the window, to make room
 -- for `loot` (or just to free a slot). Returns whether it shows anything.
-function ns.OfferRoom(loot, always, force)
+-- quiet: nothing said in chat when there's nothing to offer (the look when
+-- a loot window opens, before you've tried to loot).
+function ns.OfferRoom(loot, always, force, quiet)
+    waitingNext = false
     local found = ns.Survey(true)
     local pick, spareReason
     for _, item in ipairs(found.list) do
-        if not skipped[item.bag .. ":" .. item.slot] then
+        if not skipped[SkipKey(item)] then
             pick = item
             break
         end
@@ -1250,7 +1386,7 @@ function ns.OfferRoom(loot, always, force)
     -- cheapest everyday thing normally kept, marked as such.
     if not pick and loot and loot.score >= 4 then
         for _, item in ipairs(found.spare) do
-            if not skipped[item.bag .. ":" .. item.slot] then
+            if not skipped[SkipKey(item)] then
                 pick, spareReason = item, item.reason
                 break
             end
@@ -1258,6 +1394,7 @@ function ns.OfferRoom(loot, always, force)
     end
     if not pick then
         window:Hide()
+        if quiet then return false end
         if loot and loot.quest then
             Say(("There's no room for the reward from %s, and nothing in your bags JunkMate could throw away. Clear your bags at a vendor or the bank first and come back.")
                 :format(loot.link), always)
@@ -1269,6 +1406,7 @@ function ns.OfferRoom(loot, always, force)
     end
     if not force and not ns.WorthIt(loot, pick) then
         window:Hide()
+        if quiet then return false end
         Say(("Your bags are full. %s is worth less than %s, the cheapest thing JunkMate would throw away, so it stays on the ground. %s")
             :format(loot.link, pick.link, ns.ActionLink("room", "Make room anyway")), always)
         return false
@@ -1278,7 +1416,7 @@ function ns.OfferRoom(loot, always, force)
     local greys, worth = {}, 0
     if not spareReason then
         for _, item in ipairs(found.list) do
-            if item.tier == 1 and not skipped[item.bag .. ":" .. item.slot] then
+            if item.tier == 1 and not skipped[SkipKey(item)] then
                 greys[#greys + 1] = item
                 worth = worth + (item.value or 0)
             end
@@ -1300,9 +1438,13 @@ function ns.OfferRoom(loot, always, force)
         window.why:SetText(("To make room for the reward from %s.%s\n|cffaaaaaaOr clear your bags at a vendor first and come back.|r")
             :format(loot.link, spareReason and ("\n|cffff9933Normally kept: %s.|r"):format(spareReason) or ""))
     elseif loot then
-        window.why:SetText(("To make room for %s%s%s.%s"):format(loot.link, loot.count > 1 and (" x%d"):format(loot.count) or "",
+        -- More on the corpse that won't fit either: say so, so you know the
+        -- window will carry on with them.
+        local left = LootOpen() and loot.slot and ns.LootLeft(taken, loot.slot) or 0
+        window.why:SetText(("To make room for %s%s%s.%s%s"):format(loot.link, loot.count > 1 and (" x%d"):format(loot.count) or "",
             loot.value > 0 and (" (worth %s)"):format(ns.Money(loot.value)) or "",
-            spareReason and ("\n|cffff9933Normally kept: %s.|r"):format(spareReason) or ""))
+            spareReason and ("\n|cffff9933Normally kept: %s.|r"):format(spareReason) or "",
+            left > 0 and ("\n|cffaaaaaaAfter this: %d more item%s in the loot window.|r"):format(left, left == 1 and "" or "s") or ""))
     else
         window.why:SetText("To free a bag slot.")
     end
@@ -1322,6 +1464,17 @@ function ns.OfferRoom(loot, always, force)
     PositionForOffer(loot)
     window:Show()
     return true
+end
+
+-- Room was made for `loot`: while its loot window is open, the window
+-- waits for the loot to be taken and moves on to what's left; otherwise
+-- (a quest reward, /junkmate room) it closes.
+local function AfterRoomMade(loot)
+    if loot and loot.slot and not loot.quest and LootOpen() then
+        WaitForNext()
+    else
+        window:Hide()
+    end
 end
 
 -- Destroys the item on offer, after checking it is still where it was.
@@ -1357,7 +1510,7 @@ local function DestroyCurrent()
     ns.Print(("Destroyed %s%s (worth %s) to make room."):format(item.link, Amount(item), ns.Money(item.value)))
     ns.pendingLoot = loot and loot.slot or nil
     ns.pendingQuest = loot and loot.quest or false
-    window:Hide()
+    AfterRoomMade(loot)
 end
 
 -- Destroys every grey item on offer, one after another, checking each is
@@ -1399,7 +1552,7 @@ local function DestroyGreys()
         ns.Money(worth), stopped and (" Stopped: " .. stopped .. ".") or ""))
     ns.pendingLoot = loot and loot.slot or nil
     ns.pendingQuest = loot and loot.quest or false
-    window:Hide()
+    AfterRoomMade(loot)
 end
 
 window.greys:SetScript("OnClick", function()
@@ -1426,7 +1579,7 @@ end
 window.next:SetScript("OnClick", function()
     if not current or GetTime() < armedAt then return end
     local item, loot = current.item, current.loot
-    skipped[item.bag .. ":" .. item.slot] = true
+    skipped[SkipKey(item)] = true
     ns.OfferRoom(loot, true)
 end)
 window.keep:SetScript("OnClick", function()
@@ -1435,6 +1588,8 @@ window.keep:SetScript("OnClick", function()
     ns.db.keep[item.itemID] = true
     ns.InvalidateSurvey()
     ns.Print(("JunkMate will never offer %s again. /junkmate keep lists what it keeps."):format(item.link))
+    -- On one list or the other, never both.
+    if ns.LeaveAlwaysSell then ns.LeaveAlwaysSell(item.itemID) end
     ns.OfferRoom(loot, true)
 end)
 
@@ -1442,42 +1597,65 @@ end)
 -- When loot will not fit
 ----------------------------------------------------------------------------
 
-local function LootOpen()
-    return GetNumLootItems and (Number(GetNumLootItems()) or 0) > 0
-end
-
-local retried = {}     -- loot slots already tried again with room in the bags
+local retried = {}     -- loot slots already tried again with room in the bags, this loot window
+local lootSession = 0  -- counts loot windows opened and closed: a late look at an old one is dropped
 local OnBagsFull
 
--- After room was made and `slot` looted: anything else on the corpse that
--- still won't fit gets its own offer, as if it had just failed to loot.
+-- After room was made: take `slot`, then look at what's left in the loot
+-- window. More that fits is taken the same way, the next that won't fit
+-- gets its own offer in the same window, and once nothing is left the
+-- window closes (OnBagsFull, "next").
 local function LootAndContinue(slot)
+    taken[slot] = true
     if LootSlot then pcall(LootSlot, slot) end
+    local session = lootSession
     C_Timer.After(0.6, function()
-        if not LootOpen() or window:IsShown() then return end
-        local loot = ns.LootWanted(slot)
-        if not loot then return end
-        local ok, problem = pcall(OnBagsFull, slot)
+        if session ~= lootSession then return end
+        local ok, problem = pcall(OnBagsFull, "next")
         if not ok then ns.Print("Something went wrong making room: " .. tostring(problem)) end
     end)
 end
 
-function OnBagsFull(skip)
-    if not (ns.db and ns.db.makeRoom) or window:IsShown() or not LootOpen() then return end
-    if restackTicker then
-        -- Already restacking: look again once that is done.
-        C_Timer.After(0.5, function() pcall(OnBagsFull, skip) end)
+-- mode: nil when the game has just said the bags are full; "next" when
+-- carrying on after room was made; "opened" when a loot window has just
+-- opened (then nothing is said in chat and nothing is looted for you: it
+-- only offers to make room when nothing more can be done).
+function OnBagsFull(mode)
+    if not (ns.db and ns.db.makeRoom) then return end
+    -- An offer you're looking at stays as it is.
+    if window:IsShown() and not waitingNext then return end
+    if not LootOpen() then
+        if waitingNext then CloseOffer() end
         return
     end
-    local loot = ns.LootWanted(skip)
-    if not loot then return end
+    if restackTicker then
+        -- Already restacking: look again once that is done.
+        local session = lootSession
+        C_Timer.After(0.5, function() if session == lootSession then pcall(OnBagsFull, mode) end end)
+        return
+    end
+    -- The game says what's on the corpse is still there: nothing is taken.
+    if mode == nil then taken = {} end
+    local loot = ns.LootWanted(taken)
+    if not loot then
+        if waitingNext then CloseOffer("Done: nothing left in the loot window needs room.") end
+        return
+    end
     -- Room already (a restack just finished, say): take it. Only once per
     -- item, so a loot that keeps failing cannot loop; destroying something
     -- would not help it either.
     local okFree, free = ns.Try("FreeBagSlots", ns.FreeBagSlots)
     if okFree and free and free > 0 then
-        if not retried[loot.slot] and LootSlot then
-            retried[loot.slot] = true
+        if mode == "opened" then return end
+        if retried[loot.slot] or not LootSlot then
+            if waitingNext then CloseOffer() end
+            return
+        end
+        retried[loot.slot] = true
+        if mode == "next" then
+            -- Carrying on after room was made: take it and look again.
+            LootAndContinue(loot.slot)
+        else
             pcall(LootSlot, loot.slot)
         end
         return
@@ -1486,13 +1664,16 @@ function OnBagsFull(skip)
     -- in a fight, where it would take too long.
     local _, freed = ns.RestackPlan()
     if freed > 0 and not (inFight and ns.IsEmergency(loot)) then
+        -- A loot window that has just opened: the restack waits until you
+        -- try to loot.
+        if mode == "opened" then return end
         ns.Restack(function(slots)
             SayRestacked(slots)
             if LootOpen() then LootAndContinue(loot.slot) end
         end)
         return
     end
-    ns.OfferRoom(loot)
+    ns.OfferRoom(loot, nil, nil, mode == "opened")
 end
 
 ----------------------------------------------------------------------------
@@ -1721,13 +1902,26 @@ events:SetScript("OnEvent", function(_, event, ...)
             local ok, problem = pcall(OnBagsFull)
             if not ok then ns.Print("Something went wrong making room: " .. tostring(problem)) end
         end)
+    elseif event == "LOOT_OPENED" then
+        -- A fresh look at every loot window, the same corpse again too:
+        -- what was said, skipped or tried before doesn't carry over.
+        said, ns.pendingLoot, retried, taken, skipped = false, nil, {}, {}, {}
+        lootSession = lootSession + 1
+        local session = lootSession
+        C_Timer.After(0.5, function()
+            if session ~= lootSession then return end
+            local ok, problem = pcall(OnBagsFull, "opened")
+            if not ok then ns.Print("Something went wrong making room: " .. tostring(problem)) end
+        end)
     elseif event == "LOOT_CLOSED" then
-        said, ns.pendingLoot, retried = false, nil, {}
-        if current and current.loot and not current.loot.quest then
-            tucked = false
+        said, ns.pendingLoot, retried, taken = false, nil, {}, {}
+        lootSession = lootSession + 1
+        if waitingNext or (current and current.loot and not current.loot.quest) then
+            tucked, waitingNext = false, false
             window:Hide()
-            current, skipped = nil, {}
+            current = nil
         end
+        skipped = {}
     elseif event == "PLAYER_REGEN_DISABLED" then
         inFight = true
         -- A quest item on offer stays, so it can still be looted.
@@ -1777,7 +1971,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         end
     end
 end)
-for _, event in ipairs({ "UI_ERROR_MESSAGE", "LOOT_CLOSED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+for _, event in ipairs({ "UI_ERROR_MESSAGE", "LOOT_OPENED", "LOOT_CLOSED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
         "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "EQUIPMENT_SETS_CHANGED", "PLAYER_LOGIN",
         "CHAT_MSG_SYSTEM", "QUEST_COMPLETE", "QUEST_FINISHED", "QUEST_LOG_UPDATE" }) do
     pcall(events.RegisterEvent, events, event)

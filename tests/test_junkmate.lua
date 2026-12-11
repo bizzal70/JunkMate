@@ -302,7 +302,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 33, "the options have thirty-three controls")
+check(#rows == 34, "the options have thirty-four controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -761,11 +761,19 @@ do
     check(#DELETED == 0, "a press straight away is ignored, so nothing unseen is destroyed")
     NOW = NOW + 1
     room.destroy.__scripts.OnClick(room.destroy)
-    check(DELETED[1] == 9001 and BAGS[0][16] == false and not room:IsShown(), "pressing Destroy destroys it")
+    check(DELETED[1] == 9001 and BAGS[0][16] == false, "pressing Destroy destroys it")
     check(Said():find("Destroyed item:9001 (worth 5c) to make room.", 1, true) ~= nil, "and says what went: " .. Said())
-    room.__scripts.OnHide(room)
+    check(room:IsShown() and room.what:GetText():find("Room made", 1, true) and room.destroy.dimmed,
+        "the offer stays up (dimmed) while the loot is taken, so the controller's buttons stay on it")
     Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(LOOTED[1] == 1, "once the bags have room, the green is looted")
+    BAGS[0][16] = Item(9040)   -- the green arrives
+    LOOTS[1].link = nil        -- and leaves the loot window
+    RunAfters()
+    check(not room:IsShown() and Said():find("Done: nothing left in the loot window needs room.", 1, true),
+        "with nothing else left to loot, the offer closes with a word: " .. Said())
+    room.__scripts.OnHide(room)
+    LOOTS = { { link = "item:9040", name = "Green Bracers", q = 2 } }
 
     -- Not this one, and keep always.
     BAGS[0][16] = Item(9001)
@@ -882,8 +890,7 @@ do
     local deleted = #DELETED
     NOW = NOW + 1
     JunkMate_DestroyOffered()
-    check(#DELETED == deleted + 1 and not room:IsShown(), "the key binding destroys the offered item, even in a fight")
-    room.__scripts.OnHide(room)
+    check(#DELETED == deleted + 1 and ns.RoomWaiting(), "the key binding destroys the offered item, even in a fight")
     Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     check(LOOTED[#LOOTED] == 1, "and the quest item is looted")
     Fire("LOOT_CLOSED")
@@ -1316,7 +1323,7 @@ do
     check(room:IsShown() and room.why:GetText():find("item:9043", 1, true), "(an offer for the boar meat first)")
     NOW = NOW + 2
     room.destroy.__scripts.OnClick(room.destroy)
-    room.__scripts.OnHide(room)
+    check(room:IsShown() and ns.RoomWaiting(), "(the offer waits while the meat is looted)")
     BAGS[0][14] = Item(9043)   -- the meat arrives in the freed slot
     local looted = #LOOTED
     Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
@@ -3051,7 +3058,7 @@ do
         if type(tip) == "function" then tip = tip() end
         if type(tip) ~= "string" or tip == "" or not row.__scripts.OnEnter or not row.__scripts.OnLeave then missing[#missing + 1] = index end
     end
-    check(#rows == 33 and #missing == 0, "every option row has a one-line tip on hover (missing: " .. table.concat(missing, ",") .. ")")
+    check(#rows == 34 and #missing == 0, "every option row has a one-line tip on hover (missing: " .. table.concat(missing, ",") .. ")")
 
     local added
     GameTooltip.AddLine = function(_, text) added = text end
@@ -3102,6 +3109,8 @@ do
     for _, f in ipairs(Frames()) do f.__events = {} end
     JunkMateDB = { sellJunk = true, repair = true }
     local again = LoadAddon(ADDON_DIR, "JunkMate")
+    -- From here on this copy is the one the game's events reach.
+    LIVE_NS = again
     Fire("ADDON_LOADED", "JunkMate")
     check(again.db.sellExtras == true and again.db.welcomed == true and not again.Welcome(),
         "an existing install keeps selling outgrown food and gets no welcome")
@@ -3150,4 +3159,275 @@ do
 
     JunkMateOptions.__scripts.OnDragStop(JunkMateOptions)
     check(type(ns.db.optionsPoint) == "table" and ns.db.optionsPoint[1] == "CENTER", "moving the options window saves where it is")
+end
+
+-- 0.50.0: the always-sell list.
+do
+    local ns = LIVE_NS or ns
+    local function Item(id, count)
+        return { itemID = id, stackCount = count or 1, quality = ITEMS[id].q, hyperlink = "item:" .. id, iconFileID = 1, isBound = true }
+    end
+    local function Bag(list, size)
+        local bag = {}
+        for i = 1, size do bag[i] = list[i] or false end
+        return bag
+    end
+    local function Said() return PRINTED[#PRINTED] or "" end
+    local function SaidSince(from) return table.concat(PRINTED, " | ", from + 1, #PRINTED) end
+    local room = JunkMateRoom
+    room:Hide(); room.__scripts.OnHide(room)
+    Fire("LOOT_CLOSED")
+    LOOTS, AFTERS = {}, {}
+    ns.db.keep, ns.db.alwaysSell, ns.db.sellMarked, ns.db.toVendor = {}, {}, nil, nil
+    ITEMS[9061] = { name = "Odd Pebble", q = 1, price = 0, class = 15, sub = 0 }
+    for bag = 1, 4 do BAGS[bag] = {} end
+    BAGS[-1] = {}
+    BAGS[0] = Bag({ Item(9001), Item(2589, 5), Item(9061), Item(9022) }, 16)
+    ns.InvalidateSurvey()
+
+    -- Adding and taking off: a link (shift-clicked into chat) or a name.
+    SlashCmdList.JUNKMATE("sell |cffffffff|Hitem:2589::::::::22:::::|h[Linen Cloth]|h|r")
+    check(ns.IsAlwaysSell(2589) and Said():find("JunkMate will sell item:2589 at every vendor", 1, true),
+        "/junkmate sell with a link puts the item on the list, and says so: " .. Said())
+    SlashCmdList.JUNKMATE("sell linen cloth")
+    check(not ns.IsAlwaysSell(2589) and Said():find("Took item:2589 off your always-sell list", 1, true),
+        "the same again, by name, takes it off: " .. Said())
+    SlashCmdList.JUNKMATE("sell Linen Cloth")
+    check(ns.IsAlwaysSell(2589), "a name from your bags works too")
+    SlashCmdList.JUNKMATE("sell Dragon Scale")
+    check(Said():find("can't find \"Dragon Scale\"", 1, true), "an item it can't find says how to give a link: " .. Said())
+
+    -- One list or the other, never both.
+    ns.db.keep[9022] = true
+    local before = #PRINTED
+    SlashCmdList.JUNKMATE("sell item:9022")
+    check(ns.IsAlwaysSell(9022) and not ns.db.keep[9022] and SaidSince(before):find("item:9022 was on your keep list: taken off it", 1, true),
+        "adding an item on the keep list takes it off that list, with a chat line: " .. SaidSince(before))
+    ns.KeepVendorEntry({ itemID = 9022, name = "Cloth Gloves" })
+    check(ns.db.keep[9022] and not ns.IsAlwaysSell(9022) and Said():find("was on your always-sell list: taken off it", 1, true),
+        "and keeping it takes it off the always-sell list: " .. Said())
+    ns.db.keep[9022] = nil
+
+    -- An item vendors won't buy: said when it's added.
+    SlashCmdList.JUNKMATE("sell item:9061")
+    check(ns.IsAlwaysSell(9061) and Said():find("vendors won't buy it", 1, true), "adding something vendors won't buy says it won't be sold: " .. Said())
+
+    -- Tooltips and the make-room order.
+    ns.InvalidateSurvey()
+    check(ns.WhyLine(0, 2, 2589) == "JunkMate: always sold at vendors (your always-sell list)", "the item's tooltip says it's always sold: " .. tostring(ns.WhyLine(0, 2, 2589)))
+    check(ns.WhyLine(0, 3, 9061):find("vendors won't buy it", 1, true), "and one vendors won't buy says so")
+    local offered = {}
+    for _, item in ipairs(ns.RoomCandidates()) do offered[#offered + 1] = item.name end
+    check(table.concat(offered, ","):find("Broken Fang,Odd Pebble,Linen Cloth", 1, true) == 1,
+        "when loot won't fit, always-sell items are offered right after the greys: " .. table.concat(offered, ","))
+    check(ns.JunkToSell() == 2, "the junk count includes the always-sell item a vendor buys")
+
+    -- At a vendor: sold with the greys, named in chat; the one with no price is skipped, said once.
+    local tickers = {}
+    local realTicker = C_Timer.NewTicker
+    C_Timer.NewTicker = function(_, fn)
+        local t = { fn = fn, Cancel = function(self) self.cancelled = true end }
+        tickers[#tickers + 1] = t
+        return t
+    end
+    local function RunTickers()
+        for _, t in ipairs(tickers) do
+            for _ = 1, 50 do if t.cancelled then break end; t.fn(t) end
+        end
+        tickers = {}
+    end
+    local function Vendor()
+        local from = #PRINTED
+        Fire("MERCHANT_SHOW")
+        local timers = AFTERS; AFTERS = {}
+        for _, fn in ipairs(timers) do fn() end
+        RunTickers()
+        Fire("MERCHANT_CLOSED")
+        return SaidSince(from)
+    end
+    ns.db.sellExtras, ns.db.report = false, true
+    JUNK, JUNK_VALUE, USED = 1, 5, {}
+    local calls = SELL_CALLS
+    local said = Vendor()
+    check(SELL_CALLS == calls + 1 and table.concat(USED, " ") == "0:2", "the greys go as usual, and the always-sell linen with them (even with selling extras off): " .. table.concat(USED, " "))
+    check(said:find("Sold from your always-sell list: Linen Cloth x5 (65c).", 1, true), "chat names what was sold from the list: " .. said)
+    check(said:find("Not sold from your always-sell list: Odd Pebble. Vendors won't buy it.", 1, true), "and which item was skipped, and why")
+    USED = {}
+    said = Vendor()
+    check(not said:find("Odd Pebble", 1, true), "the skipped item is said once, not at every vendor")
+    -- Skip this time.
+    USED = {}
+    JunkMate_SkipNext()
+    said = Vendor()
+    for _ = 1, 2 do local timers = AFTERS; AFTERS = {}; for _, fn in ipairs(timers) do fn() end end
+    check(#USED == 0 and said:find("Skipped this vendor", 1, true), "skipping a vendor skips the always-sell list too")
+    C_Timer.NewTicker = realTicker
+
+    -- In the options: a row with a tip, and its own window to take items off or add from the bags.
+    if not ns.OptionsShown() then ns.ToggleOptions() end
+    ns.RefreshOptions()
+    -- The live copy's row (an earlier copy of the addon is loaded too).
+    local row
+    for _, f in ipairs(Frames()) do
+        if rawget(f, "Refresh") and f.__scripts.OnClick and f.label and (f.label:GetText() or ""):find("^Always sell") then row = f end
+    end
+    check(row.label:GetText() == "Always sell: 2 items..." and type(row.tip) == "string" and row.tip:find("every vendor", 1, true),
+        "the options have an Always sell row with a tip: " .. tostring(row.label:GetText()))
+    row.__scripts.OnClick(row)
+    local w = JunkMateAlwaysSell
+    check(w and w:IsShown() and not ns.OptionsShown(), "it opens the always-sell window in the options' place")
+    local function Shown(itemID)
+        for _, f in ipairs(Frames()) do
+            if rawget(f, "itemID") == itemID and f.__scripts.OnClick then return f end
+        end
+    end
+    local takeOff = Shown(2589)
+    check(takeOff and takeOff.label:GetText() == "Take off", "each item on the list has a Take off button")
+    takeOff.__scripts.OnClick(takeOff)
+    check(not ns.IsAlwaysSell(2589), "which takes it off")
+    w.switch.__scripts.OnClick(w.switch)
+    check(w.title:GetText():find("add from your bags", 1, true), "Add from your bags shows what's in the bags")
+    local candidates = {}
+    for _, entry in ipairs(ns.AlwaysSellCandidates()) do candidates[#candidates + 1] = entry.name end
+    check(table.concat(candidates, ",") == "Cloth Gloves,Linen Cloth",
+        "only items a vendor buys and that aren't grey or on the list: " .. table.concat(candidates, ","))
+    local add = Shown(2589)
+    ns.RefreshAlwaysSell()
+    check(add.label:GetText() == "Add", "with an Add button each")
+    add.__scripts.OnClick(add)
+    check(ns.IsAlwaysSell(2589), "which puts it on the list")
+    check(type(w.padClose) == "table", "the controller's B closes it, and the D-pad moves between its buttons")
+    w:Hide(); w.__scripts.OnHide(w)
+    check(ns.OptionsShown(), "closing it goes back to the options")
+    ns.ToggleOptions()
+
+    -- Help.
+    local from = #PRINTED
+    SlashCmdList.JUNKMATE("help")
+    check(SaidSince(from):find("/junkmate sell <item>", 1, true), "the short help has /junkmate sell")
+    from = #PRINTED
+    SlashCmdList.JUNKMATE("help all")
+    check(SaidSince(from):find("/junkmate sell <item>", 1, true), "and so does help all")
+    from = #PRINTED
+    SlashCmdList.JUNKMATE("sell list")
+    check(SaidSince(from):find("Always sold at vendors (2): item:2589, item:9061.", 1, true), "/junkmate sell list names them in chat: " .. SaidSince(from))
+    SlashCmdList.JUNKMATE("sell clear")
+    check(next(ns.db.alwaysSell) == nil, "/junkmate sell clear empties it")
+end
+
+-- 0.50.0: several items that won't fit: the offer moves on to the next,
+-- and opening the loot window again brings it back.
+do
+    local ns = LIVE_NS or ns
+    local function Item(id, count)
+        return { itemID = id, stackCount = count or 1, quality = ITEMS[id].q, hyperlink = "item:" .. id, iconFileID = 1, isBound = true }
+    end
+    local function RunAfters()
+        for _ = 1, 3 do
+            local timers = AFTERS; AFTERS = {}
+            for _, fn in ipairs(timers) do fn() end
+        end
+    end
+    local room = JunkMateRoom
+    room:Hide(); room.__scripts.OnHide(room)
+    Fire("LOOT_CLOSED")
+    AFTERS = {}
+    ns.db.keep, ns.db.alwaysSell = {}, {}
+    local function FullBags()
+        local list = {}
+        for i = 1, 13 do list[i] = Item(9020) end
+        list[14], list[15], list[16] = Item(9001), Item(9002), Item(9022)
+        BAGS[0] = list
+        for bag = 1, 4 do BAGS[bag] = {} end
+        ns.InvalidateSurvey()
+    end
+    FullBags()
+    local bound = {}
+    SetOverrideBinding = function(_, _, key, command) bound[key] = command end
+    ClearOverrideBindings = function() bound = {} end
+
+    -- Opening a loot window with full bags offers at once: no need to try looting first.
+    LOOTS = { { link = "item:2589", name = "Linen Cloth", q = 1, count = 5 }, { link = "item:9040", name = "Green Bracers", q = 2 } }
+    Fire("LOOT_OPENED")
+    RunAfters()
+    check(room:IsShown() and room.why:GetText():find("item:2589", 1, true) and room.what:GetText():find("item:9001", 1, true),
+        "a loot window opening with full bags offers room for the best loot: " .. tostring(room.why:GetText()))
+    check(room.why:GetText():find("After this: 1 more item in the loot window.", 1, true), "and says one more item is waiting")
+    room.__scripts.OnShow(room)
+    check(bound.PAD4 ~= nil, "(the controller's buttons are on the offer)")
+
+    -- Destroy: the offer stays up, the linen is looted, then it moves to the bracers.
+    NOW = NOW + 1
+    local looted = #LOOTED
+    room.destroy.__scripts.OnClick(room.destroy)
+    check(room:IsShown() and ns.RoomWaiting() and bound.PAD4 ~= nil, "after Destroy the offer waits, keeping the controller's buttons")
+    BAGS[0][14] = Item(2589, 5)
+    LOOTS[1].link = nil
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
+    RunAfters()
+    check(LOOTED[looted + 1] == 1, "the linen is looted")
+    check(room:IsShown() and not ns.RoomWaiting() and room.why:GetText():find("item:9040", 1, true)
+        and room.what:GetText():find("item:9002", 1, true), "and the offer moves straight on to the bracers: " .. tostring(room.why:GetText()))
+    check(not room.why:GetText():find("After this", 1, true), "the last one says nothing more is waiting")
+
+    -- Not this one: the next thing to destroy, same loot.
+    NOW = NOW + 1
+    room.next.__scripts.OnClick(room.next)
+    check(room:IsShown() and room.what:GetText():find("item:9022", 1, true) and room.why:GetText():find("item:9040", 1, true),
+        "Not this one offers the next thing, for the same loot: " .. tostring(room.what:GetText()))
+
+    -- The last one: once it's looted, the offer closes with a line.
+    NOW = NOW + 1
+    room.destroy.__scripts.OnClick(room.destroy)
+    BAGS[0][16] = Item(9040)
+    LOOTS[2].link = nil
+    Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
+    RunAfters()
+    check(not room:IsShown() and PRINTED[#PRINTED]:find("Done: nothing left in the loot window needs room.", 1, true),
+        "with nothing left, the offer closes and says so: " .. PRINTED[#PRINTED])
+    room.__scripts.OnHide(room)
+    Fire("LOOT_CLOSED")
+
+    -- Closed, then the same corpse looted again: the offer comes back, and
+    -- "Not this one" is forgotten with the old loot window.
+    FullBags()
+    LOOTS = { { link = "item:9040", name = "Green Bracers", q = 2 } }
+    Fire("LOOT_OPENED")
+    RunAfters()
+    check(room:IsShown() and room.what:GetText():find("item:9001", 1, true), "(an offer for the bracers)")
+    NOW = NOW + 1
+    room.next.__scripts.OnClick(room.next)
+    check(room.what:GetText():find("item:9002", 1, true), "(Not this one: the next)")
+    room.padClose.__scripts.OnClick(room.padClose)
+    room.__scripts.OnHide(room)
+    check(not room:IsShown(), "B closes the offer")
+    Fire("UI_ERROR_MESSAGE", 3, "Inventory is full.")
+    RunAfters()
+    check(room:IsShown() and room.what:GetText():find("item:9002", 1, true), "trying to loot again brings it back; in the same loot window the skip still holds")
+    room:Hide(); room.__scripts.OnHide(room)
+    Fire("LOOT_CLOSED")
+    Fire("LOOT_OPENED")
+    RunAfters()
+    check(room:IsShown() and room.what:GetText():find("item:9001", 1, true),
+        "opening the corpse again brings the offer back, with the skip forgotten")
+    room:Hide(); room.__scripts.OnHide(room)
+    Fire("LOOT_CLOSED")
+
+    -- A loot window that opens with a free slot: nothing is looted for you.
+    BAGS[0][16] = false
+    ns.InvalidateSurvey()
+    looted = #LOOTED
+    Fire("LOOT_OPENED")
+    RunAfters()
+    check(#LOOTED == looted and not room:IsShown(), "with room in the bags, opening a loot window loots nothing and offers nothing")
+    -- Loot that stacks onto what you carry needs no room.
+    FullBags()
+    BAGS[0][16] = Item(2589, 5)
+    LOOTS = { { link = "item:2589", name = "Linen Cloth", q = 1, count = 5 } }
+    Fire("LOOT_CLOSED"); Fire("LOOT_OPENED")
+    RunAfters()
+    check(not room:IsShown(), "loot that stacks onto a stack you carry gets no offer")
+    Fire("LOOT_CLOSED")
+    LOOTS = {}
+    SetOverrideBinding, ClearOverrideBindings = nil, nil
 end

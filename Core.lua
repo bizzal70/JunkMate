@@ -79,6 +79,8 @@ local defaults = {
     makeRoom = true,
     restack = true,
     keep = {},
+    -- Items you named to sell at every vendor, grey or not (AlwaysSell.lua).
+    alwaysSell = {},
     -- At the bank: restack it and top up its stacks from the bags (Bank.lua).
     bankTidy = true,
     -- At a vendor, also sell outgrown food and gear you can't use; and say
@@ -480,6 +482,7 @@ function ns.ShortHelp()
         "/junkmate vendor - the nearest vendor you've used, with a map pin",
         "/junkmate repairer - the nearest repairer you've used, with a map pin",
         "/junkmate open - open clams and other things that open",
+        "/junkmate sell <item> - always sell it at vendors, grey or not (shift-click the item into chat; again takes it off)",
     }
     -- Shift can't be held on a controller: those players get the skip command.
     if ns.PadUsed and ns.PadUsed() then
@@ -663,6 +666,9 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print(("Destroyed %s%s (worth %s)."):format(entry.link, entry.count > 1 and (" x%d"):format(entry.count) or "", ns.Money(entry.value)))
         end
         return
+    elseif command == "sell" then
+        ns.AlwaysSellCommand((msg or ""):match("^%s*%S+%s*(.-)%s*$") or "")
+        return
     elseif command == "keep" then
         if (msg or ""):lower():find("clear", 1, true) then
             ns.db.keep = {}
@@ -790,6 +796,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
         ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
+        ns.Print("/junkmate sell <item> - always sell an item at vendors, grey or not; again takes it off (sell: the list window; sell list: in chat; sell clear empties it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")
         ns.Print("/junkmate skip - leave the next vendor or bank alone, for a controller (also a key binding)")

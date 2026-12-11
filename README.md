@@ -31,7 +31,9 @@ It also **warns you when your bags are nearly full**. Down to your last 4 slots,
 
 The window opens on the left of the screen, above the chat, so it never covers the middle; drag it wherever you like. During a fight it stays hidden and comes back once the fight is over, except for **quest items**: if one won't fit mid-fight, the window shows at once so you can grab it and run. In a fight the controller's A button can't be borrowed, so click Destroy, or set the key binding (Key Bindings > AddOns > JunkMate > "Make room: destroy the offered item").
 
-**Nothing is ever destroyed until you press Destroy.** Then the loot is picked up for you. Press **Not this one** to see the next choice, or **Keep always** so JunkMate never offers that item again.
+**Nothing is ever destroyed until you press Destroy.** Then the loot is picked up for you. Press **Not this one** to see the next choice (for the rest of that loot window), or **Keep always** so JunkMate never offers that item again.
+
+**Several things that won't fit:** once room is made, the window stays up while the loot is picked up, then moves straight on to the next item in the loot window that still won't fit ("After this: 2 more items in the loot window"). When nothing is left that needs room, it closes and says so. Closed it, or walked off? Open the corpse again and the offer comes back for whatever is still there.
 
 - **What it offers, in order:** grey items first, then food and drink you've outgrown, then gear that isn't an upgrade for your class (wrong armour type, or a lower item level than what you wear), cheapest first.
 - **What it never offers:** gear in an equipment set, gear with a special effect or resistances (Riding Gloves, a fishing hat, fire-resistance gear), bind-on-equip greens and better (worth more at the auction house), quest items, crafting materials, recipes, profession tools (skinning knife, mining pick, fishing poles, enchanting rods and so on), the hearthstone, soul shards and class reagents, keys, bags, ammo, potions and other consumables, gear that would be an upgrade, anything epic, buff food ("well fed"), and the **best food and drink you carry for your level**. So only the old stacks of apples and bread go, never what you'd actually eat.
@@ -44,6 +46,8 @@ The window opens on the left of the screen, above the chat, so it never covers t
 JunkMate also **restacks on its own** when your bags get down to the warning level, before warning you.
 
 **Tidies the bank.** When you open your bank, JunkMate puts the bank's partial stacks together, then tops up its partial stacks of crafting materials from your bags (15 Linen Cloth in the bank and 7 in your bags: 5 go in to make 20, and 2 stay with you), and says in chat what it did. Only crafting materials move, and only onto stacks already in the bank, so the food, potions, ammo and reagents you carry stay with you and nothing lands in an empty bank slot. Hold **Shift** while opening the bank to skip it.
+
+**Always sell what you name.** Some things you never want to carry, like a white trade good you don't use or a food you keep looting. Type `/junkmate sell` and shift-click the item into chat (or type its name), and JunkMate sells it at every vendor along with the greys, white or not. Chat names what was sold from your list ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), its tooltip says "JunkMate: always sold at vendors", and it's among the first things offered when loot won't fit. The same command again takes it off. In the options, the **Always sell** row opens the list: each item has a Take off button, and **Add from your bags** lists what you carry to pick from (the controller's D-pad moves between them, B closes). An item is on the always-sell list or the keep list, never both: adding it to one takes it off the other, and chat says so. Never sold: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift (or the skip key binding) skips it, like the rest.
 
 **Sells more than junk, if you want.** Tick "Also sell outgrown food, unusable gear" in the options (it starts off) and at a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
 
@@ -91,6 +95,7 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Price what I put up (without AuctionMate) | `/junkmate autoprice` |
 | Warn when ammo runs low (hunters, warriors and rogues) | `/junkmate ammo` (`/junkmate ammo 300` sets the level) |
 | Also sell outgrown food and gear you can't use | (options window) |
+| Always sell: the items you named | `/junkmate sell <item>` adds or takes off one; `/junkmate sell` opens the list, `/junkmate sell list` names them in chat, `/junkmate sell clear` empties it |
 | Say on tooltips what JunkMate does with an item | (options window) |
 
 `/junkmate help` lists the everyday commands; `/junkmate help all` lists every one.
@@ -99,14 +104,14 @@ Also: `/junkmate room` (make room now, without loot), `/junkmate restack` (resta
 
 ## Good to know
 
-- Only junk is sold: grey items. Nothing white or better is ever sold.
+- Only junk is sold: grey items, plus what you've put on your always-sell list (and outgrown food and unusable gear, if you tick that). Nothing else white or better is ever sold.
 - A destroyed item is gone for good. That is why JunkMate never destroys anything without you pressing the button, and says in chat what went.
 - A mistaken sale can be bought back from the vendor's Buyback tab, as usual.
 - Repairs are paid from your own money, never a guild bank.
 
 ## Controller
 
-With a game controller, the **B** button closes the JunkMate window, like the X and Escape do. In the make-room window, **Y** destroys, the **right shoulder** shows the next choice and the **left shoulder** keeps the item always, so A and X keep their jobs in the loot window. While a window is open, B closes it; once it is closed, B goes back to whatever you have it set to. When a fight starts, B goes straight back to its usual job, even with the window open.
+With a game controller, the **B** button closes the JunkMate window, like the X and Escape do. In the make-room window, **Y** destroys, the **right shoulder** shows the next choice and the **left shoulder** keeps the item always, so A and X keep their jobs in the loot window. Once room is made the window stays on screen, with those buttons, while it moves on to the next item that won't fit. The Always sell window (from the options' Always sell row) is all buttons: the D-pad moves between Take off, Add and the page buttons. While a window is open, B closes it; once it is closed, B goes back to whatever you have it set to. When a fight starts, B goes straight back to its usual job, even with the window open.
 
 ## Other languages
 
