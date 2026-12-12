@@ -34,7 +34,7 @@ for index, group in ipairs(GROUPS) do ORDER[group.key] = index end
 -- those items in your bags and bank, match.
 local COLORS = {
     alt = { 0.30, 0.62, 1.00 },        -- blue: mail to an alt
-    auction = { 1.00, 0.80, 0.10 },    -- gold: sell at the auction house
+    auction = { 0.15, 0.90, 0.90 },    -- teal: sell at the auction house (not gold: that's the game's quest border)
     vendor = { 1.00, 0.32, 0.30 },     -- red: sell to a vendor
     disenchant = { 0.75, 0.45, 1.00 }, -- purple: disenchant
     bank = { 0.35, 0.90, 0.45 },       -- green: into the bank
@@ -1944,7 +1944,7 @@ end
 ----------------------------------------------------------------------------
 -- Coloured borders on the items each to-do is about (db.tidyBorders), in
 -- your bags anywhere and in the bank while it's open: blue to mail to an
--- alt, gold for the auction house, red for a vendor, purple to disenchant,
+-- alt, teal for the auction house, red for a vendor, purple to disenchant,
 -- green into the bank. In the bank, only what should come out is marked.
 ----------------------------------------------------------------------------
 

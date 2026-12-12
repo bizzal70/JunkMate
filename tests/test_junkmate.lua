@@ -3428,6 +3428,26 @@ do
     RunAfters()
     check(not room:IsShown(), "loot that stacks onto a stack you carry gets no offer")
     Fire("LOOT_CLOSED")
+    -- Nothing to throw away: said once, not for every corpse.
+    do
+        local realSurvey, full = ns.Survey, 0
+        ns.Survey = function() return { list = {}, spare = {}, bySlot = {} } end
+        local function Corpse()
+            LOOTS = { { link = "item:9040", name = "Green Bracers", q = 2 } }
+            Fire("LOOT_OPENED"); RunAfters()
+            Fire("UI_ERROR_MESSAGE", 3, "Inventory is full."); RunAfters()
+            Fire("LOOT_CLOSED")
+            full = 0
+            for _, line in ipairs(PRINTED) do if line:find("nothing in them is something", 1, true) then full = full + 1 end end
+            return full
+        end
+        FullBags()
+        local first = Corpse()
+        check(first >= 1 and Corpse() == first and Corpse() == first, "full bags with nothing to throw away: said once, not for every corpse")
+        BAGS[0][16] = Item(9041)
+        check(Corpse() == first + 1, "and again once what's in the bags has changed")
+        ns.Survey = realSurvey
+    end
     LOOTS = {}
     SetOverrideBinding, ClearOverrideBindings = nil, nil
 end

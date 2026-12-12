@@ -137,6 +137,7 @@ button:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
 -- Left-click: the options. Right-click: a map pin on the nearest ammo
 -- seller while ammo is low, else on the nearest vendor.
 button:SetScript("OnClick", function(_, mouseButton)
+    GameTooltip:Hide()   -- it would stay up over the window
     if mouseButton == "RightButton" then
         if ns.ammo and ns.PinNearestAmmoSeller then
             ns.Try("PinNearestAmmoSeller", ns.PinNearestAmmoSeller)

@@ -582,7 +582,7 @@ SlashCmdList.JUNKMATE = function(msg)
         elseif rest == "borders" then
             ns.db.tidyBorders = ns.db.tidyBorders == false
             ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
-                and "on: blue to mail an alt, gold for the auction house, red for a vendor, purple to disenchant, green into the bank."
+                and "on: blue to mail an alt, teal for the auction house, red for a vendor, purple to disenchant, green into the bank."
                 or "off."))
             ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
         elseif rest == "clear" then

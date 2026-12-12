@@ -1334,6 +1334,17 @@ local function Say(text, always)
     ns.Print(text)
 end
 
+-- What the bags hold, by slot: the same as last time means looting another
+-- corpse has nothing new to tell.
+local saidBags
+local function BagsKey()
+    local parts = {}
+    for _, item in ipairs(ns.BagItems()) do
+        parts[#parts + 1] = item.bag .. ":" .. item.slot .. ":" .. tostring(item.itemID)
+    end
+    return table.concat(parts, ",")
+end
+
 local function Amount(item)
     return item.count > 1 and (" x%d"):format(item.count) or ""
 end
@@ -1399,6 +1410,10 @@ function ns.OfferRoom(loot, always, force, quiet)
             Say(("There's no room for the reward from %s, and nothing in your bags JunkMate could throw away. Clear your bags at a vendor or the bank first and come back.")
                 :format(loot.link), always)
         else
+            -- Not again for every corpse: once, until the bags change.
+            local okKey, key = pcall(BagsKey)
+            if loot and not always and okKey and key == saidBags then return false end
+            saidBags = loot and okKey and key or nil
             Say(loot and "Your bags are full, and nothing in them is something JunkMate would throw away."
                 or "There is nothing in your bags JunkMate would throw away.", always)
         end

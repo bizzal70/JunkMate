@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.50.1
+
+- "Your bags are full, and nothing in them is something JunkMate would throw away" is said once, until what's in your bags changes, not for every corpse.
+- Auction house items have a teal border, not gold: gold looked the same as the game's quest border.
+- The minimap button's tooltip goes away when you press the button, so it no longer covers the window it opens (seen with a controller).
+
 ## 0.50.0
 
 - **Always sell what you name:** `/junkmate sell` and shift-click an item into chat (or type its name), and it's sold at every vendor with your greys, even when it isn't grey: a white trade good you never use, a food you keep looting. Chat names what went ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), and its tooltip says "JunkMate: always sold at vendors". The same command again takes it off.
