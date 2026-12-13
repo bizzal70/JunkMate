@@ -1238,9 +1238,32 @@ local BASE_HEIGHT = 216
 
 local hint = window:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint:SetPoint("BOTTOMLEFT", 14, 11)
-local PAD_HINT = "Controller: Y destroy, D-pad up all greys, RB next, LB keep, B close"
-local MOUSE_HINT = "Click Destroy, Not this one or Keep always. Escape closes."
-local function IdleHint() return ns.PadUsed() and PAD_HINT or MOUSE_HINT end
+hint:SetWidth(352)
+hint:SetJustifyH("LEFT")
+hint:SetWordWrap(false)
+local PAD_HINT = "Y destroy, RB next, LB keep, B close"
+local PAD_HINT_GREYS = "Y destroy, up all greys, RB next, LB keep, B close"
+local MOUSE_HINT = "Click a button. Escape closes."
+local function IdleHint()
+    if not ns.PadUsed() then return MOUSE_HINT end
+    return current and current.greys and PAD_HINT_GREYS or PAD_HINT
+end
+
+-- The window is as tall as its words need, so a long reason never runs
+-- under the buttons.
+local TEXT_WIDTH = 306       -- 380 less the icon and the margins
+local function FitWindow()
+    local height = 42
+    for _, part in ipairs({ { window.what, 4 }, { window.why, 6 }, { window.reason, 12 } }) do
+        local label = part[1]
+        label:SetWidth(TEXT_WIDTH)
+        local ok, tall = pcall(label.GetStringHeight, label)
+        height = height + (ok and tonumber(tall) or 0) + part[2]
+    end
+    height = height + (window.greys:IsShown() and 86 or 56)
+    window:SetHeight(math.max(BASE_HEIGHT + (window.greys:IsShown() and 30 or 0), math.ceil(height)))
+end
+ns.FitRoomWindow = FitWindow
 hint:SetText(IdleHint())
 
 -- Tucked away during a fight: the offer waits, hidden, and comes back
@@ -1346,7 +1369,7 @@ local function BagsKey()
 end
 
 local function Amount(item)
-    return item.count > 1 and (" x%d"):format(item.count) or ""
+    return (item.count or 1) > 1 and (" x%d"):format(item.count) or ""
 end
 
 local GROUPS = { "grey items", "outgrown foods and drinks", "pieces of gear JunkMate would let go" }
@@ -1423,7 +1446,7 @@ function ns.OfferRoom(loot, always, force, quiet)
         window:Hide()
         if quiet then return false end
         Say(("Your bags are full. %s is worth less than %s, the cheapest thing JunkMate would throw away, so it stays on the ground. %s")
-            :format(loot.link, pick.link, ns.ActionLink("room", "Make room anyway")), always)
+            :format(loot.link .. Amount(loot), pick.link .. Amount(pick), ns.ActionLink("room", "Make room anyway")), always)
         return false
     end
     current = { item = pick, loot = loot }
@@ -1441,10 +1464,8 @@ function ns.OfferRoom(loot, always, force, quiet)
     if current.greys then
         window.greys.label:SetText(("Destroy all %d grey items (worth %s)"):format(#greys, worth > 0 and ns.Money(worth) or "nothing"))
         window.greys:Show()
-        window:SetHeight(BASE_HEIGHT + 30)
     else
         window.greys:Hide()
-        window:SetHeight(BASE_HEIGHT)
     end
     window.reason:SetText(Explain(pick, spareReason and found.spare or found.list, spareReason))
     window.icon.texture:SetTexture(pick.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -1467,7 +1488,8 @@ function ns.OfferRoom(loot, always, force, quiet)
     local emergency = ns.IsEmergency(loot)
     window.title:SetText(loot and loot.quest and "|cffffd100Make room for your quest reward?|r"
         or emergency and "|cffffd100Make room for the quest item?|r" or "Make room?")
-    hint:SetText(inFight and "In a fight: click Destroy, or press your JunkMate key binding" or IdleHint())
+    hint:SetText(inFight and "In a fight: click Destroy, or press your JunkMate key" or IdleHint())
+    FitWindow()
     if inFight and not emergency then
         if not tucked then
             tucked = true
@@ -1478,6 +1500,14 @@ function ns.OfferRoom(loot, always, force, quiet)
     end
     PositionForOffer(loot)
     window:Show()
+    -- Once more when it's on screen: the quest window opens after JunkMate
+    -- hears of the reward, and text measures surely only once it's drawn.
+    local offer = current
+    C_Timer.After(0.1, function()
+        if current ~= offer or not window:IsShown() then return end
+        FitWindow()
+        if not window.IsDragging or not window:IsDragging() then PositionForOffer(loot) end
+    end)
     return true
 end
 

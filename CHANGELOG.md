@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.50.2
+
+- Make room: the window grows with its words, so the reason and what's next no longer run under the buttons, and the controller hint fits.
+- Make room: opens beside the quest window, not over the rewards you're choosing from.
+- "X is worth less than X" now says how many: one feather against a stack of five.
+- The options say teal for auction house items, as the borders are since 0.50.1.
+
 ## 0.50.1
 
 - "Your bags are full, and nothing in them is something JunkMate would throw away" is said once, until what's in your bags changes, not for every corpse.

@@ -500,7 +500,7 @@ local function CreateWindow()
         [25] = "With the TomTom addon installed, its arrow points at JunkMate's map pins too.",
         [26] = "Below this many arrows or bullets: an arrow on the minimap button and a pin on the nearest ammo seller. /junkmate ammo 300 sets the number.",
         [27] = "At the bank, a Tidy up window lists what to put in the bank, what to sell and what to mail your alts.",
-        [28] = "Item borders show Tidy up's plan: blue to mail an alt, gold auction house, red vendor, purple disenchant, green bank.",
+        [28] = "Item borders show Tidy up's plan: blue to mail an alt, teal auction house, red vendor, purple disenchant, green bank.",
         [29] = function()
             if ns.BagMateBanker() ~= nil then return "BagMate is installed, so this is BagMate's setting: change it in BagMate's options." end
             return "Talking to a banker opens your bank at once. Hold Shift to talk to them instead."

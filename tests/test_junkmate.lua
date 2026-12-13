@@ -49,6 +49,7 @@ CreateFrame = function(kind, name, parent, template)
     return f
 end
 local ns = LoadAddon(ADDON_DIR, "JunkMate")
+FIRST_ROOM = JunkMateRoom      -- a later test loads the addon again
 CreateFrame = realCreateFrame
 local function check(cond, what) if not cond then error("CHECK FAILED: " .. what, 2) end; io.write("pass  ", what, "\n") end
 -- Opens a vendor, lets the money from selling arrive, then runs the delayed report.
@@ -3450,4 +3451,26 @@ do
     end
     LOOTS = {}
     SetOverrideBinding, ClearOverrideBindings = nil, nil
+end
+
+-- 0.50.2: the Make room window is as tall as its words.
+do
+    local room = FIRST_ROOM
+    local saved = { rawget(room.what, "GetStringHeight"), rawget(room.why, "GetStringHeight"), rawget(room.reason, "GetStringHeight") }
+    local height
+    local savedSet = rawget(room, "SetHeight")
+    rawset(room, "SetHeight", function(_, h) height = h end)
+    local tall = 14
+    for _, label in ipairs({ room.what, room.why, room.reason }) do rawset(label, "GetStringHeight", function() return tall end) end
+    room.greys:Hide(); ns.FitRoomWindow()
+    check(height == 216, "short words: the usual size, " .. tostring(height))
+    tall = 60
+    ns.FitRoomWindow()
+    check(height >= 42 + 180 + 56, "long words: taller, so nothing runs under the buttons, " .. tostring(height))
+    local without = height
+    room.greys:Show(); ns.FitRoomWindow()
+    check(height == without + 30, "and room for the grey items button")
+    room.greys:Hide()
+    for i, label in ipairs({ room.what, room.why, room.reason }) do rawset(label, "GetStringHeight", saved[i]) end
+    rawset(room, "SetHeight", savedSet)
 end
