@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.50.3
+
+- "Junk to sell" counts items, not bag slots: two teeth in one stack are 2 items, not 1.
+
 ## 0.50.2
 
 - Make room: the window grows with its words, so the reason and what's next no longer run under the buttons, and the controller hint fits.

@@ -2879,7 +2879,7 @@ do
     local item = ns.Survey(true).bySlot["0:1"]
     check(item.marked and item.tier == 2, "a marked item is for sale")
     local count = ns.JunkToSell()
-    check(count == 1, "and counts as something to sell")
+    check(count == 20, "and counts as 20 items to sell, not one stack: " .. tostring(count))
 
     -- At a mailbox: fill the mail to the alt.
     BAGS[0] = Bag({ Item(3355, 5), Item(2592, 3) }, 16)
@@ -3221,7 +3221,7 @@ do
     for _, item in ipairs(ns.RoomCandidates()) do offered[#offered + 1] = item.name end
     check(table.concat(offered, ","):find("Broken Fang,Odd Pebble,Linen Cloth", 1, true) == 1,
         "when loot won't fit, always-sell items are offered right after the greys: " .. table.concat(offered, ","))
-    check(ns.JunkToSell() == 2, "the junk count includes the always-sell item a vendor buys")
+    check(ns.JunkToSell() == 6, "the junk count includes the always-sell item a vendor buys: " .. tostring(ns.JunkToSell()))
 
     -- At a vendor: sold with the greys, named in chat; the one with no price is skipped, said once.
     local tickers = {}

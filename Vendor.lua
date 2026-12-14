@@ -22,7 +22,8 @@ function ns.JunkToSell()
     for _, item in ipairs(survey.list) do
         local sells = (item.tier == 1 and db.sellJunk and (item.value or 0) > 0)
             or (db.sellExtras and ns.IsExtraSale(item)) or ((item.marked or item.always) and (item.value or 0) > 0)
-        if sells then count, value = count + 1, value + item.value end
+        -- Items, not stacks: two teeth in one slot are two to sell.
+        if sells then count, value = count + (tonumber(item.count) or 1), value + item.value end
     end
     return count, value
 end
