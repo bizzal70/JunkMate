@@ -2855,6 +2855,7 @@ do
     check(ns.PricesItself(), "but prices again when AuctionMate is switched off")
     AuctionMateDB = nil
     Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() return 3000 end } } }
+    check(JunkMate_AuctionPrice(4306) == 3000, "other addons can ask it for a recent auction price")
     check(ns.PricesItself(), "with Auctionator but not AuctionMate, JunkMate still prices it")
     typed = nil
     check(select(2, ns.ApplyPrice(4306, "Silk Cloth", ns.FreshAuctionPrice(4306), false, "Auctionator's price")) == 2999

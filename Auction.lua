@@ -336,6 +336,10 @@ function ns.FreshAuctionPrice(itemID)
     local each, age = ns.AuctionPrice(itemID)
     if each and (not age or age <= FRESH) then return each, age end
 end
+-- The same, for the author's other addons (CraftingMate's Disenchant page).
+function JunkMate_AuctionPrice(itemID)
+    if ns.db then return ns.FreshAuctionPrice(itemID) end
+end
 
 -- What one of an item fetches other than from a vendor: the better of the
 -- auction house after its cut (not for a soulbound item) and disenchanting

@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.50.4
+
+- Shares its auction prices with the author's other addons, so they can show what something is worth.
+
 ## 0.50.3
 
 - "Junk to sell" counts items, not bag slots: two teeth in one stack are 2 items, not 1.
