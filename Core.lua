@@ -361,7 +361,7 @@ local function JunkSlots(kept)
         local count = C_Container.GetContainerNumSlots(bag)
         for slot = 1, (Usable(count) and count or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if Usable(info) and Usable(info.quality) and info.quality == JUNK_QUALITY
+            if Usable(info) and type(info) == "table" and Usable(info.quality) and info.quality == JUNK_QUALITY
                 and not info.hasNoValue and not info.isLocked and not (kept and kept[bag .. ":" .. slot]) then
                 slots[#slots + 1] = { bag, slot }
             end
@@ -370,8 +370,20 @@ local function JunkSlots(kept)
     return slots
 end
 
+-- How many items are in those slots: two teeth in one stack are two.
+local function ItemsIn(slots)
+    local items = 0
+    for _, entry in ipairs(slots) do
+        local info = C_Container.GetContainerItemInfo(entry[1], entry[2])
+        local stack = Usable(info) and type(info) == "table" and info.stackCount
+        items = items + (Usable(stack) and tonumber(stack) or 1)
+    end
+    return items
+end
+
 -- Sells the junk. Returns how many items were (or are being) sold, and
--- true when they go one at a time (so the money takes longer to arrive).
+-- how many slots they fill when they go one slot at a time (so the money
+-- takes longer to arrive).
 local function SellJunk()
     local merchant = C_MerchantFrame
     -- The game's "sell all junk" sells every grey; with one to keep, sell
@@ -381,14 +393,17 @@ local function SellJunk()
         local enabled = not merchant.IsSellAllJunkEnabled or merchant.IsSellAllJunkEnabled()
         local count = merchant.GetNumJunkItems()
         if not Usable(enabled) or not enabled or not Usable(count) or count <= 0 then return 0 end
+        -- The game's own number counts slots.
+        local items = math.max(count, ItemsIn(JunkSlots(kept)))
         merchant.SellAllJunkItems()
-        return count
+        return items
     end
 
     -- No built-in, or a grey to keep: one item at a time, as if each were
     -- right-clicked.
     local slots = JunkSlots(kept)
     if #slots == 0 then return 0 end
+    local items = ItemsIn(slots)
     local index = 0
     if sellTicker then sellTicker:Cancel() end
     sellTicker = C_Timer.NewTicker(SELL_INTERVAL, function(ticker)
@@ -406,7 +421,7 @@ local function SellJunk()
             C_Container.UseContainerItem(entry[1], entry[2])
         end
     end)
-    return #slots, true
+    return items, #slots
 end
 
 ---------------------------------------------------------------------------
@@ -420,7 +435,7 @@ local function OnMerchantShow()
     -- Sell first, then repair: the junk money can pay for the repairs of a
     -- character who is short on gold. With nothing sold, repair at once.
     local before = CurrentMoney()
-    local sold, oneByOne = 0, false
+    local sold, oneByOne = 0, nil
     if db.sellJunk then sold, oneByOne = SellJunk() end
     local repairCost = (db.repair and sold == 0) and Repair() or nil
 
@@ -428,7 +443,7 @@ local function OnMerchantShow()
     -- (longer when selling one at a time); repair once it is in, then sell
     -- the extras (outgrown food, gear you can't use), if any.
     local wait = REPORT_SECONDS
-    if oneByOne then wait = wait + sold * SELL_INTERVAL end
+    if oneByOne then wait = wait + oneByOne * SELL_INTERVAL end
     C_Timer.After(wait, function()
         local afterSale = CurrentMoney()
         if db.repair and sold > 0 and ns.merchantOpen then

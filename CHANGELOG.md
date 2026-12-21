@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.50.5
+
+- The message after selling counts items, as "junk to sell" does: two teeth in one stack are 2 items sold, not 1.
+
 ## 0.50.4
 
 - Shares its auction prices with the author's other addons, so they can show what something is worth.

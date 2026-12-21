@@ -85,6 +85,15 @@ said = visit()
 check(SELL_CALLS == 1 and MONEY == 51250, "junk is sold when a vendor opens")
 check(said:find("Sold 3 junk items for 12s 50c.", 1, true) ~= nil, "and it says what the junk earned: " .. said)
 
+-- The game counts slots; the message counts items, as "junk to sell" does.
+BAGS[0] = { { quality = 0, stackCount = 2 }, { quality = 0, stackCount = 1 }, { quality = 1, stackCount = 5 } }
+JUNK, JUNK_VALUE = 2, 152
+MONEY = MONEY - 152
+said = visit()
+check(said:find("Sold 3 junk items for 1s 52c.", 1, true) ~= nil, "two in one stack are two sold: " .. said)
+BAGS[0] = {}
+SELL_CALLS = SELL_CALLS - 1
+
 REPAIR_COST = 3400
 said = visit()
 check(REPAIRS == 1 and MONEY == 47850 and said:find("Repaired for 34s.", 1, true) ~= nil, "gear is repaired and the cost reported: " .. said)
