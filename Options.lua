@@ -289,7 +289,7 @@ local function CreateWindow()
         function() return ns.db.repairGuide end,
         function() ns.db.repairGuide = not ns.db.repairGuide end)
     CreateRow(window, -604, true,
-        function() return "Pin the nearest vendor when you have junk" end,
+        function() return "Pin the nearest vendor for your junk" end,
         function() return ns.db.vendorGuide end,
         function()
             ns.db.vendorGuide = not ns.db.vendorGuide
@@ -313,7 +313,7 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
-        function() return "Show vendors on the minimap when you have junk" end,
+        function() return "Minimap: vendors when you have junk" end,
         function() return ns.db.vendorMinimap end,
         function()
             ns.db.vendorMinimap = not ns.db.vendorMinimap
@@ -327,7 +327,7 @@ local function CreateWindow()
         function() ns.db.auctionTooltip = not ns.db.auctionTooltip end)
 
     CreateRow(window, 0, true,
-        function() return "Read prices when the auction house opens" end,
+        function() return "Read prices at the auction house" end,
         function() return ns.db.auctionScan end,
         function() ns.db.auctionScan = not ns.db.auctionScan end)
 
@@ -391,7 +391,7 @@ local function CreateWindow()
         end)
 
     CreateRow(window, 0, true,
-        function() return "Show the Tidy up to-do icon on the minimap" end,
+        function() return "Minimap: the Tidy up to-do icon" end,
         function() return ns.db.tidyIcon ~= false end,
         function()
             ns.db.tidyIcon = ns.db.tidyIcon == false

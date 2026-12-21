@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.50.6
+
+- **B, A, X and Y no longer stop working after you close a window by touching the screen.** Back on the controller, the closed window still held them.
+- Options: four lines were too long and ran into the next column or past the edge. They're shorter now.
+
 ## 0.50.5
 
 - The message after selling counts items, as "junk to sell" does: two teeth in one stack are 2 items sold, not 1.

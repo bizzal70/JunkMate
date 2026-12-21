@@ -271,4 +271,67 @@ do
     end
 end
 
+-- A window closed by touch, with the controller put down, must not keep the
+-- controller's buttons when it is picked up again.
+do
+    local saved = {}
+    for _, key in ipairs({ "CreateFrame", "InCombatLockdown", "InputUtil", "GamepadMode", "C_Timer" }) do saved[key] = _G[key] end
+    local frames, padOn, fighting, timers = {}, true, false, {}
+    local function Frame()
+        local f = { shown = false, scripts = {}, hooks = {}, events = {} }
+        function f:IsShown() return self.shown end
+        function f:Show() self.shown = true; for _, fn in ipairs(self.hooks.OnShow or {}) do fn(self) end end
+        function f:Hide() self.shown = false; for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end end
+        function f:SetScript(name, fn) self.scripts[name] = fn end
+        function f:HookScript(name, fn) self.hooks[name] = self.hooks[name] or {}; table.insert(self.hooks[name], fn) end
+        function f:RegisterEvent(event) self.events[event] = true end
+        setmetatable(f, { __index = function() return function() end end })
+        frames[#frames + 1] = f
+        return f
+    end
+    CreateFrame = Frame
+    InCombatLockdown = function() return fighting end
+    InputUtil = { IsGamepadUIEnabled = function() return padOn end }
+    C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+    -- As the game does it: both calls do nothing while the controller is put
+    -- down, and the list of windows is kept.
+    local list = {}
+    local manager = { shownFrames = list }
+    function manager:FrameShown(f) if not padOn then return end for _, x in ipairs(list) do if x == f then return false end end list[#list + 1] = f end
+    function manager:FrameHidden(f) if not padOn then return end for i, x in ipairs(list) do if x == f then table.remove(list, i); return true end end return false end
+    function manager:GetShownFrameCount() return #list end
+    GamepadMode = { FrameControlsManager = manager }
+    local function Run() local now = timers; timers = {}; for _, fn in ipairs(now) do fn() end end
+    local function Fire(event, ...)
+        for _, f in ipairs(frames) do
+            local events = rawget(f, "events")
+            if events and events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+        end
+    end
+    local function Switch(on) padOn = on; Fire("GAME_PAD_ACTIVE_CHANGED", on) end
+
+    local fresh = { H = {} }
+    assert(loadfile(ADDON_DIR .. "/DPad.lua"))("Test", fresh)
+    local w = Frame()
+    fresh.H.Pad.Window(w)
+    w:Show(); Run()
+    check(#list == 1, "touch: open on the controller, the window has it")
+    w:Hide(); Run()
+    check(#list == 0, "touch: closed on the controller, let go")
+    w:Show(); Run(); Switch(false); w:Hide(); Run()
+    check(#list == 1, "touch: closed by touch, the game still lists it")
+    Switch(true)
+    check(#list == 0, "touch: back on the controller, let go at once")
+    Run(); check(#list == 0, "touch: and it stays let go")
+    w:Show(); Run(); Switch(false); Switch(true); Run()
+    check(#list == 1, "touch: still open when the controller comes back, it keeps it")
+    w:Hide(); Run()
+    check(#list == 0, "touch: and lets go when closed after")
+    w:Show(); Run(); Switch(false); w:Hide(); fighting = true; Switch(true); Run()
+    check(#list == 1, "touch: never let go in the middle of a fight")
+    fighting = false; Fire("PLAYER_REGEN_ENABLED"); Run()
+    check(#list == 0, "touch: but as soon as the fight is over")
+    for key in pairs({ CreateFrame = 1, InCombatLockdown = 1, InputUtil = 1, GamepadMode = 1, C_Timer = 1 }) do _G[key] = saved[key] end
+end
+
 if failed > 0 then error(failed .. " D-pad test(s) failed") end
