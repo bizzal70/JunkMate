@@ -105,6 +105,15 @@ local function Decide(item)
     return nil
 end
 
+-- A crafting material none of your characters uses, that the auction house
+-- pays no more than a vendor for: its border says "Vendor", so a vendor
+-- visit sells it too, without a Tidy up at the bank first (0.51.0).
+function ns.IsUnusedMaterialSale(item)
+    if type(item) ~= "table" or item.tier or item.reason ~= "a crafting material" then return false end
+    local ok, group = pcall(Decide, item)
+    return ok and group == "vendor" and (item.value or 0) > 0
+end
+
 -- The plan: a list of { item, group, why, worth, move ("toBank", "toBags"
 -- or nil), mark, alt, on }, sorted by group. Only lines with something to
 -- do: a move, or marking for sale. Also what it saw, for the top of the

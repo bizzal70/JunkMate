@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.51.0
+
+- A vendor visit now sells everything JunkMate marks to sell, not just the first 12. The vendor's Buyback tab still keeps the last 12.
+- Crafting materials with a Vendor border are sold at vendors too: none of your characters uses them, and the auction house pays no more than a vendor. Before, they were only sold after a Tidy up at the bank.
+- The junk count on the minimap button and the junk line include those materials.
+
 ## 0.50.6
 
 - **B, A, X and Y no longer stop working after you close a window by touching the screen.** Back on the controller, the closed window still held them.

@@ -1300,8 +1300,26 @@ do
     timers = AFTERS; AFTERS = {}
     for _, fn in ipairs(timers) do fn() end
     for _ = 1, 30 do if not ticks[1].cancelled then ticks[1].fn(ticks[1]) end end
-    check(#USED == 12, "never more than 12 a visit, so everything sold can be bought back")
+    check(#USED == 16, "everything goes in one visit, not just 12: " .. #USED)
+    check(PRINTED[#PRINTED]:find("The last 12 are on the vendor's Buyback tab.", 1, true) ~= nil, "and it says only the last 12 can be bought back")
     Fire("MERCHANT_CLOSED")
+
+    -- 0.51.0: a crafting material with a Vendor border (none of your
+    -- characters uses it, the auction house pays no more) is sold too.
+    local needText, fresh, more = ns.NeedText, ns.FreshAuctionPrice, ns.WorthMoreElsewhere
+    ns.NeedText = function() return "nobody uses it", nil, false, false end
+    ns.FreshAuctionPrice = function() return 1 end
+    ns.WorthMoreElsewhere = function() return nil end
+    local cloth = { tier = nil, reason = "a crafting material", count = 5, value = 50, quality = 1,
+        facts = { price = 10, quality = 1, name = "Wool Cloth" }, itemID = 2592 }
+    check(ns.IsUnusedMaterialSale(cloth) == true, "an unused material with a Vendor border is sold")
+    ns.NeedText = function() return "Bizzal uses it", { me = false, mailable = true }, false, false end
+    check(ns.IsUnusedMaterialSale(cloth) == false, "but not one an alt uses")
+    ns.NeedText = function() return "nobody uses it", nil, false, false end
+    check(ns.IsUnusedMaterialSale({ tier = 1, reason = "a grey item", facts = cloth.facts, value = 5 }) == false, "greys go the game's way, not this one")
+    ns.FreshAuctionPrice = function() return nil end
+    check(ns.IsUnusedMaterialSale(cloth) == false, "and not without an auction price to compare")
+    ns.NeedText, ns.FreshAuctionPrice, ns.WorthMoreElsewhere = needText, fresh, more
     C_EquipmentSet = nil
 end
 

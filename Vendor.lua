@@ -25,6 +25,12 @@ function ns.JunkToSell()
         -- Items, not stacks: two teeth in one slot are two to sell.
         if sells then count, value = count + (tonumber(item.count) or 1), value + item.value end
     end
+    -- Crafting materials none of your characters uses (a Vendor border).
+    if db.sellExtras and ns.IsUnusedMaterialSale then
+        for _, item in ipairs(survey.spare or {}) do
+            if ns.IsUnusedMaterialSale(item) then count, value = count + (tonumber(item.count) or 1), value + item.value end
+        end
+    end
     return count, value
 end
 

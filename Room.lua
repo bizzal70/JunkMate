@@ -773,9 +773,8 @@ end
 -- Selling more than junk at a vendor
 ----------------------------------------------------------------------------
 
--- The vendor's Buyback tab holds 12 items, so never more than that a visit:
--- anything sold can still be bought back.
-local MAX_EXTRA_SALES = 12
+-- Everything is sold in one visit (before 0.51.0 only 12, and the rest
+-- waited for the next visit). The vendor's Buyback tab keeps the last 12.
 local EXTRA_SELL_INTERVAL = 0.2
 local extraTicker
 
@@ -810,14 +809,25 @@ local noPriceSaid = {}
 function ns.SellExtras()
     if extraTicker or not (ns.db and ns.merchantOpen) then return end
     local list, noPrice = {}, {}
-    for _, item in ipairs(ns.Survey(true).list) do
+    local survey = ns.Survey(true)
+    for _, item in ipairs(survey.list) do
         -- What Tidy up marked, and your always-sell list, are sold even
         -- with selling extras off: you said so there.
         local sells = (ns.db.sellExtras and ns.IsExtraSale(item)) or ((item.marked or item.always) and (item.value or 0) > 0)
-        if sells and #list < MAX_EXTRA_SALES then list[#list + 1] = item end
+        if sells then list[#list + 1] = item end
         if item.always and (item.value or 0) <= 0 and not noPriceSaid[item.itemID] then
             noPriceSaid[item.itemID] = true
             noPrice[#noPrice + 1] = { item.facts and item.facts.name or ("item " .. item.itemID), 1 }
+        end
+    end
+    -- Crafting materials with a Vendor border: none of your characters
+    -- uses them, and the auction house pays no more.
+    if ns.db.sellExtras and ns.IsUnusedMaterialSale then
+        for _, item in ipairs(survey.spare or {}) do
+            if ns.IsUnusedMaterialSale(item) then
+                item.unused = true
+                list[#list + 1] = item
+            end
         end
     end
     if #noPrice > 0 then
@@ -829,6 +839,7 @@ function ns.SellExtras()
     -- What was sold, by why: your always-sell list, the tidy's picks, and
     -- outgrown or unusable things.
     local always, tidy, extra = { names = {}, value = 0 }, { names = {}, value = 0 }, { names = {}, value = 0 }
+    local unused = { names = {}, value = 0 }
     extraTicker = C_Timer.NewTicker(EXTRA_SELL_INTERVAL, function(ticker)
         index = index + 1
         local item = list[index]
@@ -846,7 +857,11 @@ function ns.SellExtras()
                 if #extra.names > 0 then
                     parts[#parts + 1] = ("Sold outgrown or unusable: %s (%s)."):format(ns.ItemNames(extra.names), ns.Money(extra.value))
                 end
-                parts[#parts + 1] = "Changed your mind? They're on the vendor's Buyback tab."
+                if #unused.names > 0 then
+                    parts[#parts + 1] = ("Sold, as none of your characters uses them: %s (%s)."):format(ns.ItemNames(unused.names), ns.Money(unused.value))
+                end
+                parts[#parts + 1] = sold > 12 and "Changed your mind? The last 12 are on the vendor's Buyback tab."
+                    or "Changed your mind? They're on the vendor's Buyback tab."
                 ns.Print(table.concat(parts, " "))
             end
             return
@@ -856,7 +871,7 @@ function ns.SellExtras()
         if type(info) == "table" and info.itemID == item.itemID and (info.stackCount or 1) == item.count and not info.isLocked then
             C_Container.UseContainerItem(item.bag, item.slot)
             sold = sold + 1
-            local into = item.always and always or item.marked and tidy or extra
+            local into = item.always and always or item.marked and tidy or item.unused and unused or extra
             into.names[#into.names + 1] = { item.facts and item.facts.name or ("item " .. item.itemID), item.count or 1 }
             into.value = into.value + (item.value or 0)
         end
