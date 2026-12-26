@@ -61,6 +61,27 @@ end
 
 -- Where one item should go: group, why, worth (copper, for the whole
 -- stack, or nil), and whether to mark it for sale at the next vendor.
+-- What each gathering profession brings home (trade goods subclass):
+-- leather for skinners, ore and stone for miners, herbs for herbalists.
+local GATHERED = { Skinning = 6, Mining = 7, Herbalism = 9 }
+
+-- Whether this character gathers the material itself: a skinner's leather
+-- is gathered to sell at the auction house or to mail on, never to vendor
+-- as "unused" because no crafter on this side uses it (0.51.1).
+function ns.GathersIt(facts)
+    if type(facts) ~= "table" or facts.classID ~= 7 then return false end
+    local myKey = ns.MyCharacter and ns.MyCharacter()
+    if not myKey or not ns.AllCharacters then return false end
+    for _, record in ipairs(ns.AllCharacters()) do
+        if record.key == myKey then
+            for _, profession in ipairs(record.professions or {}) do
+                if GATHERED[profession.name] == facts.subclassID then return true end
+            end
+        end
+    end
+    return false
+end
+
 local function Decide(item)
     local facts = item.facts
     if not facts or item.locked then return nil end
@@ -88,6 +109,13 @@ local function Decide(item)
         if unsure then return "unsure", text end
         -- Scarce: kept, even when nobody uses it yet.
         if ns.IsScarce and ns.IsScarce(item) then return nil end
+        -- What this character gathers itself is kept for the auction house
+        -- or an alt, never sold to a vendor as unused.
+        if ns.GathersIt(facts) then
+            local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+            if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
+            return nil
+        end
         -- None of your characters uses it: sell it, where it's known to fetch more.
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end

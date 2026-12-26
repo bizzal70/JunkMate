@@ -1317,6 +1317,22 @@ do
     check(ns.IsUnusedMaterialSale(cloth) == false, "but not one an alt uses")
     ns.NeedText = function() return "nobody uses it", nil, false, false end
     check(ns.IsUnusedMaterialSale({ tier = 1, reason = "a grey item", facts = cloth.facts, value = 5 }) == false, "greys go the game's way, not this one")
+    -- 0.51.1: a skinner's own leather is never sold as unused.
+    local gathers = ns.GathersIt
+    local leather = { reason = "a crafting material", count = 19, value = 190, quality = 1,
+        facts = { price = 10, quality = 1, name = "Light Leather", classID = 7, subclassID = 6 }, itemID = 2318 }
+    ns.GathersIt = function(facts) return facts.subclassID == 6 end
+    check(ns.IsUnusedMaterialSale(leather) == false, "a skinner's leather isn't sold, even when no crafter uses it")
+    check(ns.IsUnusedMaterialSale(cloth) == true, "other unused materials still are")
+    ns.GathersIt = gathers
+    local myChar, allChars = ns.MyCharacter, ns.AllCharacters
+    ns.MyCharacter = function() return "Grimbane-Bizzol" end
+    ns.AllCharacters = function() return { { key = "Grimbane-Bizzol", professions = { { name = "Skinning", level = 56 }, { name = "First Aid", level = 30 } } },
+        { key = "Grimbane-Other", professions = { { name = "Herbalism", level = 10 } } } } end
+    check(ns.GathersIt(leather.facts) == true, "a character with Skinning gathers leather")
+    check(ns.GathersIt({ classID = 7, subclassID = 9 }) == false, "but not herbs an alt gathers")
+    check(ns.GathersIt(cloth.facts) == false, "and cloth isn't gathered by a profession")
+    ns.MyCharacter, ns.AllCharacters = myChar, allChars
     ns.FreshAuctionPrice = function() return nil end
     check(ns.IsUnusedMaterialSale(cloth) == false, "and not without an auction price to compare")
     ns.NeedText, ns.FreshAuctionPrice, ns.WorthMoreElsewhere = needText, fresh, more

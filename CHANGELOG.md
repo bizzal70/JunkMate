@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.51.1
+
+- Fixed: a character no longer sells what it gathers itself as "unused". A skinner keeps its leather and hides, a miner its ore and stone, and an herbalist its herbs, even when none of your characters on that side crafts with them. They are kept for the auction house or for mailing on. (A Horde skinner with no Horde leatherworker had its leather sold to a vendor.)
+
 ## 0.51.0
 
 - A vendor visit now sells everything JunkMate marks to sell, not just the first 12. The vendor's Buyback tab still keeps the last 12.
