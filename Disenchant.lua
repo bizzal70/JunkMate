@@ -33,18 +33,23 @@ local NAMES = {
 -- and the shard, each { itemID, fewest, most }, and the chances for armour
 -- (dust, essence, shard) in percent. Weapons swap the dust and essence
 -- chances.
+-- Forever's own: each step comes 5 item levels later than the original
+-- game's (Wowhead Forever's "disenchanted from" lists, 2026-12-26): green
+-- armour of 16-20 gives 2-3 Strange Dust, not 4-6. Green weapons of 21-30
+-- give Greater Magic Essence, and blue gear below 21 gives what green does.
+local WEAPON_ESSENCE = { from = 21, upTo = 30, essence = { 10939, 1, 3 } }
 local UNCOMMON = {
-    { upTo = 10, dust = { 10940, 1, 2 }, essence = { 10938, 1, 2 }, chances = { 80, 20, 0 } },
-    { upTo = 15, dust = { 10940, 2, 3 }, essence = { 10939, 1, 2 }, shard = { 10978, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 20, dust = { 10940, 4, 6 }, essence = { 10998, 1, 2 }, shard = { 10978, 1, 1 }, chances = { 75, 15, 10 } },
-    { upTo = 25, dust = { 11083, 1, 2 }, essence = { 11082, 1, 2 }, shard = { 11084, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 30, dust = { 11083, 2, 5 }, essence = { 11134, 1, 2 }, shard = { 11138, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 35, dust = { 11137, 1, 2 }, essence = { 11135, 1, 2 }, shard = { 11139, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 40, dust = { 11137, 2, 5 }, essence = { 11174, 1, 2 }, shard = { 11177, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 45, dust = { 11176, 1, 2 }, essence = { 11175, 1, 2 }, shard = { 11178, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 50, dust = { 11176, 2, 5 }, essence = { 16202, 1, 2 }, shard = { 14343, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 55, dust = { 16204, 1, 2 }, essence = { 16203, 1, 2 }, shard = { 14344, 1, 1 }, chances = { 75, 20, 5 } },
-    { upTo = 65, dust = { 16204, 2, 5 }, essence = { 16203, 2, 3 }, shard = { 14344, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 15, dust = { 10940, 1, 2 }, essence = { 10938, 1, 2 }, chances = { 80, 20, 0 } },
+    { upTo = 20, dust = { 10940, 2, 3 }, essence = { 10939, 1, 2 }, shard = { 10978, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 25, dust = { 10940, 4, 6 }, essence = { 10998, 1, 2 }, shard = { 10978, 1, 1 }, chances = { 75, 15, 10 } },
+    { upTo = 30, dust = { 11083, 1, 2 }, essence = { 11082, 1, 2 }, shard = { 11084, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 35, dust = { 11083, 2, 5 }, essence = { 11134, 1, 2 }, shard = { 11138, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 40, dust = { 11137, 1, 2 }, essence = { 11135, 1, 2 }, shard = { 11139, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 45, dust = { 11137, 2, 5 }, essence = { 11174, 1, 2 }, shard = { 11177, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 50, dust = { 11176, 1, 2 }, essence = { 11175, 1, 2 }, shard = { 11178, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 55, dust = { 11176, 2, 5 }, essence = { 16202, 1, 2 }, shard = { 14343, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 60, dust = { 16204, 1, 2 }, essence = { 16203, 1, 2 }, shard = { 14344, 1, 1 }, chances = { 75, 20, 5 } },
+    { upTo = 70, dust = { 16204, 2, 5 }, essence = { 16203, 2, 3 }, shard = { 14344, 1, 1 }, chances = { 75, 20, 5 } },
 }
 
 -- Blue (rare) gear: one shard, by item level.
@@ -96,13 +101,16 @@ function ns.DisenchantResults(itemID)
     local quality, level = info[4], info[5]
     if not (Usable(quality) and Usable(level)) or type(quality) ~= "number" or type(level) ~= "number" then return nil end
     local results = {}
+    if quality == 3 and level <= 20 then quality = 2 end
     if quality == 2 then
         local row = Row(UNCOMMON, level)
         if not row then return nil end
         local dust, essence, shard = row.chances[1], row.chances[2], row.chances[3]
         if classID == 2 then dust, essence = essence, dust end
         results[#results + 1] = { row.dust[1], row.dust[2], row.dust[3], dust / 100, kind = DUST }
-        results[#results + 1] = { row.essence[1], row.essence[2], row.essence[3], essence / 100, kind = ESSENCE }
+        local part = row.essence
+        if classID == 2 and level >= WEAPON_ESSENCE.from and level <= WEAPON_ESSENCE.upTo then part = WEAPON_ESSENCE.essence end
+        results[#results + 1] = { part[1], part[2], part[3], essence / 100, kind = ESSENCE }
         if row.shard and shard > 0 then
             results[#results + 1] = { row.shard[1], row.shard[2], row.shard[3], shard / 100, kind = SHARD }
         end

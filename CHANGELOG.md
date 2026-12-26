@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.51.2
+
+- Disenchant prices on tooltips now use Forever's own table (Wowhead Forever): each step comes 5 item levels later than in the original game, so green armour of 16-20 shows 2-3 Strange Dust, not 4-6. Green weapons of 21-30 show Greater Magic Essence, and blue gear below 21 shows what green gear gives.
+
 ## 0.51.1
 
 - Fixed: a character no longer sells what it gathers itself as "unused". A skinner keeps its leather and hides, a miner its ore and stone, and an herbalist its herbs, even when none of your characters on that side crafts with them. They are kept for the auction house or for mailing on. (A Horde skinner with no Horde leatherworker had its leather sold to a vendor.)

@@ -484,10 +484,12 @@ do
 
     -- Disenchanting: what gear turns into, and its worth from auction prices.
     local GEAR = {
-        [7000] = { 2, 18, 4, "INVTYPE_CHEST" },   -- green chest, level 18
-        [7001] = { 2, 18, 2, "INVTYPE_WEAPON" },  -- green sword, level 18
+        [7000] = { 2, 23, 4, "INVTYPE_CHEST" },   -- green chest, level 23
+        [7001] = { 2, 23, 2, "INVTYPE_WEAPON" },  -- green sword, level 23
+        [7005] = { 2, 18, 4, "INVTYPE_WRIST" },   -- green bracers, level 18
+        [7006] = { 3, 18, 4, "INVTYPE_FINGER" },  -- blue ring, level 18
         [7002] = { 3, 33, 4, "INVTYPE_HEAD" },    -- blue helm, level 33
-        [7003] = { 2, 18, 4, "INVTYPE_BODY" },    -- a shirt
+        [7003] = { 2, 23, 4, "INVTYPE_BODY" },    -- a shirt
         [7004] = { 4, 62, 2, "INVTYPE_2HWEAPON" }, -- an epic
     }
     local realInfo = C_Item.GetItemInfo
@@ -505,7 +507,10 @@ do
     local r = ns.DisenchantResults(7000)
     check(r and r[1][1] == 10940 and r[1][4] == 0.75 and r[2][1] == 10998 and r[3][1] == 10978, "green armour gives mostly dust, sometimes essence or a shard")
     r = ns.DisenchantResults(7001)
-    check(r[1][1] == 10998 and r[1][4] == 0.75, "a green weapon mostly essence")
+    check(r[1][1] == 10939 and r[1][4] == 0.75, "a green weapon mostly essence (Forever: Greater Magic at 21-30)")
+    r = ns.DisenchantResults(7005)
+    check(r[1][1] == 10940 and r[1][2] == 2 and r[1][3] == 3, "Forever: green armour of 16-20 gives 2-3 Strange Dust, not 4-6")
+    check(ns.DisenchantResults(7006)[1][1] == 10940, "Forever: blue gear below 21 gives what green gear does")
     check(ns.DisenchantResults(7002)[1][1] == 11138 and ns.DisenchantResults(7004)[1][1] == 20725, "blue gear a shard, purple Nexus Crystals")
     check(ns.DisenchantResults(7003) == nil and ns.DisenchantResults(2589) == nil, "shirts and things that aren't gear can't be disenchanted")
     check(Hover(7000, 1):find("Disenchant  |cff999999mostly Strange Dust|r = |cff999999no price yet|r", 1, true),
