@@ -116,13 +116,13 @@ local function Decide(item)
             if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
             return nil
         end
-        -- None of your characters uses it: sell it, where it's known to fetch more.
+        -- None of your characters uses it: the auction house, where it's known
+        -- to fetch more; never a vendor.
         local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
-        if facts.price > 0 and ns.FreshAuctionPrice(item.itemID) and (item.quality or facts.quality or 1) < 2 then
-            return "vendor", "none of your characters uses it, and the auction house pays no more than a vendor",
-                facts.price * count, true
-        end
+        -- Never sold to a vendor: a crafting material isn't junk. Without an
+        -- auction price yet, the auction house might pay: open it once.
+        if ns.FreshAuctionPrice(item.itemID) then return nil end
         return "unpriced"
     end
     if reason == "a recipe" then return "bank", "a recipe" end
@@ -133,9 +133,9 @@ local function Decide(item)
     return nil
 end
 
--- A crafting material none of your characters uses, that the auction house
--- pays no more than a vendor for: its border says "Vendor", so a vendor
--- visit sells it too, without a Tidy up at the bank first (0.51.0).
+-- A crafting material sold at a vendor (0.51.0). Since 0.51.3 crafting
+-- materials are never sold as junk, so this is always false; kept for
+-- the callers.
 function ns.IsUnusedMaterialSale(item)
     if type(item) ~= "table" or item.tier or item.reason ~= "a crafting material" then return false end
     local ok, group = pcall(Decide, item)

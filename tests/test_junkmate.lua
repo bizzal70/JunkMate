@@ -1152,6 +1152,25 @@ do
         and reasons["0:7"].reason:find("resistance", 1, true) and reasons["0:8"].reason == "in an equipment set",
         "each kept for its own reason")
 
+    -- 0.51.3: crafting materials, greys included, are never sold as junk;
+    -- other greys still are.
+    do
+        ITEMS[9074] = { name = "Ruined Leather Scraps", q = 0, ilvl = 5, price = 7, class = 7, sub = 6 }
+        ITEMS[9075] = { name = "Cracked Bill", q = 0, ilvl = 5, price = 28, class = 15, sub = 0 }
+        local gathers, who = ns.GathersIt, ns.WhoNeeds
+        local skinner, users, before = true, {}, BAGS[0]
+        ns.GathersIt = function(facts) return skinner and facts.subclassID == 6 end
+        ns.WhoNeeds = function() return users end
+        BAGS[0] = { Item(9074, 2), Item(9075) }
+        local function Seen() return ns.Survey(true).bySlot end
+        check(Seen()["0:1"].tier == nil and Seen()["0:1"].reason == "a crafting material", "a skinner keeps the Ruined Leather Scraps they skin")
+        check(Seen()["0:2"].tier == 1, "other greys are still sold")
+        skinner = false
+        check(Seen()["0:1"].tier == nil, "grey crafting materials are never sold as junk, even when nobody gathers or uses them")
+        ns.GathersIt, ns.WhoNeeds = gathers, who
+        BAGS[0] = before
+    end
+
     -- 0.26.0: every reason carries its numbers, one rule for "clearly more",
     -- and nothing clearly worth more elsewhere is sold or offered.
     do
@@ -1183,14 +1202,14 @@ do
         store.prices[9022], store.seen[9022] = nil, nil
         BAGS[0][4] = Item(9022)
 
-        -- A grey clearly worth more at the auction house is kept, and the
-        -- others are sold one by one instead of with the game's sell-all.
+        -- 0.51.3: a grey is sold even when the auction house pays more, so
+        -- the game's sell-all sells every grey.
         local saved0, saved1 = BAGS[0], BAGS[1]
         BAGS[0], BAGS[1] = {}, { Item(9001, 1, false), Item(9002, 1, false) }
         store.prices[9002], store.seen[9002] = 1000, now store.prices[9001], store.seen[9001] = nil, nil   -- (an earlier test priced it)
         local survey = ns.Survey(true)
-        check(survey.bySlot["1:2"].reason:find("worth more at the auction house", 1, true) and survey.bySlot["1:1"].tier == 1,
-            "a grey worth more at the auction house is kept; the other is junk")
+        check(survey.bySlot["1:2"].tier == 1 and survey.bySlot["1:1"].tier == 1,
+            "a grey worth more at the auction house is junk too")
         local calls, made = SELL_CALLS, {}
         local realTicker = C_Timer.NewTicker
         C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
@@ -1199,8 +1218,7 @@ do
         for _, fn in ipairs(made) do for _ = 1, 4 do fn({ Cancel = function() end }) end end
         Fire("MERCHANT_CLOSED")
         C_Timer.NewTicker = realTicker
-        check(SELL_CALLS == calls and table.concat(USED, " ") == "1:1",
-            "the kept grey isn't sold (the game's sell-all would have): " .. table.concat(USED, " "))
+        check(SELL_CALLS == calls + 1, "every grey goes with the game's sell-all")
         -- The keep list protects greys too.
         store.prices[9002], store.seen[9002] = nil, nil
         ns.db.keep[9002] = true
@@ -1309,15 +1327,15 @@ do
     check(PRINTED[#PRINTED]:find("The last 12 are on the vendor's Buyback tab.", 1, true) ~= nil, "and it says only the last 12 can be bought back")
     Fire("MERCHANT_CLOSED")
 
-    -- 0.51.0: a crafting material with a Vendor border (none of your
-    -- characters uses it, the auction house pays no more) is sold too.
+    -- 0.51.0 sold unused crafting materials at vendors; since 0.51.3
+    -- crafting materials are never sold as junk.
     local needText, fresh, more = ns.NeedText, ns.FreshAuctionPrice, ns.WorthMoreElsewhere
     ns.NeedText = function() return "nobody uses it", nil, false, false end
     ns.FreshAuctionPrice = function() return 1 end
     ns.WorthMoreElsewhere = function() return nil end
     local cloth = { tier = nil, reason = "a crafting material", count = 5, value = 50, quality = 1,
         facts = { price = 10, quality = 1, name = "Wool Cloth" }, itemID = 2592 }
-    check(ns.IsUnusedMaterialSale(cloth) == true, "an unused material with a Vendor border is sold")
+    check(ns.IsUnusedMaterialSale(cloth) == false, "0.51.3: an unused crafting material is never sold to a vendor")
     ns.NeedText = function() return "Bizzal uses it", { me = false, mailable = true }, false, false end
     check(ns.IsUnusedMaterialSale(cloth) == false, "but not one an alt uses")
     ns.NeedText = function() return "nobody uses it", nil, false, false end
@@ -1328,7 +1346,7 @@ do
         facts = { price = 10, quality = 1, name = "Light Leather", classID = 7, subclassID = 6 }, itemID = 2318 }
     ns.GathersIt = function(facts) return facts.subclassID == 6 end
     check(ns.IsUnusedMaterialSale(leather) == false, "a skinner's leather isn't sold, even when no crafter uses it")
-    check(ns.IsUnusedMaterialSale(cloth) == true, "other unused materials still are")
+    check(ns.IsUnusedMaterialSale(cloth) == false, "and nor are other unused materials")
     ns.GathersIt = gathers
     local myChar, allChars = ns.MyCharacter, ns.AllCharacters
     ns.MyCharacter = function() return "Grimbane-Bizzol" end
@@ -2576,8 +2594,7 @@ do
     check(by[3355] and by[3355].group == "alt" and by[3355].move == "toBags" and by[3355].alt.name == "Shannizz",
         "an alt's materials come out of the bank, to mail to them")
     check(by[9002] and by[9002].group == "vendor" and by[9002].move == "toBags", "grey junk in the bank comes out to be sold")
-    check(by[2589] and by[2589].group == "vendor" and by[2589].mark and by[2589].move == "toBags",
-        "materials nobody uses, where a vendor pays as much: out of the bank and marked to sell")
+    check(not by[2589], "0.51.3: materials nobody uses stay where they are, never marked to sell")
     check(not by[2770], "materials only an alt you can't mail uses stay where they are")
     check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
 
@@ -2652,8 +2669,8 @@ do
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
     check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material: Wild Steelbloom x5 (1 still in the bank", 1, true)
-        and todo:find("Sell 2 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
-    check(card.holds == "1 for your alts, 2 to sell, 1 other item.", "and what's in the bank, in plain words: " .. card.holds)
+        and todo:find("Sell 1 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
+    check(card.holds == "1 for your alts, 1 to sell, 2 other items.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
     check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 130" and everyone[1].crafts == "Tailoring 130",
         "hovering it lists everyone here, you first, with profession levels")
@@ -2675,9 +2692,9 @@ do
     C_Timer.NewTicker = realTicker
     local used = table.concat(USED, " ")
     check(used:find("0:1", 1, true) and used:find("0:2", 1, true) and not used:find("0:3", 1, true)
-        and used:find("-1:1", 1, true) and used:find("-1:2", 1, true) and used:find("-1:3", 1, true) and not used:find("-1:4", 1, true),
+        and used:find("-1:1", 1, true) and used:find("-1:2", 1, true) and not used:find("-1:3", 1, true) and not used:find("-1:4", 1, true),
         "Tidy now moves each ticked line, and not the one left out: " .. used)
-    check(ns.db.sellMarked and ns.db.sellMarked[2589], "the linen is marked to sell")
+    check(not (ns.db.sellMarked and ns.db.sellMarked[2589]), "the linen is never marked to sell (0.51.3)")
     check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
     check(ns.ItemNames({ { "Silk Cloth", 5 }, { "Copper Ore", 1 }, { "Silk Cloth", 3 } }) == "Silk Cloth x8, Copper Ore",
         "chat names what was sold, same items added together")
@@ -2921,14 +2938,17 @@ do
     check(ns.db.toAuction[4306] == nil, "once it's posted (in neither the bags nor the bank), it's forgotten")
     C_Item.GetItemCount, AuctionHouseFrame, ItemLocation = realCount, nil, nil
 
-    -- Marked items are sold at the next vendor, even with selling extras off.
+    -- A crafting material marked to sell by an older JunkMate isn't sold
+    -- (0.51.3: crafting materials are never junk).
     BAGS[-1] = {}
     BAGS[0] = Bag({ Item(2589, 20) }, 16)
+    ns.db.sellMarked = ns.db.sellMarked or {}
+    ns.db.sellMarked[2589] = true
     ns.InvalidateSurvey()
     local item = ns.Survey(true).bySlot["0:1"]
-    check(item.marked and item.tier == 2, "a marked item is for sale")
-    local count = ns.JunkToSell()
-    check(count == 20, "and counts as 20 items to sell, not one stack: " .. tostring(count))
+    check(not item.marked and item.tier == nil, "a crafting material marked to sell before 0.51.3 is kept")
+    check(ns.JunkToSell() == 0, "and nothing is counted to sell")
+    ns.db.sellMarked[2589] = nil
 
     -- At a mailbox: fill the mail to the alt.
     BAGS[0] = Bag({ Item(3355, 5), Item(2592, 3) }, 16)

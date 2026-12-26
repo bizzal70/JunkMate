@@ -640,7 +640,7 @@ function ns.Survey(fresh, extra)
         -- Marked by Tidy up: none of your characters uses it, and the
         -- auction house pays no more than a vendor. Checked again each time:
         -- once a character needs it (or JunkMate isn't sure), the mark goes.
-        if ns.db and type(ns.db.sellMarked) == "table" and ns.db.sellMarked[item.itemID] then
+        if ns.db and type(ns.db.sellMarked) == "table" and ns.db.sellMarked[item.itemID] and facts.classID ~= 7 then
             if not ns.MarkStillHolds or ns.MarkStillHolds(item.itemID) then
                 item.marked = true
                 item.detail = "Tidy up marked it to sell: none of your characters uses it"
@@ -666,10 +666,11 @@ function ns.Survey(fresh, extra)
         local quality = item.quality or facts.quality
         local soulbound = item.bound == true
         if quality == 0 then
-            -- A grey that clearly fetches more elsewhere isn't sold
-            -- (Core.lua then sells the others one by one).
-            local more = ns.WorthMoreElsewhere and ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
-            if more then return nil, more end
+            -- Grey junk is always sold at the vendor (since 0.51.3, even when
+            -- the auction house might pay more), the way junk sellers do.
+            -- A crafting material is never sold as junk, grey ones
+            -- (Ruined Leather Scraps) included.
+            if facts.classID == 7 then return nil, "a crafting material" end
             item.detail = "it's grey junk"
             return 1, "a grey item"
         end

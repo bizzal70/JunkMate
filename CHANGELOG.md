@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.51.3
+
+- Crafting materials are never sold as junk any more, grey ones like Ruined Leather Scraps included. The vendor sales of unused materials from 0.51.0 are gone too: materials none of your characters uses are still offered for the auction house when it pays more, and otherwise kept. Anything an older version marked to sell is kept.
+- Every grey item is sold at the vendor now, with the game's own sell-all, even when the auction house might pay more. Only crafting materials, quest items and your keep list are held back.
+
 ## 0.51.2
 
 - Disenchant prices on tooltips now use Forever's own table (Wowhead Forever): each step comes 5 item levels later than in the original game, so green armour of 16-20 shows 2-3 Strange Dust, not 4-6. Green weapons of 21-30 show Greater Magic Essence, and blue gear below 21 shows what green gear gives.
