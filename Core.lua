@@ -190,13 +190,18 @@ end
 local padWindows = {}
 local padFrame = CreateFrame("Frame")
 local inFight, lootOpen = false, false
-local function PadApply(window)
+-- hidden: it has just gone from the screen, by itself or with everything else.
+local function PadApply(window, hidden)
     if not (SetOverrideBinding and ClearOverrideBindings) then return end
     if InCombatLockdown and InCombatLockdown() then return end
     ClearOverrideBindings(window)
     -- While the loot window is open B is the loot window's (closing it), as
     -- in AltGlance and GatherLog; it is borrowed again once looting ends.
-    if window:IsShown() and not inFight and not (lootOpen and not window.padWhileLooting) then
+    local pad = ns.DPad
+    local seen
+    if hidden then seen = false elseif window.IsVisible then seen = window:IsVisible() else seen = window:IsShown() end
+    if pad and pad.Waiting and pad.Waiting(window) then seen = false end
+    if seen and not inFight and not (lootOpen and not window.padWhileLooting) then
         SetOverrideBinding(window, true, "PAD2", "CLICK " .. window.padClose:GetName() .. ":LeftButton")
         for key, button in pairs(window.padKeys or {}) do
             SetOverrideBinding(window, true, key, "CLICK " .. button .. ":LeftButton")
@@ -217,7 +222,11 @@ padFrame:SetScript("OnEvent", function(_, event)
         for _, window in ipairs(padWindows) do ns.Try("PadApply", PadApply, window) end
     else
         inFight = false
-        for _, window in ipairs(padWindows) do ns.Try("PadApply", PadApply, window) end
+        for _, window in ipairs(padWindows) do
+            -- Once your thumbs have stopped.
+            if ns.DPad and ns.DPad.Wait and window:IsShown() then ns.DPad.Wait(window, 1) end
+            ns.Try("PadApply", PadApply, window)
+        end
     end
 end)
 pcall(padFrame.RegisterEvent, padFrame, "PLAYER_REGEN_DISABLED")
@@ -241,7 +250,8 @@ function ns.CloseWithPadB(window, keys)
     window.padKeys = keys
     padWindows[#padWindows + 1] = window
     window:HookScript("OnShow", function(self) ns.Try("PadApply", PadApply, self) end)
-    window:HookScript("OnHide", function(self) ns.Try("PadApply", PadApply, self) end)
+    window:HookScript("OnHide", function(self) ns.Try("PadApply", PadApply, self, true) end)
+    window.padTake = function() ns.Try("PadApply", PadApply, window) end
     -- The controller's cursor goes into the window too (DPad.lua), unless
     -- the D-pad has jobs of its own there.
     local own = false

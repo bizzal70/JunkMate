@@ -1264,8 +1264,10 @@ hint:SetWordWrap(false)
 local PAD_HINT = "{Y} Destroy  {RB} Next  {LB} Keep  {B} Close"
 local PAD_HINT_GREYS = "{Y} Destroy  Up: all greys  {RB} Next  {LB} Keep  {B} Close"
 local MOUSE_HINT = "Click a button. Escape closes."
+local function Waiting() return ns.DPad and ns.DPad.Waiting and ns.DPad.Waiting(window) or false end
 local function IdleHint()
     if not ns.PadUsed() then return MOUSE_HINT end
+    if Waiting() then return "Your controller works here in a moment." end
     return ns.PadHints.Fill(current and current.greys and PAD_HINT_GREYS or PAD_HINT, 18)
 end
 
@@ -1291,7 +1293,8 @@ hint:SetText(IdleHint())
 local tucked = false
 local inFight = false
 window:HookScript("OnHide", function()
-    if tucked then return end
+    -- Still open, with the whole screen hidden (a film, Alt+Z): it stays.
+    if tucked or window:IsShown() then return end
     current = nil
     waitingNext = false
     -- "Not this one" holds for the rest of this loot window.
@@ -1301,6 +1304,12 @@ window:HookScript("OnShow", function()
     if not window.placed then
         PlaceWindow()
         window.placed = true
+    end
+    -- It opens by itself: its buttons (Y destroys) are taken only once
+    -- you've let go of them all for a moment.
+    if ns.DPad and ns.DPad.Wait then
+        ns.DPad.Wait(window, ARM_SECONDS)
+        if not inFight then hint:SetText(IdleHint()) end
     end
 end)
 -- Not A, X or B's loot-window jobs (A loot, X loot all): Y destroys, the
@@ -1319,13 +1328,19 @@ local function Arm(seconds)
         button:SetAlpha(0.35)
         button.dimmed = true
     end
-    C_Timer.After(seconds, function()
-        if GetTime() < armedAt then return end
-        for _, button in ipairs({ window.destroy, window.next, window.keep, window.greys }) do
-            button:SetAlpha(1)
-            button.dimmed = false
-        end
-    end)
+    C_Timer.After(seconds, function() window.LightUp() end)
+end
+function window.LightUp()
+    if GetTime() < armedAt or (ns.PadUsed() and Waiting()) then return end
+    for _, button in ipairs({ window.destroy, window.next, window.keep, window.greys }) do
+        button:SetAlpha(1)
+        button.dimmed = false
+    end
+end
+-- The controller's buttons are on the window now.
+window.padReady = function()
+    if not inFight then hint:SetText(IdleHint()) end
+    window.LightUp()
 end
 
 -- Room made for the loot: the window stays where it is (with the
@@ -2003,6 +2018,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 -- jumping: a longer pause before A (or a click) counts.
                 Arm(RETURN_ARM_SECONDS)
                 PositionForOffer(current.loot)
+                if ns.DPad and ns.DPad.Wait then ns.DPad.Wait(window, RETURN_ARM_SECONDS) end
                 window:Show()
             end
         end

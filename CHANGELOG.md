@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.55.0
+
+- **A window that opens by itself no longer grabs your controller.** The "Make room?" window, the Tidy up plan at the bank and the "to sell here" list at a vendor now leave your buttons alone until you've let go of them for a moment. A press meant for something else can't destroy or sell anything. The "Make room?" window says so while it waits.
+- **After a fight too:** a window that is still open, or comes back, waits until your thumbs have stopped.
+- **A window you can't see holds no buttons,** for example while the whole screen is hidden.
+
 ## 0.54.0
 
 - **Each random ending has its own auction price.** An Oak Mallet "of Magic" and one "of the Bear" are different things, but shared one price: the lowest of any. Now the full read of the auction house, and looking at an item's listings, keep a price for each.

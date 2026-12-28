@@ -944,6 +944,8 @@ function ns.ShowTidy(byHand)
     else
         window:SetPoint("CENTER")
     end
+    -- With the bank, by itself: not before the button that opened it is up.
+    if not byHand and not window:IsShown() and ns.DPad and ns.DPad.Wait then ns.DPad.Wait(window, 0.4) end
     window:Show()
     Refresh()
     return true
@@ -1780,6 +1782,7 @@ function ns.UpdateVendorPanel()
     end
     if not vendorPanel then
         vendorPanel = CreateFrame("Frame", "JunkMateVendorHelp", UIParent)
+        vendorPanel:Hide()
         vendorPanel:SetFrameStrata("HIGH")
         ns.Fill(vendorPanel, 0.08, 0.08, 0.09, 0.97)
         ns.Outline(vendorPanel, 0.55)
@@ -1869,6 +1872,8 @@ function ns.UpdateVendorPanel()
         line:Show()
     end
     for i = shown + 1, #vendorLines do vendorLines[i]:Hide() end
+    -- Y is Sell all here: not while you're pressing buttons at the vendor.
+    if not vendorPanel:IsShown() and ns.DPad and ns.DPad.Wait then ns.DPad.Wait(vendorPanel, 1) end
     vendorPanel:Show()
 end
 function ns.VendorPanel() return vendorPanel end

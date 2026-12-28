@@ -280,6 +280,7 @@ do
     local function Frame()
         local f = { shown = false, scripts = {}, hooks = {}, events = {} }
         function f:IsShown() return self.shown end
+        function f:IsVisible() return self.shown end
         function f:Show() self.shown = true; for _, fn in ipairs(self.hooks.OnShow or {}) do fn(self) end end
         function f:Hide() self.shown = false; for _, fn in ipairs(self.hooks.OnHide or {}) do fn(self) end end
         function f:SetScript(name, fn) self.scripts[name] = fn end
@@ -327,6 +328,39 @@ do
     check(#list == 1, "touch: still open when the controller comes back, it keeps it")
     w:Hide(); Run()
     check(#list == 0, "touch: and lets go when closed after")
+    -- Opened by itself: nothing taken until the buttons have been let go.
+    if fresh.H.Pad.Wait then
+        local P, savedPad = fresh.H.Pad, C_GamePad
+        local held = { true, false }
+        C_GamePad = { GetDeviceMappedState = function() return { buttons = held } end, ButtonIndexToBinding = function(i) return i == 0 and "PAD1" or "PADLSTICKUP" end }
+        local function Ticks(n) for _ = 1, n do P.WaitTick(nil, 0.1) end end
+        local taken, said = 0, 0
+        w.padTake, w.padReady = function() taken = taken + 1 end, function() said = said + 1 end
+        P.Wait(w, 1); w:Show(); Run()
+        check(#list == 0 and P.Waiting(w), "wait: opened by itself, it doesn't take the cursor")
+        Ticks(20); check(#list == 0 and taken == 0, "wait: nor while a button is held")
+        held = { false, true }; Ticks(8)
+        check(#list == 0, "wait: nor just after")
+        held = { true, false }; Ticks(1); held = { false, false }; Ticks(8)
+        check(#list == 0, "wait: another press starts the pause again")
+        Ticks(3)
+        check(#list == 1 and taken == 1 and said == 1 and not P.Waiting(w), "wait: then it has the cursor and the buttons, once")
+        w:Hide(); Run()
+        P.Wait(w, 1); w:Show(); w:Hide(); Ticks(1); w:Show(); Run()
+        check(#list == 1, "wait: closed and opened by hand, it takes them at once")
+        w:Hide(); Run()
+        held = { true }; P.Wait(w, 1); w:Show(); Run(); Ticks(70)
+        check(#list == 1, "wait: a controller stuck saying a button is down doesn't lock you out")
+        w:Hide(); Run()
+        P.Wait(w, 1); w:Show(); Run(); P.WaitTick(nil, 30); held = {}; P.WaitTick(nil, 30)
+        check(#list == 0, "wait: a loading screen doesn't count as a pause")
+        Ticks(10); w:Hide(); Run()
+        fighting = true; w:Show(); Run(); fighting = false; Fire("PLAYER_REGEN_ENABLED")
+        check(#list == 0, "wait: still open after a fight, it waits too")
+        Ticks(11); check(#list == 1, "wait: and has them once your thumbs stopped")
+        w:Hide(); Run()
+        w.padTake, w.padReady, C_GamePad = nil, nil, savedPad
+    end
     w:Show(); Run(); Switch(false); w:Hide(); fighting = true; Switch(true); Run()
     check(#list == 1, "touch: never let go in the middle of a fight")
     fighting = false; Fire("PLAYER_REGEN_ENABLED"); Run()

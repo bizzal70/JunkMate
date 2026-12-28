@@ -544,6 +544,9 @@ do
     time, C_Timer.After, C_AuctionHouse = realTime, realAfter, nil
 end
 
+-- Every button let go of for `seconds` (DPad.lua's wait).
+function HandsOff(seconds, who) for _ = 1, math.ceil((seconds or 3) / 0.1) + 1 do (who or ns).DPad.WaitTick(nil, 0.1) end end
+
 -- The controller's B button closes the window while it is shown.
 do
     local bound = {}
@@ -562,7 +565,9 @@ do
     check(bound[w] == nil, "bindings are not changed in combat")
     InCombatLockdown = IN_COMBAT_SAVED
     Fire("PLAYER_REGEN_ENABLED")
-    check(bound[w] ~= nil, "but are once it ends")
+    check(bound[w] == nil, "not in the middle of the last presses of the fight")
+    HandsOff(1)
+    check(bound[w] ~= nil, "but are once it ends and your thumbs have stopped")
     w:Hide(); w.__scripts.OnHide(w)
 end
 
@@ -584,6 +589,7 @@ do
     Fire("PLAYER_REGEN_DISABLED")
     check(bound[w] == nil, "when a fight starts, B is handed back at once")
     Fire("PLAYER_REGEN_ENABLED")
+    HandsOff(1)
     check(bound[w] == "PAD2", "and borrowed again once the fight is over")
     Fire("LOOT_OPENED")
     check(bound[w] == nil, "while the loot window is open, B is the loot window's")
@@ -940,8 +946,19 @@ do
     -- Controller buttons while it is open.
     local bound = {}
     SetOverrideBinding = function(_, _, key, command) bound[key] = command end
-    ClearOverrideBindings = function() bound = {} end
+    ClearOverrideBindings = function(owner) if owner == room then bound = {} end end
+    HandsOff(0.1)   -- the closed window's wait is dropped
     room:Show(); room.__scripts.OnShow(room)
+    check(next(bound) == nil, "opening by itself, the offer takes no button at once")
+    local savedPad, held = C_GamePad, { false, true }
+    C_GamePad = { GetDeviceMappedState = function() return { buttons = held } end, ButtonIndexToBinding = function(i) return ({ [0] = "PAD1", "PAD4", "PADLSTICKUP" })[i] end }
+    HandsOff(2)
+    check(next(bound) == nil and ns.DPad.HeldButtons() == "PAD4", "nor while you hold one, so a press meant for something else can't destroy")
+    held = { false, false, true }
+    HandsOff(0.3)
+    check(next(bound) == nil, "nor just after")
+    HandsOff(0.4)
+    C_GamePad = savedPad
     check(bound.PADDUP == "CLICK JunkMateRoomGreys:LeftButton", "D-pad up destroys all the greys")
     check(bound.PAD4 == "CLICK JunkMateRoomDestroy:LeftButton" and bound.PADRSHOULDER == "CLICK JunkMateRoomNext:LeftButton"
         and bound.PADLSHOULDER == "CLICK JunkMateRoomKeep:LeftButton" and bound.PAD2 ~= nil and bound.PAD1 == nil and bound.PAD3 == nil,
@@ -954,7 +971,16 @@ do
     check(byOwner[room] and byOwner[room].PAD2 ~= nil and byOwner[room].PAD4 ~= nil, "the room offer keeps its buttons while the loot window is open")
     Fire("LOOT_CLOSED")
     SetOverrideBinding = function(_, _, key, command) bound[key] = command end
-    ClearOverrideBindings = function() bound = {} end
+    ClearOverrideBindings = function(owner) if owner == room then bound = {} end end
+    -- The whole screen hidden (a film, Alt+Z): "open", but nothing to see.
+    room.IsVisible = function() return false end
+    room.__scripts.OnHide(room)
+    check(room:IsShown() and next(bound) == nil, "hidden with the whole screen, it holds no button")
+    Fire("LOOT_CLOSED")
+    check(next(bound) == nil, "and takes none back while it can't be seen")
+    room.IsVisible = nil
+    room.__scripts.OnShow(room); HandsOff(1)
+    check(bound.PAD4 ~= nil, "back on screen, it has them again")
     room:Hide(); room.__scripts.OnHide(room)
     check(next(bound) == nil, "and they go back once it closes")
     ns.db.makeRoom = false
@@ -3133,6 +3159,34 @@ do
     check(runs == 3, "flushing runs it once, and the timer finds nothing left")
 end
 
+-- 0.55.0: a panel that comes up by itself has no Y button until your
+-- thumbs have stopped, and says so by not showing the Y yet.
+do
+    local panel, button = CreateFrame("Frame"), CreateFrame("Button")
+    button.GetParent = function() return panel end
+    ns.DPad.Go(button, -5)
+    panel:Show(); button:Show(); button.IsEnabled = function() return true end
+    check(ns.DPad.GoTarget() == button, "(Y presses a panel's green button)")
+    ns.DPad.Wait(panel, 1)
+    check(ns.DPad.GoTarget() ~= button, "not while the panel still waits")
+    HandsOff(1)
+    check(ns.DPad.GoTarget() == button, "and then it does")
+    button:Hide()
+    local waits, realWait = {}, ns.DPad.Wait
+    ns.DPad.Wait = function(frame, seconds) waits[frame] = seconds end
+    local realList, realOpen, realFrame = ns.VendorToSell, ns.merchantOpen, MerchantFrame
+    ns.VendorToSell = function() return {}, 1 end
+    ns.merchantOpen, MerchantFrame = true, CreateFrame("Frame"); MerchantFrame:Show()
+    if ns.VendorPanel() then ns.VendorPanel():Hide() end
+    ns.UpdateVendorPanel()
+    check(ns.VendorPanel() and waits[ns.VendorPanel()] == 1, "the vendor panel waits before Y is Sell all")
+    waits = {}
+    ns.UpdateVendorPanel()
+    check(next(waits) == nil, "but not each time its list changes")
+    ns.VendorPanel():Hide()
+    ns.VendorToSell, ns.merchantOpen, MerchantFrame, ns.DPad.Wait = realList, realOpen, realFrame, realWait
+end
+
 -- 0.47.3: the saved auction prices don't grow forever.
 do
     local now = 100 * 86400 * 10
@@ -3476,7 +3530,7 @@ do
     FullBags()
     local bound = {}
     SetOverrideBinding = function(_, _, key, command) bound[key] = command end
-    ClearOverrideBindings = function() bound = {} end
+    ClearOverrideBindings = function(owner) if owner == room then bound = {} end end
 
     -- Opening a loot window with full bags offers at once: no need to try looting first.
     LOOTS = { { link = "item:2589", name = "Linen Cloth", q = 1, count = 5 }, { link = "item:9040", name = "Green Bracers", q = 2 } }
@@ -3486,6 +3540,7 @@ do
         "a loot window opening with full bags offers room for the best loot: " .. tostring(room.why:GetText()))
     check(room.why:GetText():find("After this: 1 more item in the loot window.", 1, true), "and says one more item is waiting")
     room.__scripts.OnShow(room)
+    HandsOff(3, ns)
     check(bound.PAD4 ~= nil, "(the controller's buttons are on the offer)")
 
     -- Destroy: the offer stays up, the linen is looted, then it moves to the bracers.
