@@ -43,6 +43,43 @@ local function Usable(value)
     return value ~= nil and not (issecretvalue and issecretvalue(value))
 end
 
+-- Gear with a random ending ("of Magic", "of the Bear") shares one item ID,
+-- but each ending is its own thing with its own price. On Forever the ending
+-- is the link's bonus number (after the count of them, the 13th and 14th
+-- parts). Its price is kept under "itemID:bonus", beside the item ID's own
+-- (the lowest of any ending). Nil for anything without an ending.
+local NOT_ENDINGS = { ["3524"] = true }   -- on named dungeon gear; always the same
+function ns.VersionKey(itemID, link)
+    if type(itemID) ~= "number" or not Usable(link) or type(link) ~= "string" then return nil end
+    local parts, body = {}, link:match("item:([%-%d:]+)")
+    if not body then return nil end
+    for part in (body .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = part end
+    if tonumber(parts[1]) ~= itemID then return nil end
+    for i = 14, 13 + math.min(tonumber(parts[13]) or 0, 8) do
+        if parts[i] and parts[i] ~= "" and not NOT_ENDINGS[parts[i]] then return itemID .. ":" .. parts[i] end
+    end
+end
+
+-- The full read: a listing's ending, for green to purple gear only (nothing
+-- else has one, and asking costs a little time for every listing).
+local gearIDs = {}
+function ns.ListingVersion(index, itemID, quality)
+    if not (Usable(quality) and type(quality) == "number" and quality >= 2 and quality <= 4) then return nil end
+    if not C_AuctionHouse.GetReplicateItemLink then return nil end
+    if gearIDs[itemID] == nil then
+        local classID
+        if C_Item and C_Item.GetItemInfoInstant then
+            local ok, _, _, _, _, _, class = pcall(C_Item.GetItemInfoInstant, itemID)
+            classID = ok and class or nil
+        end
+        gearIDs[itemID] = classID == nil or classID == 2 or classID == 4
+    end
+    if not gearIDs[itemID] then return nil end
+    local ok, link = pcall(C_AuctionHouse.GetReplicateItemLink, index)
+    local read = ok and Usable(link) and type(link) == "string"
+    return read and ns.VersionKey(itemID, link) or nil, read
+end
+
 -- The prices for this realm and faction (each faction has its own auction
 -- house): { prices = { [itemID] = copper each }, seen = { [itemID] = time },
 -- lastScan = time }.
@@ -97,16 +134,21 @@ end
 -- Notes one price seen just now: the lowest for that item in this look.
 -- `low` gathers a full read before it's kept.
 local function Note(low, itemID, each)
-    if type(itemID) ~= "number" or type(each) ~= "number" or each <= 0 then return end
+    if not itemID or type(each) ~= "number" or each <= 0 then return end
     if not low[itemID] or each < low[itemID] then low[itemID] = each end
 end
 
 local function Keep(low)
     local store, now, count = ns.AuctionStore(), time(), 0
+    local changed = false
     for itemID, each in pairs(low) do
-        store.prices[itemID], store.seen[itemID] = math.floor(each + 0.5), now
-        count = count + 1
+        each = math.floor(each + 0.5)
+        if store.prices[itemID] ~= each then changed = true end
+        store.prices[itemID], store.seen[itemID] = each, now
+        if type(itemID) == "number" then count = count + 1 end   -- an ending isn't another item
     end
+    -- What JunkMate says about your bags rests on these prices: look again.
+    if changed and ns.InvalidateSurvey then ns.InvalidateSurvey() end
     return count
 end
 
@@ -142,6 +184,7 @@ local function ReadReplicate()
     local total = C_AuctionHouse.GetNumReplicateItems()
     if not Usable(total) or type(total) ~= "number" then scanning, reading = false, false; JunkMateScan.reading = false; return end
     local low, index = {}, 0
+    local links, noLinks = 0, 0
     local get = C_AuctionHouse.GetReplicateItemInfo
     JunkMateScan.reading, JunkMateScan.done, JunkMateScan.total = true, 0, total
     local function Step()
@@ -149,10 +192,13 @@ local function ReadReplicate()
         while index < total do
             -- count is the 3rd value, the buyout the 10th, the item ID the 17th;
             -- read straight off the call, with no function made per listing.
-            local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(get, index)
+            local ok, _, _, count, quality, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(get, index)
             if ok and type(count) == "number" and count > 0 and type(buyout) == "number" and buyout > 0
                     and Usable(count) and Usable(buyout) and Usable(itemID) then
                 Note(low, itemID, buyout / count)
+                local version, read = ns.ListingVersion(index, itemID, quality)
+                if version then Note(low, version, buyout / count) end
+                if read then links = links + 1 elseif read == false then noLinks = noLinks + 1 end
             end
             index = index + 1
             if index % 50 == 0 and Clock() - started > BUDGET_MS then break end
@@ -163,6 +209,9 @@ local function ReadReplicate()
         else
             scanning, reading = false, false
             local count = Keep(low)
+            -- How many pieces of gear the game gave a link for, so a price
+            -- missing for an ending can be explained.
+            ns.AuctionStore().gearLinks = { read = links, missing = noLinks }
             JunkMateScan.reading, JunkMateScan.finished, JunkMateScan.items = false, time(), count
             if not quietRead then ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count)) end
             quietRead = false
@@ -240,6 +289,22 @@ local function NoteBrowse()
     Keep(low)
 end
 
+-- A look at one item's listings: the lowest price of each ending among them.
+local function NoteItemSearch(itemKey)
+    local api = C_AuctionHouse
+    if type(itemKey) ~= "table" or not (api and api.GetNumItemSearchResults and api.GetItemSearchResultInfo) then return end
+    local okCount, count = pcall(api.GetNumItemSearchResults, itemKey)
+    local low = {}
+    for i = 1, okCount and math.min(tonumber(count) or 0, 100) or 0 do
+        local ok, info = pcall(api.GetItemSearchResultInfo, itemKey, i)
+        if ok and type(info) == "table" then
+            local version = ns.VersionKey(itemKey.itemID, info.itemLink)
+            if version and Usable(info.buyoutAmount) then Note(low, version, info.buyoutAmount) end
+        end
+    end
+    Keep(low)
+end
+
 -- The older auction house: the page of results on screen.
 local function NoteList()
     if not (GetNumAuctionItems and GetAuctionItemInfo) then return end
@@ -264,9 +329,18 @@ local function OwnPrice(itemID)
     end
 end
 
-function ns.AuctionPrice(itemID)
+-- With a link to gear with a random ending: that ending's price. Not seen
+-- yet: nil three times, then the lowest of any other ending and its age.
+function ns.AuctionPrice(itemID, link)
     -- Without Auctionator, JunkMate's own prices.
-    if not ns.AuctionatorLoaded() then return OwnPrice(itemID) end
+    if not ns.AuctionatorLoaded() then
+        local version = ns.VersionKey(itemID, link)
+        if not version then return OwnPrice(itemID) end
+        local each, age, source = OwnPrice(version)
+        if each then return each, age, source end
+        local other, otherAge = OwnPrice(itemID)
+        return nil, nil, nil, other, otherAge
+    end
     -- With it, Auctionator's (kept fresh by its scans), then any JunkMate
     -- read before Auctionator was installed.
     if Auctionator.API.v1.GetAuctionPriceByItemID then
@@ -295,8 +369,12 @@ end
 -- The auction line for an item and a stack of `count`, as a label (with
 -- how old the price is) and a value for the right-hand side, or nil when no
 -- price is known.
-function ns.AuctionLines(itemID, count)
-    local each, age, source = ns.AuctionPrice(itemID)
+function ns.AuctionLines(itemID, count, link)
+    local each, age, source, other, otherAge = ns.AuctionPrice(itemID, link)
+    if not each and other then
+        local when = ns.Ago(otherAge)
+        return "Auction  |cff999999other versions" .. (when and ", " .. when or "") .. "|r", "from " .. ns.MoneyText(other)
+    end
     if not each then return nil end
     local value = ns.MoneyText(each) .. " each"
     if type(count) == "number" and count > 1 then
@@ -332,21 +410,21 @@ ns.TooltipSoulbound = Soulbound
 
 -- An auction price recent enough to act on (30 days): each and its age,
 -- or nil.
-function ns.FreshAuctionPrice(itemID)
-    local each, age = ns.AuctionPrice(itemID)
+function ns.FreshAuctionPrice(itemID, link)
+    local each, age = ns.AuctionPrice(itemID, link)
     if each and (not age or age <= FRESH) then return each, age end
 end
 -- The same, for the author's other addons (CraftingMate's Disenchant page).
-function JunkMate_AuctionPrice(itemID)
-    if ns.db then return ns.FreshAuctionPrice(itemID) end
+function JunkMate_AuctionPrice(itemID, link)
+    if ns.db then return ns.FreshAuctionPrice(itemID, link) end
 end
 
 -- What one of an item fetches other than from a vendor: the better of the
 -- auction house after its cut (not for a soulbound item) and disenchanting
 -- (only when this character can). Value and "auction" or "disenchant".
-function ns.MarketWorth(itemID, soulbound)
+function ns.MarketWorth(itemID, soulbound, link)
     local best, kind
-    local each = not soulbound and ns.FreshAuctionPrice(itemID)
+    local each = not soulbound and ns.FreshAuctionPrice(itemID, link)
     if each then best, kind = each * (1 - AH_CUT), "auction" end
     if ns.CanDisenchant() and ns.DisenchantValue then
         local value = ns.DisenchantValue(itemID)
@@ -358,8 +436,8 @@ end
 -- Why JunkMate won't sell something that's clearly worth more elsewhere,
 -- with the numbers: "worth more at the auction house (about 18s, a vendor
 -- pays 1s 57c)"; nil when it isn't.
-function ns.WorthMoreElsewhere(itemID, soulbound, vendorEach)
-    local value, kind = ns.MarketWorth(itemID, soulbound)
+function ns.WorthMoreElsewhere(itemID, soulbound, vendorEach, link)
+    local value, kind = ns.MarketWorth(itemID, soulbound, link)
     vendorEach = vendorEach or 0
     if not value or not ns.ClearlyMore(value, vendorEach) then return nil end
     local where = kind == "auction" and "at the auction house" or "disenchanted"
@@ -370,11 +448,14 @@ end
 -- its cut; not for soulbound items) or disenchanting. The verdict and the
 -- worth, or nil with fewer than two known, or when nothing is clearly more
 -- than the next best (ns.ClearlyMore: the same rule JunkMate sells by).
-function ns.BestUse(itemID, soulbound, disenchantValue)
+function ns.BestUse(itemID, soulbound, disenchantValue, link)
+    -- This ending's auction price isn't known, only that others are listed:
+    -- nothing can be called best.
+    if not soulbound and ns.db.auctionTooltip and select(4, ns.AuctionPrice(itemID, link)) then return nil end
     local options = {}
     local vendor = ns.SellPrice and ns.SellPrice(itemID)
     if vendor and vendor > 0 then options[#options + 1] = { vendor, "sell to a vendor" } end
-    local each = not soulbound and ns.db.auctionTooltip and ns.FreshAuctionPrice(itemID)
+    local each = not soulbound and ns.db.auctionTooltip and ns.FreshAuctionPrice(itemID, link)
     if each then options[#options + 1] = { each * (1 - AH_CUT), "sell at the auction house", "  |cff999999(after its 5% cut)|r" } end
     if disenchantValue and disenchantValue > 0 then
         options[#options + 1] = { disenchantValue, "disenchant it",
@@ -386,17 +467,26 @@ function ns.BestUse(itemID, soulbound, disenchantValue)
     return "Best: " .. options[1][2] .. (options[1][3] or ""), options[1][1]
 end
 
+-- The link of what a tooltip shows, or nil.
+local function TooltipLink(tooltip, data)
+    if Usable(data.hyperlink) then return data.hyperlink end
+    if not tooltip.GetItem then return nil end
+    local ok, _, link = pcall(tooltip.GetItem, tooltip)
+    return ok and Usable(link) and link or nil
+end
+
 function ns.AddAuctionPrice(tooltip, data)
     if not ns.db then return end
     local itemID = data and data.id
     if not Usable(itemID) or type(itemID) ~= "number" then return end
     local added, disenchantValue = false, nil
+    local link = TooltipLink(tooltip, data)
     -- Auctionator puts its own auction and disenchant lines on tooltips.
     local auctionator = ns.AuctionatorLoaded()
     -- Label on the left, worth on the right (like the game's own lines),
     -- then one short verdict: the tooltip stays narrow.
     if ns.db.auctionTooltip and not auctionator then
-        local label, value = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip))
+        local label, value = ns.AuctionLines(itemID, ns.TooltipStackCount(tooltip), link)
         if label then tooltip:AddDoubleLine(label, value, 1, 0.82, 0.4, 1, 1, 1); added = true end
     end
     if ns.db.disenchantTooltip and ns.DisenchantLine then
@@ -410,7 +500,7 @@ function ns.AddAuctionPrice(tooltip, data)
     -- Not on something you're looking to buy in AuctionMate's window.
     local okBuying, buying = pcall(AuctionMate_Buying or error, tooltip)
     if (ns.db.auctionTooltip or ns.db.disenchantTooltip) and not (okBuying and buying) then
-        local best, worth = ns.BestUse(itemID, Soulbound(data), disenchantValue)
+        local best, worth = ns.BestUse(itemID, Soulbound(data), disenchantValue, link)
         if best then tooltip:AddDoubleLine(best, "about " .. ns.MoneyText(worth), 0.4, 0.9, 0.4, 1, 1, 1); added = true end
     end
     if added then tooltip:Show() end
@@ -419,17 +509,17 @@ end
 -- How many items have a price here, and when the last full read was.
 function ns.AuctionSummary()
     local store, count = ns.AuctionStore(), 0
-    for _ in pairs(store.prices) do count = count + 1 end
+    for itemID in pairs(store.prices) do if type(itemID) == "number" then count = count + 1 end end
     return count, store.lastScan
 end
 
 local frame = CreateFrame("Frame")
 for _, event in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "REPLICATE_ITEM_LIST_UPDATE",
-        "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_ITEM_LIST_UPDATE" }) do
+        "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_ITEM_LIST_UPDATE", "ITEM_SEARCH_RESULTS_UPDATED" }) do
     -- An event this client doesn't have would throw.
     pcall(frame.RegisterEvent, frame, event)
 end
-frame:SetScript("OnEvent", function(_, event)
+frame:SetScript("OnEvent", function(_, event, arg)
     if not ns.db then return end
     -- With Auctionator, it does the reading; nothing here.
     if ns.AuctionatorLoaded() then
@@ -454,6 +544,8 @@ frame:SetScript("OnEvent", function(_, event)
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         ns.Try("NoteList", NoteList)
+    elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
+        ns.Try("NoteItemSearch", NoteItemSearch, arg)
     else
         ns.Try("NoteBrowse", NoteBrowse)
     end

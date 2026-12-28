@@ -1176,6 +1176,63 @@ do
         BAGS[0] = before
     end
 
+    -- 0.54.0: each random ending has its own price.
+    do
+        local MAGIC = "|cnIQ2:|Hitem:3193::::::::20:1491:::1:12918::::::|h[Oak Mallet of Magic]|h|r"
+        local MAGIC2 = "|cnIQ2:|Hitem:3193::::::::10:1490::1:1:12918:1:28:5250:::::|h[Oak Mallet of Magic]|h|r"
+        local BEAR = "|cnIQ2:|Hitem:3193::::::::10:1490:::1:12722::::::|h[Oak Mallet of the Bear]|h|r"
+    check(ns.VersionKey(3193, MAGIC) == "3193:12918" and ns.VersionKey(3193, MAGIC2) == "3193:12918" and ns.VersionKey(3193, BEAR) == "3193:12722",
+        "endings: told apart by the link's bonus number, whoever looks and wherever it dropped")
+    check(ns.VersionKey(3193, "|Hitem:3193::::::::20:1491:::::::::|h[Oak Mallet]|h") == nil and ns.VersionKey(1, MAGIC) == nil
+        and ns.VersionKey(3193, nil) == nil and ns.VersionKey(5, "|Hitem:5::::::::20:1491:::1:3524::::::|h[Sageblade]|h") == nil,
+        "endings: none on plain things or named gear")
+        local store, now, api, auctionator = ns.AuctionStore(), time(), C_AuctionHouse, ns.AuctionatorLoaded
+        local auctionTip = ns.db.auctionTooltip
+        ns.db.auctionTooltip = true
+        ns.AuctionatorLoaded = function() return false end
+        store.prices[3193], store.seen[3193] = 2080, now
+        check(ns.AuctionPrice(3193, MAGIC) == nil and select(4, ns.AuctionPrice(3193, MAGIC)) == 2080, "endings: another's price isn't this one's")
+        local label, value = ns.AuctionLines(3193, 1, MAGIC)
+        check(label:find("other versions, today", 1, true) and value:find("^from "), "endings: the tooltip says whose price it is: " .. label .. " " .. value)
+        check(ns.BestUse(3193, false, nil, MAGIC) == nil and ns.WorthMoreElsewhere(3193, false, 1, MAGIC) == nil, "endings: and nothing is decided by it")
+        local sell = ns.SellPrice
+        ns.SellPrice = function() return 612 end
+        check(ns.BestUse(3193, false, 226, MAGIC) == nil, "endings: a vendor isn't called best then")
+        check(ns.BestUse(3193, true, 226, MAGIC) == "Best: sell to a vendor", "endings: but is for a soulbound one, which can't be auctioned")
+        ns.SellPrice = sell
+        -- The full read: a green's link says which it is; whites aren't asked.
+        local listings, askedLinks = { { 1, 2080, 2, BEAR }, { 1, 4078, 2, MAGIC }, { 1, 4500, 2, MAGIC2 }, { 1, 3000, 2, nil }, { 1, 9, 1, BEAR } }, 0
+        C_AuctionHouse = { ReplicateItems = function() end, GetNumReplicateItems = function() return #listings end,
+            GetReplicateItemInfo = function(i) local l = listings[i + 1]
+                return "n", 1, l[1], l[3], true, 1, "", 0, 0, l[2], 0, false, nil, nil, nil, 0, l[3] == 1 and 42 or 3193, true end,
+            GetReplicateItemLink = function(i) askedLinks = askedLinks + 1; return listings[i + 1][4] end,
+            GetNumItemSearchResults = function() return 2 end,
+            GetItemSearchResultInfo = function(_, i) return i == 1 and { itemLink = BEAR, buyoutAmount = 1900 } or { itemLink = MAGIC, buyoutAmount = 3900 } end }
+        store.lastScan = nil
+        local open = ns.AuctionOpen
+        ns.AuctionOpen = function() return true end
+        check(ns.ScanAuctions(true, true), "endings: a full read starts")
+        Fire("REPLICATE_ITEM_LIST_UPDATE")
+        check(ns.AuctionPrice(3193, MAGIC) == 4078 and ns.AuctionPrice(3193, BEAR) == 2080 and ns.AuctionPrice(3193) == 2080,
+            "endings: the full read keeps each one's lowest, and the lowest of all")
+        check(askedLinks == 4 and store.gearLinks.read == 3 and store.gearLinks.missing == 1, "endings: only greens and better are asked, and what the game didn't say is counted")
+        local each = ns.MarketWorth(3193, false, MAGIC)
+        check(math.floor(each) == 3874, "endings: its worth is its own price")
+        local looked = ns.Survey(true)
+        check(ns.Survey() == looked, "endings: its verdicts on the bags are kept")
+        Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 3193 })
+        local again = ns.Survey()
+        check(again ~= looked, "endings: until a price changes, so the reason never contradicts the price above it")
+        Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 3193 })
+        check(ns.Survey() == again, "endings: the same prices again change nothing")
+        check(ns.AuctionPrice(3193, MAGIC) == 3900 and ns.AuctionPrice(3193, BEAR) == 1900, "endings: looking at the listings updates each")
+        store.seen["3193:12918"] = now - 91 * 86400
+        ns.PruneAuctionStore(now)
+        check(store.prices["3193:12918"] == nil and store.prices["3193:12722"] == 1900, "endings: old ones are let go like the rest")
+        for _, key in ipairs({ 3193, 42, "3193:12722" }) do store.prices[key], store.seen[key] = nil, nil end
+        C_AuctionHouse, ns.AuctionOpen, ns.AuctionatorLoaded, ns.db.auctionTooltip = api, open, auctionator, auctionTip
+    end
+
     -- 0.26.0: every reason carries its numbers, one rule for "clearly more",
     -- and nothing clearly worth more elsewhere is sold or offered.
     do

@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.54.0
+
+- **Each random ending has its own auction price.** An Oak Mallet "of Magic" and one "of the Bear" are different things, but shared one price: the lowest of any. Now the full read of the auction house, and looking at an item's listings, keep a price for each.
+- **Only seen in another version?** The tooltip says "other versions" and "from" that price, JunkMate no longer decides or advises by it, and no "Best:" line guesses for that one.
+- **The reason JunkMate gives for keeping something follows new prices at once.** It could still go by the old price until your bags changed.
+- Prices you already have are kept, as the lowest of any version. With Auctionator installed, nothing changes: its prices are used as before.
+
 ## 0.53.1
 
 - **No selling advice on things you're buying.** In AuctionMate's window (1.15.0 or newer), the "Best: sell at..." line stays off the Buy, Shopping lists and Upgrades tabs. It still shows on Sell, in your bags and everywhere else.

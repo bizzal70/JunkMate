@@ -693,13 +693,17 @@ function ns.Survey(fresh, extra)
             if quality >= 2 and not soulbound then
                 -- Never sold or offered, whatever the prices say (they move);
                 -- the reason says what's known.
-                local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(item.itemID)
+                local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(item.itemID, item.link)
                 local after = each and each * (1 - (ns.AH_CUT or 0.05))
                 if after and after > (facts.price or 0) then
                     return nil, ("bind on equip: about %s at the auction house; a vendor pays %s"):format(
                         ns.Money(after), ns.Money(facts.price or 0))
                 elseif after then
                     return nil, "bind on equip: JunkMate never sells these, though a vendor pays more right now"
+                end
+                local other = ns.AuctionPrice and select(4, ns.AuctionPrice(item.itemID, item.link))
+                if other then
+                    return nil, ("bind on equip: this version not seen at the auction house yet, others from %s"):format(ns.Money(other))
                 end
                 return nil, "bind on equip: it may fetch more at the auction house"
             end
@@ -714,7 +718,7 @@ function ns.Survey(fresh, extra)
             end
             -- Gear JunkMate would sell or offer: not when it's clearly
             -- worth more at the auction house or disenchanted.
-            local more = ns.WorthMoreElsewhere and ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+            local more = ns.WorthMoreElsewhere and ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price, item.link)
             if more then return nil, more end
             item.wearable = ns.CanWear(facts, context)
             if item.wearable then

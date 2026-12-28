@@ -93,7 +93,7 @@ local function Decide(item)
         return "vendor", item.detail or item.reason, facts.price * count
     end
     if reason:find("^worth more at the auction house") then
-        local value = ns.MarketWorth(item.itemID, soulbound)
+        local value = ns.MarketWorth(item.itemID, soulbound, item.link)
         return "auction", reason, value and value * count
     end
     if reason:find("^worth more disenchanted") then return "disenchant", reason end
@@ -112,13 +112,13 @@ local function Decide(item)
         -- What this character gathers itself is kept for the auction house
         -- or an alt, never sold to a vendor as unused.
         if ns.GathersIt(facts) then
-            local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+            local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price, item.link)
             if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
             return nil
         end
         -- None of your characters uses it: the auction house, where it's known
         -- to fetch more; never a vendor.
-        local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price)
+        local more, kind, value = ns.WorthMoreElsewhere(item.itemID, soulbound, facts.price, item.link)
         if more and kind == "auction" then return "auction", "none of your characters uses it; " .. more, value * count end
         -- Never sold to a vendor: a crafting material isn't junk. Without an
         -- auction price yet, the auction house might pay: open it once.
@@ -127,7 +127,7 @@ local function Decide(item)
     end
     if reason == "a recipe" then return "bank", "a recipe" end
     if reason:find("^bind on equip") and not (ns.IsScarce and ns.IsScarce(item)) then
-        local more, kind, value = ns.WorthMoreElsewhere(item.itemID, false, facts.price)
+        local more, kind, value = ns.WorthMoreElsewhere(item.itemID, false, facts.price, item.link)
         if more and kind == "auction" then return "auction", "bind on equip; " .. more, value * count end
     end
     return nil
@@ -1359,7 +1359,7 @@ function ns.AuctionToSell()
             if not entry then
                 local facts = ns.ItemFacts(item.itemID)
                 entry = { itemID = item.itemID, name = facts and facts.name or ("item " .. item.itemID), count = 0,
-                    each = ns.AuctionPrice and ns.AuctionPrice(item.itemID), bag = item.bag, slot = item.slot, icon = item.icon,
+                    each = ns.AuctionPrice and (ns.AuctionPrice(item.itemID, item.link)), link = item.link, bag = item.bag, slot = item.slot, icon = item.icon,
                     why = judged and judged.why }
                 byID[item.itemID] = entry
                 list[#list + 1] = entry
@@ -1442,8 +1442,9 @@ end
 
 -- The lowest listing in the game's answer for an item: copper each, and
 -- whether it's yours. Stackable goods by unit price, others by buyout.
-local function LiveLowest(itemID, itemKey)
+local function LiveLowest(itemID, itemKey, link)
     local api, cheapest, own = C_AuctionHouse, nil, false
+    local version = ns.VersionKey(itemID, link)
     if not api then return nil end
     if api.GetNumCommoditySearchResults and api.GetCommoditySearchResultInfo then
         local okCount, count = pcall(api.GetNumCommoditySearchResults, itemID)
@@ -1460,6 +1461,8 @@ local function LiveLowest(itemID, itemKey)
         for i = 1, okCount and math.min(tonumber(count) or 0, 50) or 0 do
             local ok, info = pcall(api.GetItemSearchResultInfo, itemKey, i)
             local each = ok and type(info) == "table" and info.buyoutAmount
+            -- With a random ending: only the same ending's listings.
+            if version and each and ns.VersionKey(itemID, info.itemLink) ~= version then each = nil end
             if type(each) == "number" and each > 0 and (not cheapest or each < cheapest) then
                 cheapest, own = each, (info.containsOwnerItem or info.containsAccountItem) and true or false
             end
@@ -1498,12 +1501,12 @@ local pending       -- the item just placed, waiting for the game's answer
 -- or type it yourself if the window wouldn't take it.
 function ns.PriceWhenPlaced(entry)
     if not ns.PricesItself() then return end
-    pending = { itemID = entry.itemID, name = entry.name, done = false }
+    pending = { itemID = entry.itemID, name = entry.name, link = entry.link, done = false }
     local mine = pending
     C_Timer.After(1.5, function()
         if pending ~= mine or mine.done then return end
         mine.done = true
-        local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(entry.itemID)
+        local each = ns.FreshAuctionPrice and ns.FreshAuctionPrice(entry.itemID, entry.link)
         ns.ApplyPrice(entry.itemID, entry.name, each, false,
             ns.AuctionatorLoaded() and "Auctionator's price" or "the lowest at JunkMate's last read")
     end)
@@ -1540,7 +1543,7 @@ do
         local itemID, itemKey = arg, nil
         if event == "ITEM_SEARCH_RESULTS_UPDATED" then itemKey, itemID = arg, type(arg) == "table" and arg.itemID end
         if itemID ~= mine.itemID then return end
-        local lowest, own = LiveLowest(itemID, itemKey)
+        local lowest, own = LiveLowest(itemID, itemKey, mine.link)
         if not lowest then return end
         mine.done = true
         -- After the game's own default price, which it sets on the same answer.
