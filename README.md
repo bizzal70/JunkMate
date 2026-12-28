@@ -115,6 +115,8 @@ With the game's controller menus on, a line under the window says what each butt
 
 With a game controller, the **B** button closes the JunkMate window, like the X and Escape do. In the make-room window, **Y** destroys, the **right shoulder** shows the next choice and the **left shoulder** keeps the item always, so A and X keep their jobs in the loot window. Once room is made the window stays on screen, with those buttons, while it moves on to the next item that won't fit. The Always sell window (from the options' Always sell row) is all buttons: the D-pad moves between Take off, Add and the page buttons. While a window is open, B closes it; once it is closed, B goes back to whatever you have it set to. When a fight starts, B goes straight back to its usual job, even with the window open.
 
+With a controller, tooltips keep off the window: beside it where there is room. Where there isn't, the button hints say **X Details**; X shows the tooltip under or over the row you're on, and X again puts it away.
+
 ## Other languages
 
 JunkMate works in any language, apart from two things that stay English-only for now:

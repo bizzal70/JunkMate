@@ -75,7 +75,7 @@ local function ShowRowTip(row)
     local tip = row.tip
     if type(tip) == "function" then tip = tip() end
     if not (tip and GameTooltip) then return end
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if not ns.PadHints.Own(row, "ANCHOR_RIGHT") then return end
     GameTooltip:SetText(row.label:GetText() or "", 1, 1, 1)
     GameTooltip:AddLine(tip, nil, nil, nil, true)
     GameTooltip:Show()

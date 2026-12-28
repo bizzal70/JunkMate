@@ -219,7 +219,7 @@ end
 
 local function ShowItemTip(button)
     if not (button.itemID and GameTooltip) then return end
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    if not ns.PadHints.Own(button, "ANCHOR_RIGHT") then return end
     if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, button.itemID) end
     GameTooltip:AddLine(adding and "Add: sold at every vendor from now on." or "Take off: no longer sold unless it's junk.", 1, 0.82, 0, true)
     GameTooltip:Show()

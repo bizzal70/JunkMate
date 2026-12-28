@@ -1204,7 +1204,7 @@ window.icon.texture = window.icon:CreateTexture(nil, "ARTWORK")
 window.icon.texture:SetAllPoints()
 window.icon:SetScript("OnEnter", function(self)
     if not current then return end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
     pcall(GameTooltip.SetBagItem, GameTooltip, current.item.bag, current.item.slot)
     GameTooltip:Show()
 end)

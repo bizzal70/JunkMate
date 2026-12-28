@@ -809,7 +809,7 @@ local function CreateWindow()
     infoHover:SetHeight(20)
     infoHover:EnableMouse(true)
     infoHover:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
         GameTooltip:AddLine("Who crafts what", 1, 0.82, 0.2)
         local list, any = ns.TidyCharacters(), false
         for _, character in ipairs(list) do
@@ -885,7 +885,7 @@ local function CreateWindow()
         line:SetScript("OnEnter", function(self)
             local entry = self.entry
             if not entry or entry.header then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
             local item = entry.item
             local ok = item.link and pcall(GameTooltip.SetHyperlink, GameTooltip, item.link)
             if not ok then GameTooltip:SetText(item.facts.name or "item", 1, 1, 1) end
@@ -1240,7 +1240,7 @@ local function UpdateMailPanel()
             line:EnableMouse(true)
             line:SetScript("OnEnter", function(self)
                 if not self.entry then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
                 GameTooltip:AddLine(self.entry.fullName or self.entry.name)
                 GameTooltip:AddLine(("%d item%s for their %s."):format(#self.entry.items, #self.entry.items == 1 and "" or "s",
                     self.entry.profession), 1, 1, 1, true)
@@ -1319,7 +1319,7 @@ function ns.UpdateTidyButton(count)
         tidyButton:SetScript("OnClick", function() SafeShow(true) end)
         tidyButton:SetFrameStrata("HIGH")
         tidyButton:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            if not ns.PadHints.Own(self, "ANCHOR_BOTTOM") then return end
             GameTooltip:AddLine("JunkMate: Tidy up", 1, 0.82, 0.2)
             GameTooltip:AddLine("What should go to the bank, what to sell, and what to mail your alts. Nothing moves until you press Tidy now.", 1, 1, 1, true)
             GameTooltip:Show()
@@ -1797,7 +1797,7 @@ function ns.UpdateVendorPanel()
         vendorPanel.sellAll:SetPoint("BOTTOMRIGHT", -10, 8)
         if ns.DPad then ns.DPad.Go(vendorPanel.sellAll) end
         vendorPanel.sellAll:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
             GameTooltip:AddLine("Sell all")
             GameTooltip:AddLine(("Sells everything listed, up to %d stacks a press: the Buyback tab holds the last %d sold, so any of it can be bought back."):format(MAX_SELL_ALL, MAX_SELL_ALL), 1, 1, 1, true)
             GameTooltip:Show()
@@ -1847,7 +1847,7 @@ function ns.UpdateVendorPanel()
             line.sell:SetPoint("RIGHT", line.keep, "LEFT", -18, 0)
             line:SetScript("OnEnter", function(self)
                 if not self.entry then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if not ns.PadHints.Own(self, "ANCHOR_RIGHT") then return end
                 if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, self.entry.itemID)
                 else GameTooltip:AddLine(self.entry.name) end
                 GameTooltip:AddLine(" ")
