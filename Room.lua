@@ -1257,12 +1257,12 @@ hint:SetPoint("BOTTOMLEFT", 14, 11)
 hint:SetWidth(352)
 hint:SetJustifyH("LEFT")
 hint:SetWordWrap(false)
-local PAD_HINT = "Y destroy, RB next, LB keep, B close"
-local PAD_HINT_GREYS = "Y destroy, up all greys, RB next, LB keep, B close"
+local PAD_HINT = "{Y} Destroy  {RB} Next  {LB} Keep  {B} Close"
+local PAD_HINT_GREYS = "{Y} Destroy  Up: all greys  {RB} Next  {LB} Keep  {B} Close"
 local MOUSE_HINT = "Click a button. Escape closes."
 local function IdleHint()
     if not ns.PadUsed() then return MOUSE_HINT end
-    return current and current.greys and PAD_HINT_GREYS or PAD_HINT
+    return ns.PadHints.Fill(current and current.greys and PAD_HINT_GREYS or PAD_HINT, 18)
 end
 
 -- The window is as tall as its words need, so a long reason never runs

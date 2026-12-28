@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.52.0
+
+- **With a controller, a line under the window says what each button does right now,** and changes as you move. The pictures match your controller: Cross and Circle on PlayStation, A and B on Xbox, Nintendo's own letters. They only show while the game's controller cursor is on the window.
+- "Make room in your bags" shows the same pictures for its buttons.
+- New file: needs a full restart of the game (not just /reload).
+
 ## 0.51.3
 
 - Crafting materials are never sold as junk any more, grey ones like Ruined Leather Scraps included. The vendor sales of unused materials from 0.51.0 are gone too: materials none of your characters uses are still offered for the auction house when it pays more, and otherwise kept. Anything an older version marked to sell is kept.
