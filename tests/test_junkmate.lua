@@ -430,6 +430,11 @@ do
     PRICES[9001] = 6000
     check(Hover(9001, 1):find("Best: sell to a vendor", 1, true), "it says when a vendor pays more, after the auction house's cut")
     check(Hover(2589, 1):find("Best: sell at the auction house  |cff999999(after its 5% cut)|r", 1, true), "and when the auction house does")
+    AuctionMate_Buying = function() return true end
+    check(not Hover(2589, 1):find("Best:", 1, true) and Hover(2589, 1):find("Auction", 1, true), "buying it in AuctionMate's window: its price, no selling advice")
+    AuctionMate_Buying = function() return false end
+    check(Hover(2589, 1):find("Best: sell at", 1, true), "on its Sell tab and in the bags the advice is there")
+    AuctionMate_Buying = nil
     check(not Hover(2589, 1, { id = 2589, lines = { { leftText = "Soulbound" } } }):find("Best:", 1, true),
         "a soulbound item isn't offered the auction house")
     Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")

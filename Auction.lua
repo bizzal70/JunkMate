@@ -407,7 +407,9 @@ function ns.AddAuctionPrice(tooltip, data)
             if label then tooltip:AddDoubleLine(label, value, 0.75, 0.6, 1, 1, 1, 1); added = true; disenchantValue = worth end
         end
     end
-    if ns.db.auctionTooltip or ns.db.disenchantTooltip then
+    -- Not on something you're looking to buy in AuctionMate's window.
+    local okBuying, buying = pcall(AuctionMate_Buying or error, tooltip)
+    if (ns.db.auctionTooltip or ns.db.disenchantTooltip) and not (okBuying and buying) then
         local best, worth = ns.BestUse(itemID, Soulbound(data), disenchantValue)
         if best then tooltip:AddDoubleLine(best, "about " .. ns.MoneyText(worth), 0.4, 0.9, 0.4, 1, 1, 1); added = true end
     end

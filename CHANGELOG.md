@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.53.1
+
+- **No selling advice on things you're buying.** In AuctionMate's window (1.15.0 or newer), the "Best: sell at..." line stays off the Buy, Shopping lists and Upgrades tabs. It still shows on Sell, in your bags and everywhere else.
+
 ## 0.53.0
 
 - **With a controller, tooltips no longer cover the window.** With room beside the window, the tooltip sits there. With no room, as on a handheld, the list stays clear and the line of button hints says **X Details**: X shows the tooltip under or over the row you're on, and keeps showing it as you move. X again puts it away. X keeps its usual job when there is nothing to show.
