@@ -2781,6 +2781,46 @@ do
     check(not by[2770], "materials only an alt you can't mail uses stay where they are")
     check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
 
+    -- The reagent bag (0.56.1): tidied, mailed and sold at the auction house
+    -- like the bags, but never sold at a vendor.
+    do
+        local bag0, bank, index, always = BAGS[0], BAGS[-1], Enum.BagIndex, ns.IsAlwaysSell
+        Enum.BagIndex = { Backpack = 0, Bank = -1, ReagentBag = 5 }
+        BAGS[0], BAGS[-1] = Bag({}, 16), Bag({}, 10)
+        BAGS[5] = Bag({ Item(2592, 10), Item(3355, 5), Item(2589, 20) }, 20)
+        local rows, saw = ns.TidyPlan()
+        check(#rows == 1 and rows[1].item.itemID == 2592 and rows[1].item.bag == 5 and rows[1].move == "toBank", "your profession's materials in the reagent bag go to the bank")
+        local altCount = 0
+        for _, n in pairs(saw.alts) do altCount = altCount + n end
+        check(altCount == 1, "an alt's materials there are on the to-do list")
+        local mail = ns.MailForAlts()
+        check(#mail == 1 and #mail[1].items == 1 and mail[1].items[1].bag == 5 and mail[1].items[1].itemID == 3355, "and at the mailbox they're offered from there")
+        ns.IsAlwaysSell = function(id) return id == 2589 end
+        ns.InvalidateSurvey()
+        rows, saw = ns.TidyPlan()
+        check(saw.vendor.n == 0 and #(ns.VendorToSell()) == 0 and ns.JunkToSell() == 0, "nothing in it is ever for a vendor, not even from the always-sell list")
+        ns.IsAlwaysSell = always
+        ns.SetKept(3355, true)
+        check(#(ns.MailForAlts()) == 0, "what you keep there isn't mailed")
+        ns.SetKept(3355, false)
+        local judge = ns.BagPlan
+        ns.BagPlan = function() return { [3355] = { group = "auction", why = "test" } } end
+        local sell = ns.AuctionToSell()
+        check(#sell == 1 and sell[1].bag == 5 and sell[1].count == 5, "for the auction house, it's listed from there")
+        ns.BagPlan = judge
+        -- Tidy now really moves it from there.
+        local used, real, tick = {}, C_Container.UseContainerItem, C_Timer.NewTicker
+        local step
+        C_Container.UseContainerItem = function(bag, slot) used[#used + 1] = bag .. ":" .. slot end
+        C_Timer.NewTicker = function(_, fn) step = fn; return { Cancel = function() end } end
+        check(ns.RunTidy(ns.TidyPlan()) ~= false and step, "Tidy now starts")
+        step({ Cancel = function() end }); step({ Cancel = function() end })
+        check(#used == 1 and used[1] == "5:1", "and moves it out of the reagent bag: " .. table.concat(used, " "))
+        C_Container.UseContainerItem, C_Timer.NewTicker = real, tick
+        BAGS[0], BAGS[-1], BAGS[5], Enum.BagIndex = bag0, bank, {}, index
+        ns.InvalidateSurvey()
+    end
+
     -- Forever sometimes gives an empty realm name: characters are still
     -- recorded and matched, by the server number in their GUID.
     do

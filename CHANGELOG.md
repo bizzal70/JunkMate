@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.56.1
+
+- **Tidy up now looks in your reagent bag too.** Materials your professions use go from there to the bank, and ones another character needs are on the to-do list.
+- **At the mailbox and the auction house,** JunkMate's lists now include what is in your reagent bag. Before, a material Tidy up took out of the bank could land there and be missed.
+- Nothing in the reagent bag is ever sold to a vendor, even if it's on your always-sell list.
+
 ## 0.56.0
 
 - **Keep page (new):** choose what JunkMate never sells, mails or destroys, greys included. Your bags and your bank show as icons, the bank even when you are away from it: press one to keep it, press again to stop. Works with a mouse or a controller.

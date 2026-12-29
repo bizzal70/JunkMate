@@ -85,6 +85,8 @@ end
 local function Decide(item)
     local facts = item.facts
     if not facts or item.locked then return nil end
+    -- What's in the reagent bag is never for a vendor, whatever the lists say.
+    if item.inReagentBag and (item.tier or item.marked or item.always) then return nil end
     local db = ns.db
     local reason = item.reason or ""
     local count = item.count or 1
@@ -142,6 +144,20 @@ function ns.IsUnusedMaterialSale(item)
     return ok and group == "vendor" and (item.value or 0) > 0
 end
 
+-- What's in the reagent bag, marked as such: Tidy up, the mail and the
+-- auction house look there too (0.56.1); selling at a vendor never does.
+local function Reagents()
+    local items = ns.ReagentBagItems()
+    for _, item in ipairs(items) do item.inReagentBag = true end
+    return items
+end
+-- The bags and the reagent bag.
+local function Carried()
+    local items = ns.BagItems()
+    for _, item in ipairs(Reagents()) do items[#items + 1] = item end
+    return items
+end
+
 -- The plan: a list of { item, group, why, worth, move ("toBank", "toBags"
 -- or nil), mark, alt, on }, sorted by group. Only lines with something to
 -- do: a move, or marking for sale. Also what it saw, for the top of the
@@ -161,7 +177,9 @@ function ns.TidyPlan(snapshot)
         stats.bankSlots = stats.bankSlots + (ok and Number(count) or 0)
     end
     if snapshot then stats.bankSlots = snapshot.slots or #bankItems end
-    local survey = ns.Survey(true, bankItems)
+    local more = Reagents()
+    for _, item in ipairs(bankItems) do more[#more + 1] = item end
+    local survey = ns.Survey(true, more)
     local rows = {}
     for _, item in pairs(survey.bySlot) do
         local group, why, worth, mark, alt = Decide(item)
@@ -234,7 +252,7 @@ end
 -- aside.
 function ns.BagPlan()
     local plan = {}
-    local ok, survey = ns.Try("Survey", ns.Survey, true)
+    local ok, survey = ns.Try("Survey", ns.Survey, true, Reagents())
     if not ok or type(survey) ~= "table" then return plan end
     for _, item in pairs(survey.bySlot or {}) do
         if not item.inBank and not plan[item.itemID] then
@@ -1044,7 +1062,7 @@ local MAX_ATTACH = ATTACHMENTS_MAX_SEND or 12
 -- { name, profession, items = { bag items } }, by name.
 function ns.MailForAlts()
     local byName, list = {}, {}
-    for _, item in ipairs(ns.BagItems()) do
+    for _, item in ipairs(Carried()) do
         local facts = ns.ItemFacts(item.itemID)
         if facts and facts.classID == 7 and not item.locked and item.bound ~= true and not ns.IsKept(item.itemID) then
             local who = ns.WhoNeeds(item.itemID)
@@ -1352,7 +1370,7 @@ function ns.AuctionToSell()
     local bagPlan = ns.BagPlan()
     local byID, list = {}, {}
     local inBags = {}
-    for _, item in ipairs(ns.BagItems()) do
+    for _, item in ipairs(Carried()) do
         inBags[item.itemID] = true
         local judged = bagPlan[item.itemID]
         -- What Tidy up says now: a keep, a new need or "not sure" takes it off.
@@ -1393,7 +1411,7 @@ function ns.PutInSellSlot(entry)
     local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
     if type(info) ~= "table" or info.itemID ~= entry.itemID then
         -- Moved since the list was made: find it again.
-        for _, item in ipairs(ns.BagItems()) do
+        for _, item in ipairs(Carried()) do
             if item.itemID == entry.itemID and not item.locked then entry.bag, entry.slot = item.bag, item.slot break end
         end
     end
