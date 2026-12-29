@@ -66,7 +66,7 @@ function ns.AddAlwaysSell(itemID)
     if facts and (facts.price or 0) <= 0 then
         ns.Print(("%s is on your always-sell list, but vendors won't buy it, so it won't be sold."):format(name))
     else
-        ns.Print(("JunkMate will sell %s at every vendor, with your greys. /junkmate sell it again to take it off."):format(name))
+        ns.Print(("JunkMate will sell %s at every vendor, with your grays. /junkmate sell it again to take it off."):format(name))
     end
     local keep = ns.db.keep
     if type(keep) == "table" and keep[itemID] then
@@ -233,11 +233,11 @@ function ns.RefreshAlwaysSell()
     if page < 1 then page = 1 end
     window.title:SetText(adding and "Always sell: add from your bags" or "Always sell")
     if adding then
-        window.info:SetText(#entries == 0 and "Nothing in your bags to add: greys are sold anyway, and items vendors won't buy aren't listed."
-            or "Pick an item: it's sold at every vendor from now on, with your greys.")
+        window.info:SetText(#entries == 0 and "Nothing in your bags to add: grays are sold anyway, and items vendors won't buy aren't listed."
+            or "Pick an item: it's sold at every vendor from now on, with your grays.")
     else
         window.info:SetText(#entries == 0 and "Nothing on the list yet. Add items you never want to carry, like a trade good you don't use."
-            or "Sold at every vendor with your greys, even when they aren't grey.")
+            or "Sold at every vendor with your grays, even when they aren't gray.")
     end
     for index, row in ipairs(rows) do
         local entry = entries[(page - 1) * ROWS + index]

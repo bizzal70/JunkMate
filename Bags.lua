@@ -100,8 +100,8 @@ function ns.UpdateBags()
                         item.value > 0 and ns.Money(item.value) or "worth nothing")
                 end
                 if ok and greys and greys > 0 then
-                    text = text .. " " .. ns.ActionLink("greys", ("Destroy %s now"):format(greys == 1 and "the grey item"
-                        or ("all %d grey items (%s)"):format(greys, ns.Money(worth))))
+                    text = text .. " " .. ns.ActionLink("grays", ("Destroy %s now"):format(greys == 1 and "the gray item"
+                        or ("all %d gray items (%s)"):format(greys, ns.Money(worth))))
                 end
             end
             ns.Print(text)

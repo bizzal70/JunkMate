@@ -71,7 +71,7 @@ Fire("MERCHANT_SHOW")
 check(SELL_CALLS == 0 and REPAIRS == 0, "before its settings load, the addon does nothing at a vendor")
 Fire("ADDON_LOADED", "JunkMate")
 check(ns.db.sellJunk and ns.db.repair and ns.db.report, "settings start with selling, repairing and reporting on")
-check(ns.db.sellExtras == false and ns.db.welcomed == false, "a new install sells grey junk only, and is due a welcome")
+check(ns.db.sellExtras == false and ns.db.welcomed == false, "a new install sells gray junk only, and is due a welcome")
 check(ns.Welcome() and PRINTED[#PRINTED]:find("Selling outgrown food and gear you can't use too is off", 1, true), "the welcome says what it does and what's off")
 check(not ns.Welcome(), "once")
 -- The rest of these checks were written with outgrown food sold too.
@@ -138,7 +138,7 @@ SHIFT = false
 JunkMate_SkipNext()
 check(ns.skipNext and PRINTED[#PRINTED]:find("next vendor or bank you open is left alone", 1, true), "the skip key arms a skip, and says so")
 JunkMate_SkipNext()
-check(not ns.skipNext and PRINTED[#PRINTED]:find("Cancelled", 1, true), "pressed again, it cancels")
+check(not ns.skipNext and PRINTED[#PRINTED]:find("Canceled", 1, true), "pressed again, it cancels")
 SlashCmdList.JUNKMATE("skip")
 check(ns.skipNext, "/junkmate skip arms it too")
 said = visit()
@@ -199,7 +199,7 @@ Fire("MERCHANT_SHOW")
 local ticker = TICKERS[1]
 local fake = { Cancel = function(self) self.cancelled = true end }
 for _ = 1, 5 do if not fake.cancelled then ticker(fake) end end
-check(table.concat(USED, " ") == "0:1 2:2" and fake.cancelled, "without it, only grey items a vendor will pay for are sold, then it stops")
+check(table.concat(USED, " ") == "0:1 2:2" and fake.cancelled, "without it, only gray items a vendor will pay for are sold, then it stops")
 USED = {}; TICKERS = {}
 Fire("MERCHANT_SHOW"); Fire("MERCHANT_CLOSED")
 fake = { Cancel = function(self) self.cancelled = true end }
@@ -268,12 +268,12 @@ do
         return table.concat(USED, " ")
     end
     local went = Sell()
-    check(SELL_CALLS == calls and went == "0:2", "the kept grey stays, the other is sold: " .. went)
+    check(SELL_CALLS == calls and went == "0:2", "the kept gray stays, the other is sold: " .. went)
     went = Sell(true)
     check(SELL_CALLS == calls and went == "0:2", "also when the bags couldn't be judged: " .. went)
     ns.SetKept(9001, false)
     Sell()
-    check(SELL_CALLS == calls + 1, "nothing kept: the game sells all greys, as before")
+    check(SELL_CALLS == calls + 1, "nothing kept: the game sells all grays, as before")
     -- The reagent bag: on the page, and a grey in it is never sold.
     local index = Enum.BagIndex
     Enum.BagIndex = { ReagentBag = 5 }
@@ -282,10 +282,10 @@ do
     check(#parts[1].things == 4 and parts[1].things[3].id == 9900 and parts[1].things[4].id == 9901, "what's in the reagent bag is on the page too")
     local all = SELL_CALLS
     went = Sell()
-    check(SELL_CALLS == all and went == "0:1 0:2 0:3", "a grey material in the reagent bag stays, the other greys are sold: " .. went)
+    check(SELL_CALLS == all and went == "0:1 0:2 0:3", "a gray material in the reagent bag stays, the other grays are sold: " .. went)
     BAGS[5] = { { quality = 1, itemID = 9901 } }
     Sell()
-    check(SELL_CALLS == all + 1, "no grey in it: sold all at once, as before")
+    check(SELL_CALLS == all + 1, "no gray in it: sold all at once, as before")
     BAGS[5], Enum.BagIndex = nil, index
     -- Opened from the options, which come back after.
     if not ns.OptionsShown() then ns.ToggleOptions() end
@@ -605,11 +605,11 @@ do
     end
     PRICES[7000], PRICES[7001], PRICES[7002], PRICES[7003], PRICES[7004] = 50, 50, 50, 50, 50
     local r = ns.DisenchantResults(7000)
-    check(r and r[1][1] == 10940 and r[1][4] == 0.75 and r[2][1] == 10998 and r[3][1] == 10978, "green armour gives mostly dust, sometimes essence or a shard")
+    check(r and r[1][1] == 10940 and r[1][4] == 0.75 and r[2][1] == 10998 and r[3][1] == 10978, "green armor gives mostly dust, sometimes essence or a shard")
     r = ns.DisenchantResults(7001)
     check(r[1][1] == 10939 and r[1][4] == 0.75, "a green weapon mostly essence (Forever: Greater Magic at 21-30)")
     r = ns.DisenchantResults(7005)
-    check(r[1][1] == 10940 and r[1][2] == 2 and r[1][3] == 3, "Forever: green armour of 16-20 gives 2-3 Strange Dust, not 4-6")
+    check(r[1][1] == 10940 and r[1][2] == 2 and r[1][3] == 3, "Forever: green armor of 16-20 gives 2-3 Strange Dust, not 4-6")
     check(ns.DisenchantResults(7006)[1][1] == 10940, "Forever: blue gear below 21 gives what green gear does")
     check(ns.DisenchantResults(7002)[1][1] == 11138 and ns.DisenchantResults(7004)[1][1] == 20725, "blue gear a shard, purple Nexus Crystals")
     check(ns.DisenchantResults(7003) == nil and ns.DisenchantResults(2589) == nil, "shirts and things that aren't gear can't be disenchanted")
@@ -868,7 +868,7 @@ do
     local names = {}
     for _, item in ipairs(ns.RoomCandidates()) do names[#names + 1] = item.name end
     check(table.concat(names, ",") == "Broken Fang,Torn Pelt,Tough Jerky,Cloth Gloves,Mail Chest",
-        "greys first, then outgrown food, then gear that is no upgrade, cheapest first: " .. table.concat(names, ","))
+        "grays first, then outgrown food, then gear that is no upgrade, cheapest first: " .. table.concat(names, ","))
     check(true, "never offered: profession tools, quest items, the hearthstone, the best food and drink, buff food, potions, upgrades, epics")
 
     -- Loot that will not fit.
@@ -877,7 +877,7 @@ do
     RunAfters()
     local room = JunkMateRoom
     check(room:IsShown() and room.what:GetText():find("item:9001", 1, true) and room.why:GetText():find("item:9040", 1, true),
-        "a green that will not fit brings up the window, offering the cheapest grey: " .. tostring(room.what:GetText()))
+        "a green that will not fit brings up the window, offering the cheapest gray: " .. tostring(room.what:GetText()))
     room.destroy.__scripts.OnClick(room.destroy)
     check(#DELETED == 0, "a press straight away is ignored, so nothing unseen is destroyed")
     NOW = NOW + 1
@@ -1054,7 +1054,7 @@ do
     check(next(bound) == nil, "nor just after")
     HandsOff(0.4)
     C_GamePad = savedPad
-    check(bound.PADDUP == "CLICK JunkMateRoomGreys:LeftButton", "D-pad up destroys all the greys")
+    check(bound.PADDUP == "CLICK JunkMateRoomGreys:LeftButton", "D-pad up destroys all the grays")
     check(bound.PAD4 == "CLICK JunkMateRoomDestroy:LeftButton" and bound.PADRSHOULDER == "CLICK JunkMateRoomNext:LeftButton"
         and bound.PADLSHOULDER == "CLICK JunkMateRoomKeep:LeftButton" and bound.PAD2 ~= nil and bound.PAD1 == nil and bound.PAD3 == nil,
         "Y destroys, RB skips, LB keeps and B closes; A and X are left to the loot window")
@@ -1290,9 +1290,9 @@ do
         BAGS[0] = { Item(9074, 2), Item(9075) }
         local function Seen() return ns.Survey(true).bySlot end
         check(Seen()["0:1"].tier == nil and Seen()["0:1"].reason == "a crafting material", "a skinner keeps the Ruined Leather Scraps they skin")
-        check(Seen()["0:2"].tier == 1, "other greys are still sold")
+        check(Seen()["0:2"].tier == 1, "other grays are still sold")
         skinner = false
-        check(Seen()["0:1"].tier == nil, "grey crafting materials are never sold as junk, even when nobody gathers or uses them")
+        check(Seen()["0:1"].tier == nil, "gray crafting materials are never sold as junk, even when nobody gathers or uses them")
         ns.GathersIt, ns.WhoNeeds = gathers, who
         BAGS[0] = before
     end
@@ -1392,7 +1392,7 @@ do
         store.prices[9002], store.seen[9002] = 1000, now store.prices[9001], store.seen[9001] = nil, nil   -- (an earlier test priced it)
         local survey = ns.Survey(true)
         check(survey.bySlot["1:2"].tier == 1 and survey.bySlot["1:1"].tier == 1,
-            "a grey worth more at the auction house is junk too")
+            "a gray worth more at the auction house is junk too")
         local calls, made = SELL_CALLS, {}
         local realTicker = C_Timer.NewTicker
         C_Timer.NewTicker = function(_, fn) made[#made + 1] = fn; return { Cancel = function() end } end
@@ -1401,7 +1401,7 @@ do
         for _, fn in ipairs(made) do for _ = 1, 4 do fn({ Cancel = function() end }) end end
         Fire("MERCHANT_CLOSED")
         C_Timer.NewTicker = realTicker
-        check(SELL_CALLS == calls + 1, "every grey goes with the game's sell-all")
+        check(SELL_CALLS == calls + 1, "every gray goes with the game's sell-all")
         -- The keep list protects greys too.
         store.prices[9002], store.seen[9002] = nil, nil
         ns.db.keep[9002] = true
@@ -1411,7 +1411,7 @@ do
         for _, fn in ipairs(made) do for _ = 1, 4 do fn({ Cancel = function() end }) end end
         Fire("MERCHANT_CLOSED")
         C_Timer.NewTicker = realTicker
-        check(SELL_CALLS == calls and table.concat(USED, " ") == "1:1", "a grey on the keep list isn't sold either")
+        check(SELL_CALLS == calls and table.concat(USED, " ") == "1:1", "a gray on the keep list isn't sold either")
         ns.db.keep[9002] = nil
         BAGS[0], BAGS[1] = saved0, saved1
         JUNK = 0
@@ -1522,7 +1522,7 @@ do
     ns.NeedText = function() return "Bizzal uses it", { me = false, mailable = true }, false, false end
     check(ns.IsUnusedMaterialSale(cloth) == false, "but not one an alt uses")
     ns.NeedText = function() return "nobody uses it", nil, false, false end
-    check(ns.IsUnusedMaterialSale({ tier = 1, reason = "a grey item", facts = cloth.facts, value = 5 }) == false, "greys go the game's way, not this one")
+    check(ns.IsUnusedMaterialSale({ tier = 1, reason = "a gray item", facts = cloth.facts, value = 5 }) == false, "grays go the game's way, not this one")
     -- 0.51.1: a skinner's own leather is never sold as unused.
     local gathers = ns.GathersIt
     local leather = { reason = "a crafting material", count = 19, value = 190, quality = 1,
@@ -1862,12 +1862,12 @@ do
     for bag = 1, 4 do BAGS[bag] = {} end
     local function Reason() return room.reason:GetText() or "" end
     SlashCmdList.JUNKMATE("room")
-    check(Reason():find("Why this one: it's grey junk; the cheapest of 2 grey items.", 1, true)
-        and Reason():find("Next in line: item:9002 (worth 50c).", 1, true), "a grey: why, and what's next: " .. Reason())
+    check(Reason():find("Why this one: it's gray junk; the cheapest of 2 gray items.", 1, true)
+        and Reason():find("Next in line: item:9002 (worth 50c).", 1, true), "a gray: why, and what's next: " .. Reason())
     NOW = NOW + 2
     NOW = NOW + 2; room.next.__scripts.OnClick(room.next)
     NOW = NOW + 2; room.next.__scripts.OnClick(room.next)
-    check(Reason():find("Why this one: with no grey items to offer, it's food you've outgrown (level 5; you also carry level 15).", 1, true),
+    check(Reason():find("Why this one: with no gray items to offer, it's food you've outgrown (level 5; you also carry level 15).", 1, true),
         "outgrown food says what better food you carry: " .. Reason())
     NOW = NOW + 2; room.next.__scripts.OnClick(room.next)
     check(Reason():find("it's no upgrade (item level 5; what you wear there is 12); the cheapest of 2 pieces of gear", 1, true),
@@ -2364,8 +2364,8 @@ do
     Fire("UI_ERROR_MESSAGE", 3, "Inventory is full.")
     local timers = AFTERS; AFTERS = {}
     for _, fn in ipairs(timers) do fn() end
-    check(room:IsShown() and room.greys:IsShown() and room.greys.label:GetText() == "Destroy all 3 grey items (worth 61c)",
-        "with several greys, the window offers them all at once: " .. tostring(room.greys.label:GetText()))
+    check(room:IsShown() and room.greys:IsShown() and room.greys.label:GetText() == "Destroy all 3 gray items (worth 61c)",
+        "with several grays, the window offers them all at once: " .. tostring(room.greys.label:GetText()))
     local deleted = #DELETED
     room.greys.__scripts.OnClick(room.greys)
     check(#DELETED == deleted, "not before presses count")
@@ -2373,14 +2373,14 @@ do
     room.greys.__scripts.OnClick(room.greys)
     check(#DELETED == deleted + 3 and BAGS[0][14] == false and BAGS[0][15] == false and BAGS[0][16] == false,
         "one press destroys all three")
-    check(PRINTED[#PRINTED]:find("Destroyed 3 grey items (worth 61c) to make room.", 1, true), "and says so: " .. PRINTED[#PRINTED])
+    check(PRINTED[#PRINTED]:find("Destroyed 3 gray items (worth 61c) to make room.", 1, true), "and says so: " .. PRINTED[#PRINTED])
     room.__scripts.OnHide(room)
     Fire("BAG_UPDATE_DELAYED"); ns.FlushSoon()
     Fire("LOOT_CLOSED")
     -- One grey: no all-greys button.
     BAGS[0][14], BAGS[0][15], BAGS[0][16] = Item(9001), Item(9020), Item(9020)
     SlashCmdList.JUNKMATE("room")
-    check(room:IsShown() and not room.greys:IsShown(), "with one grey, no all-greys button")
+    check(room:IsShown() and not room.greys:IsShown(), "with one gray, no all-grays button")
     room:Hide(); room.__scripts.OnHide(room)
     -- Help before full: the warning says what's next, and offers the greys.
     local saved = BAGS[0]
@@ -2394,10 +2394,14 @@ do
     for i = #PRINTED, math.max(1, #PRINTED - 5), -1 do
         if PRINTED[i]:find("Only 1 bag slot left.", 1, true) then warning = PRINTED[i] break end
     end
-    check(warning and warning:find("Next to go: item:9001 (5c).", 1, true) and warning:find("/junkmate greys", 1, true),
-        "the bags warning says what's next and how to destroy the greys: " .. tostring(warning))
+    check(warning and warning:find("Next to go: item:9001 (5c).", 1, true) and warning:find("/junkmate grays", 1, true),
+        "the bags warning says what's next and how to destroy the grays: " .. tostring(warning))
+    for _, name in ipairs({ "Bags.lua", "Room.lua", "Core.lua" }) do
+        local file = io.open(ADDON_DIR .. "/" .. name, "rb"); local code = file:read("*a"); file:close()
+        for action in code:gmatch('ns%.ActionLink%("(%a+)"') do check(ns.linkActions[action], "clicking the chat link does something: " .. action) end
+    end
     SlashCmdList.JUNKMATE("greys")
-    check(room:IsShown() and room.greys:IsShown(), "/junkmate greys offers them all")
+    check(room:IsShown() and room.greys:IsShown(), "/junkmate grays offers them all")
     room:Hide(); room.__scripts.OnHide(room)
     -- Make room anyway.
     BAGS[0][15] = Item(9020)
@@ -2628,7 +2632,7 @@ end
 do
     local realRealm, realPlayer, realUse, realPickup, realCursor = GetRealmName, UNITS.player, C_Container.UseContainerItem, C_Container.PickupContainerItem, CursorHasItem
     GetRealmName = function() return "Forever" end
-    UNITS.player = { name = "Bizzaal", player = true }
+    UNITS.player = { name = "Berta", player = true }
     CursorHasItem = function() return false end
     ITEMS[2592] = { name = "Wool Cloth", q = 1, stack = 20, price = 33, class = 7, sub = 5 }
     ITEMS[4306] = { name = "Silk Cloth", q = 1, stack = 20, price = 150, class = 7, sub = 5 }
@@ -2644,8 +2648,8 @@ do
         return bag
     end
     ns.db.chars = {
-        [(ns.MyCharacter())] = { name = "Bizzaal", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 130 } } },
-        ["Forever-Shannizz"] = { name = "Shannizz", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 50 } } },
+        [(ns.MyCharacter())] = { name = "Berta", realm = "Forever", faction = "Alliance", professions = { { name = "Tailoring", level = 130 } } },
+        ["Forever-Sylvie"] = { name = "Sylvie", realm = "Forever", faction = "Alliance", professions = { { name = "Alchemy", level = 50 } } },
         ["Forever-Hordey"] = { name = "Hordey", realm = "Forever", faction = "Horde", professions = { { name = "Blacksmithing", level = 50 } } },
         ["Other-Faraway"] = { name = "Faraway", realm = "Other", faction = "Alliance", professions = { { name = "Blacksmithing", level = 50 } } },
     }
@@ -2653,35 +2657,35 @@ do
     for _, record in pairs(ns.db.chars) do record.profVersion = 2 end
     ns.db.sellMarked, ns.db.keep = nil, {}
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
-    check(ns.NeedText(3355) == "Shannizz needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
+    check(ns.NeedText(3355) == "Sylvie needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
     check(JunkMate_OwnUse(2592) == "Tailoring" and JunkMate_OwnUse(3355) == nil,
         "AltGlance can ask which of your own professions uses an item (an alt's need isn't yours)")
     check(ns.NeedText(4306) == "your Tailoring needs it to level up (skill 130, useful until 225)",
-        "cloth you'll need while levelling, before any recipe for it is known: " .. tostring(ns.NeedText(4306)))
+        "cloth you'll need while leveling, before any recipe for it is known: " .. tostring(ns.NeedText(4306)))
     check(ns.NeedText(2589) == "none of your characters uses it", "and not once your skill is past where it helps (linen at 130)")
     check(ns.NeedText(2771) == nil or ns.NeedText(2771) == "none of your characters uses it", "ore with no miner")
-    ns.db.chars["Forever-Shannizz"].professions[2] = { name = "Mining", level = 80 }
-    check(ns.NeedText(2771) == "Shannizz needs it to level Mining (skill 80, useful until 115)", "an alt's mining levels on ore (smelting): " .. tostring(ns.NeedText(2771)))
-    ns.db.chars["Forever-Shannizz"].professions[2] = nil
+    ns.db.chars["Forever-Sylvie"].professions[2] = { name = "Mining", level = 80 }
+    check(ns.NeedText(2771) == "Sylvie needs it to level Mining (skill 80, useful until 115)", "an alt's mining levels on ore (smelting): " .. tostring(ns.NeedText(2771)))
+    ns.db.chars["Forever-Sylvie"].professions[2] = nil
     check(ns.NeedText(14256) == nil or ns.NeedText(14256):find("Tailoring"), "felcloth for a tailor")
     -- What the game showed (recipes that aren't grey) beats the guide.
     ns.db.chars[(ns.MyCharacter())].levelling = { Tailoring = { [2589] = true } }
-    check(ns.NeedText(2589) == "your Tailoring still levels with it (a recipe that isn't grey yet)",
+    check(ns.NeedText(2589) == "your Tailoring still levels with it (a recipe that isn't gray yet)",
         "linen a recipe of yours still levels with, past the guide's skill: " .. tostring(ns.NeedText(2589)))
     ns.db.chars[(ns.MyCharacter())].levelling = nil
     -- Not sure: knows nothing about it, and a crafter's window is unread.
     ITEMS[90001] = { name = "Pyrite", q = 1, stack = 20, price = 5, class = 7, sub = 11 }
-    ns.db.chars["Forever-Shannizz"].professions[2] = { name = "Engineering", level = 10 }
+    ns.db.chars["Forever-Sylvie"].professions[2] = { name = "Engineering", level = 10 }
     local text, first, unsure = ns.NeedText(90001)
     check(unsure and not first and text:find("doesn't know yet", 1, true), "an item it knows nothing about, with a window unread: not sure, so kept")
     local gaps = ns.KnowledgeGaps()
-    check(#gaps.unread == 1 and gaps.unread[1].profession == "Engineering" and gaps.unread[1].names[1] == "Shannizz",
+    check(#gaps.unread == 1 and gaps.unread[1].profession == "Engineering" and gaps.unread[1].names[1] == "Sylvie",
         "and it knows whose window to open")
-    ns.db.chars["Forever-Shannizz"].professions[2] = nil
+    ns.db.chars["Forever-Sylvie"].professions[2] = nil
     -- A guess from the kind of material is said as a guess and kept, never mailed.
     ITEMS[90002] = { name = "Odd Herb", q = 1, stack = 20, price = 5, class = 7, sub = 9 }
     local guessText, guessFirst, guessUnsure = ns.NeedText(90002)
-    check(guessUnsure and not guessFirst and guessText:find("guesses Shannizz's Alchemy may use it", 1, true),
+    check(guessUnsure and not guessFirst and guessText:find("guesses Sylvie's Alchemy may use it", 1, true),
         "a guess from what kind of material it is stays a guess, so it's kept: " .. tostring(guessText))
     -- A material nothing JunkMate has read uses (a Forever-only one): kept, never sold on a guess.
     ITEMS[90003] = { name = "Pyrite", q = 2, stack = 20, price = 5, class = 7, sub = 11 }
@@ -2720,18 +2724,18 @@ do
     -- A recipe an alt hasn't learned yet uses it: kept for later, not sold.
     ns.db.reagentUse[90004] = { Alchemy = true }
     ITEMS[90004] = { name = "Odd Powder", q = 1, stack = 20, price = 5, class = 7, sub = 11 }
-    ns.db.chars["Forever-Shannizz"].levelling = { Alchemy = {} }
+    ns.db.chars["Forever-Sylvie"].levelling = { Alchemy = {} }
     -- Read before 0.43 (no list of recipes still to learn): kept for those recipes.
     local oldText, oldFirst = ns.NeedText(90004)
-    check(oldFirst and oldText == "Shannizz's Alchemy has recipes that use it; kept for those",
+    check(oldFirst and oldText == "Sylvie's Alchemy has recipes that use it; kept for those",
         "a window read before JunkMate listed recipes still to learn keeps what its recipes use: " .. tostring(oldText))
-    ns.db.chars["Forever-Shannizz"].laterUse = { Alchemy = {} }
-    check(ns.NeedText(90004) == "none of your characters uses it", "a material only for recipes already grey isn't needed")
-    ns.db.chars["Forever-Shannizz"].laterUse = { Alchemy = { [90004] = true } }
+    ns.db.chars["Forever-Sylvie"].laterUse = { Alchemy = {} }
+    check(ns.NeedText(90004) == "none of your characters uses it", "a material only for recipes already gray isn't needed")
+    ns.db.chars["Forever-Sylvie"].laterUse = { Alchemy = { [90004] = true } }
     local laterText, laterFirst = ns.NeedText(90004)
-    check(laterFirst and laterFirst.later and laterText:find("Shannizz's Alchemy has recipes still to learn that use it", 1, true),
+    check(laterFirst and laterFirst.later and laterText:find("Sylvie's Alchemy has recipes still to learn that use it", 1, true),
         "but one a recipe they haven't learned yet uses is kept for it: " .. tostring(laterText))
-    ns.db.chars["Forever-Shannizz"].levelling, ns.db.chars["Forever-Shannizz"].laterUse = nil, nil
+    ns.db.chars["Forever-Sylvie"].levelling, ns.db.chars["Forever-Sylvie"].laterUse = nil, nil
     ns.db.reagentUse[90004] = nil
     -- Tidy up's "sell it" mark is checked again: it goes once someone needs it.
     check(ns.MarkStillHolds(2589) and not ns.MarkStillHolds(3355) and not ns.MarkStillHolds(90002),
@@ -2749,10 +2753,10 @@ do
     check(not goneSeen and ns.db.chars["Forever-Gone"] == nil, "a character forgotten in AltGlance is forgotten by JunkMate too")
     AltGlanceDB = nil
     -- Older records (before Mining counted): stale until logged in.
-    ns.db.chars["Forever-Shannizz"].profVersion = nil
+    ns.db.chars["Forever-Sylvie"].profVersion = nil
     ns.db.chars[(ns.MyCharacter())].profVersion = 2
     check(#ns.KnowledgeGaps().stale == 1 and select(3, ns.NeedText(2771)) == true, "a character not seen since Mining counted: ore is kept, not sold")
-    ns.db.chars["Forever-Shannizz"].profVersion = 2
+    ns.db.chars["Forever-Sylvie"].profVersion = 2
     check(#ns.WhoNeeds(2770) == 0, "alts of the other faction, or on another realm, don't count at all (nothing crosses them in Forever)")
     check(ns.NeedText(2589) == "none of your characters uses it", "linen nobody uses")
     local savedMe = ns.db.chars[(ns.MyCharacter())]
@@ -2774,9 +2778,9 @@ do
     for _, row in ipairs(plan) do by[row.item.itemID] = row end
     check(by[2592] and by[2592].group == "bank" and by[2592].move == "toBank", "materials your profession uses go to the bank")
     check(by[4306] and by[4306].move == "toBank" and by[9090] and by[9090].group == "bank", "and recipes")
-    check(by[3355] and by[3355].group == "alt" and by[3355].move == "toBags" and by[3355].alt.name == "Shannizz",
+    check(by[3355] and by[3355].group == "alt" and by[3355].move == "toBags" and by[3355].alt.name == "Sylvie",
         "an alt's materials come out of the bank, to mail to them")
-    check(by[9002] and by[9002].group == "vendor" and by[9002].move == "toBags", "grey junk in the bank comes out to be sold")
+    check(by[9002] and by[9002].group == "vendor" and by[9002].move == "toBags", "gray junk in the bank comes out to be sold")
     check(not by[2589], "0.51.3: materials nobody uses stay where they are, never marked to sell")
     check(not by[2770], "materials only an alt you can't mail uses stay where they are")
     check(plan[1].group == "bank" and plan[#plan].group == "vendor", "grouped: to the bank first, selling last")
@@ -2793,6 +2797,8 @@ do
         local altCount = 0
         for _, n in pairs(saw.alts) do altCount = altCount + n end
         check(altCount == 1, "an alt's materials there are on the to-do list")
+        local marks = ns.SlotGroups()
+        check(marks["5:1"] == "bank" and marks["5:2"] == "alt" and marks["5:3"] == nil, "and their borders show in the reagent bag")
         local mail = ns.MailForAlts()
         check(#mail == 1 and #mail[1].items == 1 and mail[1].items[1].bag == 5 and mail[1].items[1].itemID == 3355, "and at the mailbox they're offered from there")
         ns.IsAlwaysSell = function(id) return id == 2589 end
@@ -2802,6 +2808,22 @@ do
         ns.IsAlwaysSell = always
         ns.SetKept(3355, true)
         check(#(ns.MailForAlts()) == 0, "what you keep there isn't mailed")
+        ns.SetKept(3355, false)
+        local who = ns.WhoNeeds
+        ns.WhoNeeds = function(id) return id == 3355 and { { name = "Anna", profession = "Alchemy", me = false, mailable = true, later = true } } or {} end
+        check(#(ns.MailForAlts()) == 0 and ns.SlotGroups()["5:2"] == nil, "only for a recipe still to learn: not mailed, and no border either")
+        ns.WhoNeeds = who
+        -- Two who use it: the one who can now comes first, whatever the names.
+        local chars, uses = ns.db.chars, ns.db.reagentUse
+        local mine = (ns.MyCharacter())
+        local function Person(name, now) return { name = name, fullName = name .. " Test", realm = chars[mine].realm, server = chars[mine].server, faction = "Alliance", profVersion = 2,
+            professions = { { name = "Alchemy", level = 10 } }, levelling = { Alchemy = now and { [90020] = true } or {} }, laterUse = { Alchemy = now and {} or { [90020] = true } } } end
+        ns.db.chars = { [mine] = chars[mine], ["Forever-Anna"] = Person("Anna", false), ["Forever-Zoe"] = Person("Zoe", true) }
+        ns.db.reagentUse = { [90020] = { Alchemy = true } }
+        local list = ns.WhoNeeds(90020)
+        check(#list == 2 and list[1].name == "Zoe" and not list[1].later and list[2].later, "who can use it now comes before who can't yet")
+        ns.db.chars, ns.db.reagentUse = chars, uses
+        ns.SetKept(3355, true)
         ns.SetKept(3355, false)
         local judge = ns.BagPlan
         ns.BagPlan = function() return { [3355] = { group = "auction", why = "test" } } end
@@ -2835,7 +2857,7 @@ do
         SKILLS = { [197] = 75 }
         ns.RecordCharacter()
         local me = ns.db.chars["Player-6928-0000AAAA"]
-        check(me and me.name == "Bizzaal" and me.server == "6928", "with an empty realm name, the character is still recorded (by its GUID)")
+        check(me and me.name == "Berta" and me.server == "6928", "with an empty realm name, the character is still recorded (by its GUID)")
         AltGlanceDB = { chars = {
             ["Player-6928-0000BBBB"] = { name = "Sameserver", realm = "CAMWOW US1 Realm 10 RP", faction = "Alliance", professions = { { name = "Alchemy" } } },
             ["Player-6927-0000CCCC"] = { name = "Otherserver", realm = "CAMWOW US1 Realm 9 RP PvP", faction = "Horde", professions = {} },
@@ -2891,11 +2913,11 @@ do
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
-    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Shannizz 1 material: Wild Steelbloom x5 (1 still in the bank", 1, true)
+    check(todo:find("^Press Tidy now: 5 moves") and todo:find("Mail Sylvie 1 material: Wild Steelbloom x5 (1 still in the bank", 1, true)
         and todo:find("Sell 1 to a vendor", 1, true), "and a numbered to-do list: " .. todo)
     check(card.holds == "1 for your alts, 1 to sell, 2 other items.", "and what's in the bank, in plain words: " .. card.holds)
     local everyone = ns.TidyCharacters()
-    check(#everyone == 2 and everyone[1].name == "Bizzaal" and everyone[1].you and everyone[1].professions == "Tailoring 130" and everyone[1].crafts == "Tailoring 130",
+    check(#everyone == 2 and everyone[1].name == "Berta" and everyone[1].you and everyone[1].professions == "Tailoring 130" and everyone[1].crafts == "Tailoring 130",
         "hovering it lists everyone here, you first, with profession levels")
     BankFrame = CreateFrame("Frame"); BankFrame:Show()
     ns.UpdateTidyButton(#ns.CurrentTidyPlan())
@@ -2918,7 +2940,7 @@ do
         and used:find("-1:1", 1, true) and used:find("-1:2", 1, true) and not used:find("-1:3", 1, true) and not used:find("-1:4", 1, true),
         "Tidy now moves each ticked line, and not the one left out: " .. used)
     check(not (ns.db.sellMarked and ns.db.sellMarked[2589]), "the linen is never marked to sell (0.51.3)")
-    check(PRINTED[#PRINTED]:find("Mail Shannizz their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
+    check(PRINTED[#PRINTED]:find("Mail Sylvie their materials from a mailbox", 1, true), "and it says to mail the alt: " .. PRINTED[#PRINTED])
     check(ns.ItemNames({ { "Silk Cloth", 5 }, { "Copper Ore", 1 }, { "Silk Cloth", 3 } }) == "Silk Cloth x8, Copper Ore",
         "chat names what was sold, same items added together")
     check(ns.ItemNames({ { "A" }, { "B" }, { "C" } }, 2) == "A, B and 1 more", "and a long list ends with how many more")
@@ -2939,8 +2961,8 @@ do
             "with nothing to do, that line isn't a thing to do (the minimap icon showed 1)")
         check(marksOnly.todo[1][1]:find("Press Tidy now: 2 to mark for selling", 1, true),
             "with only things to mark, the to-do still says to press Tidy now: " .. marksOnly.todo[1][1])
-        check(line and line:find("Silk Cloth x8, Iron Ore x5 (1 still in the bank", 1, true) and line:find("WHITE8X8", 1, true),
-            "the auction to-do names its items, says what's in the bank, and has its colour: " .. tostring(line))
+        check(line and line:find("Silk Cloth x8, Iron Ore x5 (1 still in the bank", 1, true) and line:find("JunkMate\\art\\auction.tga", 1, true),
+            "the auction to-do names its items, says what's in the bank, and has its color: " .. tostring(line))
         ContainerFrame1 = CreateFrame("Frame", "ContainerFrame1"); ContainerFrame1:Show()
         rawset(ContainerFrame1, "GetID", function() return 0 end)
         local button = CreateFrame("Button", "ContainerFrame1Item1", ContainerFrame1); button:Show()
@@ -2948,7 +2970,15 @@ do
         rawset(button, "GetParent", function() return ContainerFrame1 end)
         local realGroups = ns.SlotGroups
         ns.SlotGroups = function() return { ["0:1"] = "auction" } end
-        check(ns.RefreshTidyBorders() == 1 and button.jmBorder and button.jmBorder:IsShown(), "and a coloured border marks that item in the bags")
+        check(ns.RefreshTidyBorders() == 1 and button.jmBorder and button.jmBorder:IsShown(), "and a colored border marks that item in the bags")
+        check(button.jmBorder.picture.__texture == nil or tostring(button.jmBorder.picture.__texture):find("auction.tga", 1, true), "with its picture")
+        check(select(7, JunkMate_TidyBorder(0, 1)) == "Interface\\AddOns\\JunkMate\\art\\auction.tga", "and says which picture, for BagMate's key")
+        for _, group in ipairs({ "bank", "alt", "auction", "vendor", "disenchant" }) do
+            local file = io.open(ADDON_DIR .. "/art/" .. group .. ".tga", "rb")
+            local head = file and file:read(18)
+            check(head and #head == 18 and head:byte(3) == 2 and head:byte(13) == 32 and head:byte(15) == 32 and head:byte(17) == 32, "the picture for " .. group .. " is there, 32 by 32 with see-through parts")
+            file:close()
+        end
         ns.SlotGroups = function() return {} end
         ns.RefreshTidyBorders()
         check(not button.jmBorder:IsShown(), "and goes once there's nothing to do with it")
@@ -3185,7 +3215,7 @@ do
     -- At a mailbox: fill the mail to the alt.
     BAGS[0] = Bag({ Item(3355, 5), Item(2592, 3) }, 16)
     local list = ns.MailForAlts()
-    check(#list == 1 and list[1].name == "Shannizz" and #list[1].items == 1, "at a mailbox, the alt's materials are listed for them")
+    check(#list == 1 and list[1].name == "Sylvie" and #list[1].items == 1, "at a mailbox, the alt's materials are listed for them")
     MailFrame = CreateFrame("Frame"); MailFrame:Show()
     ns.mailOpen = true
     AltGlanceMailPanel = CreateFrame("Frame"); AltGlanceMailPanel:Show()
@@ -3312,10 +3342,10 @@ do
     SendMail = function(to, subject) sent = { to = to, subject = subject } end
     SendMailFrame = CreateFrame("Frame"); SendMailFrame:Hide()
     check(not ns.SendMailTo(list[1]) and not sent, "Send needs the Send Mail tab open (JunkMate doesn't click the game's tabs)")
-    check(not ns.MailSendReady(), "and the panel's Send buttons are greyed out until then")
+    check(not ns.MailSendReady(), "and the panel's Send buttons are grayed out until then")
     SendMailFrame:Show()
-    list[1].fullName = "Shannizz Wolfbane"
-    check(ns.SendMailTo(list[1]) and #attached == 1 and sent.to == "Shannizz Wolfbane" and sent.subject == "Alchemy materials",
+    list[1].fullName = "Sylvie Oakhill"
+    check(ns.SendMailTo(list[1]) and #attached == 1 and sent.to == "Sylvie Oakhill" and sent.subject == "Alchemy materials",
         "Send attaches the alt's materials and sends the mail itself, to their full name")
     SendMail, SendMailFrame = nil, nil
 
@@ -3604,7 +3634,7 @@ do
     local offered = {}
     for _, item in ipairs(ns.RoomCandidates()) do offered[#offered + 1] = item.name end
     check(table.concat(offered, ","):find("Broken Fang,Odd Pebble,Linen Cloth", 1, true) == 1,
-        "when loot won't fit, always-sell items are offered right after the greys: " .. table.concat(offered, ","))
+        "when loot won't fit, always-sell items are offered right after the grays: " .. table.concat(offered, ","))
     check(ns.JunkToSell() == 6, "the junk count includes the always-sell item a vendor buys: " .. tostring(ns.JunkToSell()))
 
     -- At a vendor: sold with the greys, named in chat; the one with no price is skipped, said once.
@@ -3634,7 +3664,7 @@ do
     JUNK, JUNK_VALUE, USED = 1, 5, {}
     local calls = SELL_CALLS
     local said = Vendor()
-    check(SELL_CALLS == calls + 1 and table.concat(USED, " ") == "0:2", "the greys go as usual, and the always-sell linen with them (even with selling extras off): " .. table.concat(USED, " "))
+    check(SELL_CALLS == calls + 1 and table.concat(USED, " ") == "0:2", "the grays go as usual, and the always-sell linen with them (even with selling extras off): " .. table.concat(USED, " "))
     check(said:find("Sold from your always-sell list: Linen Cloth x5 (65c).", 1, true), "chat names what was sold from the list: " .. said)
     check(said:find("Not sold from your always-sell list: Odd Pebble. Vendors won't buy it.", 1, true), "and which item was skipped, and why")
     USED = {}
@@ -3675,7 +3705,7 @@ do
     local candidates = {}
     for _, entry in ipairs(ns.AlwaysSellCandidates()) do candidates[#candidates + 1] = entry.name end
     check(table.concat(candidates, ",") == "Cloth Gloves,Linen Cloth",
-        "only items a vendor buys and that aren't grey or on the list: " .. table.concat(candidates, ","))
+        "only items a vendor buys and that aren't gray or on the list: " .. table.concat(candidates, ","))
     local add = Shown(2589)
     ns.RefreshAlwaysSell()
     check(add.label:GetText() == "Add", "with an Add button each")
@@ -3854,7 +3884,7 @@ do
     check(height >= 42 + 180 + 56, "long words: taller, so nothing runs under the buttons, " .. tostring(height))
     local without = height
     room.greys:Show(); ns.FitRoomWindow()
-    check(height == without + 30, "and room for the grey items button")
+    check(height == without + 30, "and room for the gray items button")
     room.greys:Hide()
     for i, label in ipairs({ room.what, room.why, room.reason }) do rawset(label, "GetStringHeight", saved[i]) end
     rawset(room, "SetHeight", savedSet)

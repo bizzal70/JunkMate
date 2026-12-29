@@ -41,11 +41,14 @@ local COLORS = {
 }
 ns.TIDY_COLORS = COLORS
 
--- A small coloured square for text.
+-- A picture for each too, so nobody has to tell the colors apart: a chest,
+-- an envelope, a gavel, a coin and a sparkle, drawn for JunkMate (art/).
+local function Picture(group) return "Interface\\AddOns\\JunkMate\\art\\" .. group .. ".tga" end
+
+-- The group's picture, for text.
 function ns.Swatch(group)
-    local c = COLORS[group]
-    if not c then return "" end
-    return ("|TInterface\\Buttons\\WHITE8X8:10:10:0:0:8:8:0:8:0:8:%d:%d:%d|t "):format(c[1] * 255, c[2] * 255, c[3] * 255)
+    if not COLORS[group] then return "" end
+    return "|T" .. Picture(group) .. ":16:16|t "
 end
 
 local function Usable(value)
@@ -859,7 +862,7 @@ local function CreateWindow()
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Untick what you don't want; hover one for why. Coloured borders mark the items in your bags and bank.")
+    intro:SetText("Untick what you don't want; hover one for why. Colored borders mark the items in your bags and bank.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)
@@ -1068,7 +1071,8 @@ function ns.MailForAlts()
             local who = ns.WhoNeeds(item.itemID)
             if not (who[1] and who[1].me) then
                 for _, need in ipairs(who) do
-                    if need.mailable and not who.guessed then
+                    -- Only for recipes they still have to learn: kept, as Tidy up says.
+                    if need.mailable and not need.later and not who.guessed then
                         local id = need.fullName or need.name
                         local entry = byName[id]
                         if not entry then
@@ -2022,7 +2026,9 @@ function ns.SlotGroups()
         bankItems = ns.ContainerItems(ns.BankContainers())
         for _, item in ipairs(bankItems) do item.inBank = true end
     end
-    local ok, survey = ns.Try("Survey", ns.Survey, true, bankItems)
+    local more = Reagents()
+    for _, item in ipairs(bankItems or {}) do more[#more + 1] = item end
+    local ok, survey = ns.Try("Survey", ns.Survey, true, more)
     if not ok or type(survey) ~= "table" then return map end
     for key, item in pairs(survey.bySlot or {}) do
         local okDecide, group = ns.Try("Decide", Decide, item)
@@ -2154,6 +2160,11 @@ local function Border(button)
         end
         border.edges[#border.edges + 1] = edge
     end
+    -- Bottom left: the count is bottom right, the padlock top right and the
+    -- upgrade mark top left.
+    border.picture = border:CreateTexture(nil, "OVERLAY", nil, 2)
+    border.picture:SetSize(17, 17)
+    border.picture:SetPoint("BOTTOMLEFT", 1, 1)
     button.jmBorder = border
     return border
 end
@@ -2173,6 +2184,7 @@ function ns.ApplyTidyBorders()
         if color then
             local border = Border(button)
             for _, edge in ipairs(border.edges) do edge:SetVertexColor(color[1], color[2], color[3], 1) end
+            border.picture:SetTexture(Picture(group))
             border:Show()
             bordered[button] = true
             count = count + 1
@@ -2260,7 +2272,7 @@ function JunkMate_TidyBorder(bag, slot)
     local group = slotGroups[bag .. ":" .. slot]
     local c = group and COLORS[group]
     if not c then return nil end
-    return group, c[1], c[2], c[3], BORDER_NAME[group], BORDER_WHY[group]
+    return group, c[1], c[2], c[3], BORDER_NAME[group], BORDER_WHY[group], Picture(group)
 end
 
 function ns.RefreshTidyBorders()

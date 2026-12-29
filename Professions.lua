@@ -592,6 +592,8 @@ function ns.WhoNeeds(itemID)
     end
     table.sort(list, function(a, b)
         if a.me ~= b.me then return a.me end
+        -- Who can use it now comes before who has a recipe still to learn.
+        if not a.later ~= not b.later then return not a.later end
         return a.name < b.name
     end)
     return list
@@ -638,7 +640,7 @@ function ns.ReadKnowledgeGaps()
     return { unread = unread, stale = stale }
 end
 
--- "your Tailoring uses it", "Shannizz needs it (Tailoring)", or "none of
+-- "your Tailoring uses it", "Sylvie needs it (Tailoring)", or "none of
 -- your characters uses it", for the tooltip and the bank tidy.
 function ns.NeedText(itemID)
     local who = ns.WhoNeeds(itemID)
@@ -683,7 +685,7 @@ function ns.NeedText(itemID)
         return ("%s has recipes still to learn that use it; kept for those"):format(whose), first
     end
     if first.me and first.levelsNow then
-        return ("your %s still levels with it (a recipe that isn't grey yet)"):format(first.profession), first
+        return ("your %s still levels with it (a recipe that isn't gray yet)"):format(first.profession), first
     end
     if first.levelsNow then
         local text = ("%s still levels %s with it"):format(first.name, first.profession)

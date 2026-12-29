@@ -128,7 +128,7 @@ local defaults = {
 function ns.Welcome()
     if not ns.db or ns.db.welcomed then return false end
     ns.db.welcomed = true
-    ns.Print("Sells your grey junk and repairs at vendors, warns when gear wears out or bags fill up, and offers to make room for loot. Selling outgrown food and gear you can't use too is off; type /junkmate to see and change it all.")
+    ns.Print("Sells your gray junk and repairs at vendors, warns when gear wears out or bags fill up, and offers to make room for loot. Selling outgrown food and gear you can't use too is off; type /junkmate to see and change it all.")
     return true
 end
 do
@@ -161,7 +161,7 @@ end
 function JunkMate_SkipNext()
     ns.skipNext = not ns.skipNext
     ns.Print(ns.skipNext and "The next vendor or bank you open is left alone: no selling, repairing or tidying. Press again to cancel."
-        or "Cancelled: JunkMate works at the next vendor or bank as usual.")
+        or "Canceled: JunkMate works at the next vendor or bank as usual.")
 end
 
 -- Used up by the next vendor or bank. It is cleared a moment later, once
@@ -519,11 +519,11 @@ function ns.ShortHelp()
         "/junkmate - open the options (every setting is there)",
         "/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts",
         "/junkmate room - offer the cheapest thing to destroy to free a slot",
-        "/junkmate greys - offer to destroy every grey item at once",
+        "/junkmate grays - offer to destroy every gray item at once",
         "/junkmate vendor - the nearest vendor you've used, with a map pin",
         "/junkmate repairer - the nearest repairer you've used, with a map pin",
         "/junkmate open - open clams and other things that open",
-        "/junkmate sell <item> - always sell it at vendors, grey or not (shift-click the item into chat; again takes it off)",
+        "/junkmate sell <item> - always sell it at vendors, gray or not (shift-click the item into chat; again takes it off)",
     }
     -- Shift can't be held on a controller: those players get the skip command.
     if ns.PadUsed and ns.PadUsed() then
@@ -609,7 +609,7 @@ SlashCmdList.JUNKMATE = function(msg)
         elseif rest == "borders check" then
             ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
             local c = ns.TidyBorderCheck()
-            ns.Print(("Borders: %d item slots on screen, %d understood, %d coloured. The tidy has jobs for %d bank slots%s."):format(
+            ns.Print(("Borders: %d item slots on screen, %d understood, %d colored. The tidy has jobs for %d bank slots%s."):format(
                 c.buttons, c.mapped, c.marked, c.bankMarked, c.bankOpen and "" or " (open the bank to see them)"))
             if c.buttons > 0 and c.mapped < c.buttons then
                 ns.Print("Some slots weren't understood: a screenshot of this line with the bank open helps fix it.")
@@ -622,7 +622,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
         elseif rest == "borders" then
             ns.db.tidyBorders = ns.db.tidyBorders == false
-            ns.Print("Coloured borders on the tidy's items are " .. (ns.db.tidyBorders
+            ns.Print("Colored borders on the tidy's items are " .. (ns.db.tidyBorders
                 and "on: blue to mail an alt, teal for the auction house, red for a vendor, purple to disenchant, green into the bank."
                 or "off."))
             ns.Try("RefreshTidyBorders", ns.RefreshTidyBorders)
@@ -810,7 +810,7 @@ SlashCmdList.JUNKMATE = function(msg)
             return
         end
         ns.Print("/junkmate - open the options")
-        ns.Print("/junkmate junk - sell grey items when a vendor opens, on or off")
+        ns.Print("/junkmate junk - sell gray items when a vendor opens, on or off")
         ns.Print("/junkmate repair - repair when a vendor who can opens, on or off")
         ns.Print("/junkmate report - say in chat what was sold and repaired, on or off")
         ns.Print("/junkmate worn - warn when gear is wearing out, on or off")
@@ -824,7 +824,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate scan - read the open auction house's prices now (the game allows once every 15 minutes)")
         ns.Print("/junkmate button - show or hide the minimap button")
         ns.Print("/junkmate room - offer the cheapest thing to destroy to free a slot, even for loot worth less (room reset puts the window back)")
-        ns.Print("/junkmate greys - offer to destroy every grey item at once")
+        ns.Print("/junkmate grays - offer to destroy every gray item at once")
         ns.Print("/junkmate restack - put partial stacks together")
         ns.Print("/junkmate open - open clams and other things that open (open banner: the click-to-open line on or off; open reset puts it back)")
         ns.Print("/junkmate repairer - the nearest repairer you've used, with a map pin")
@@ -833,14 +833,14 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate unpin - remove the map pin (also a key binding)")
         ns.Print("/junkmate bank - restack the open bank now (partial stacks put together, bag materials topped up)")
         ns.Print("/junkmate banker - open the bank straight away when you talk to a banker, on or off (Shift to talk instead)")
-        ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the coloured item borders on/off; tidy borders check: what the borders can see; tidy upgrades: the green + on upgrades on/off; tidy clear unmarks)")
+        ns.Print("/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts (tidy on/off: the window at the bank; tidy borders: the colored item borders on/off; tidy borders check: what the borders can see; tidy upgrades: the green + on upgrades on/off; tidy clear unmarks)")
         ns.Print("/junkmate tidy icon - the Tidy up to-do icon on the minimap, on or off (tidy todo: keep the list on screen)")
         ns.Print("/junkmate forget <name> - a character you no longer have")
         ns.Print("/junkmate scarce - the Scarce items met so far (never sold)")
         ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
         ns.Print("/junkmate keep - choose items never to sell, mail or destroy (keep list says them, keep clear empties it)")
-        ns.Print("/junkmate sell <item> - always sell an item at vendors, grey or not; again takes it off (sell: the list window; sell list: in chat; sell clear empties it)")
+        ns.Print("/junkmate sell <item> - always sell an item at vendors, gray or not; again takes it off (sell: the list window; sell list: in chat; sell clear empties it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")
         ns.Print("/junkmate skip - leave the next vendor or bank alone, for a controller (also a key binding)")

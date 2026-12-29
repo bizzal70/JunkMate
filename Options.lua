@@ -358,7 +358,7 @@ local function CreateWindow()
         function() ns.db.bankPlan = ns.db.bankPlan == false end)
 
     CreateRow(window, 0, true,
-        function() return "Colour the borders of Tidy up's items" end,
+        function() return "Color the borders of Tidy up's items" end,
         function() return ns.db.tidyBorders ~= false end,
         function()
             ns.db.tidyBorders = ns.db.tidyBorders == false
@@ -478,7 +478,7 @@ local function CreateWindow()
     }
     -- One line each, for the mouse's hover and the controller's cursor.
     local TIPS = {
-        [1] = "Grey items are sold the moment you open a vendor's shop.",
+        [1] = "Gray items are sold the moment you open a vendor's shop.",
         [2] = "Your gear is repaired at vendors who can, after the junk is sold.",
         [3] = "One chat line after each vendor: what was sold, for how much, and what the repairs cost.",
         [4] = "A line on screen and a hammer on the minimap button when a piece of gear is wearing out.",
@@ -514,8 +514,8 @@ local function CreateWindow()
         [31] = "A minimap icon while Tidy up has jobs for you. Hover it for the to-do list.",
         [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
         [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
-        [34] = "Items you pick are sold at every vendor with your greys, even when they aren't grey. Click to see the list or add from your bags.",
-        [35] = "Your bags and bank as icons: press an item and JunkMate never sells, mails or destroys it, greys included. Press again to stop.",
+        [34] = "Items you pick are sold at every vendor with your grays, even when they aren't gray. Click to see the list or add from your bags.",
+        [35] = "Your bags and bank as icons: press an item and JunkMate never sells, mails or destroys it, grays included. Press again to stop.",
     }
     for index, row in ipairs(controls) do row.tip = TIPS[index] end
 

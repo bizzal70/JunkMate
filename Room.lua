@@ -671,8 +671,8 @@ function ns.Survey(fresh, extra)
             -- A crafting material is never sold as junk, grey ones
             -- (Ruined Leather Scraps) included.
             if facts.classID == 7 then return nil, "a crafting material" end
-            item.detail = "it's grey junk"
-            return 1, "a grey item"
+            item.detail = "it's gray junk"
+            return 1, "a gray item"
         end
         if not quality then return end
         if quality >= EPIC then return nil, "epic or better" end
@@ -1262,7 +1262,7 @@ hint:SetWidth(352)
 hint:SetJustifyH("LEFT")
 hint:SetWordWrap(false)
 local PAD_HINT = "{Y} Destroy  {RB} Next  {LB} Keep  {B} Close"
-local PAD_HINT_GREYS = "{Y} Destroy  Up: all greys  {RB} Next  {LB} Keep  {B} Close"
+local PAD_HINT_GREYS = "{Y} Destroy  Up: all grays  {RB} Next  {LB} Keep  {B} Close"
 local MOUSE_HINT = "Click a button. Escape closes."
 local function Waiting() return ns.DPad and ns.DPad.Waiting and ns.DPad.Waiting(window) or false end
 local function IdleHint()
@@ -1407,8 +1407,8 @@ local function Amount(item)
     return (item.count or 1) > 1 and (" x%d"):format(item.count) or ""
 end
 
-local GROUPS = { "grey items", "outgrown foods and drinks", "pieces of gear JunkMate would let go" }
-local LEADS = { "", "with no grey items to offer, ", "with no grey items or outgrown food to offer, " }
+local GROUPS = { "gray items", "outgrown foods and drinks", "pieces of gear JunkMate would let go" }
+local LEADS = { "", "with no gray items to offer, ", "with no gray items or outgrown food to offer, " }
 
 -- Why JunkMate offers this item and not another, and what would go next.
 local function Explain(pick, list, spareReason)
@@ -1497,7 +1497,7 @@ function ns.OfferRoom(loot, always, force, quiet)
     end
     current.greys = #greys >= 2 and greys or nil
     if current.greys then
-        window.greys.label:SetText(("Destroy all %d grey items (worth %s)"):format(#greys, worth > 0 and ns.Money(worth) or "nothing"))
+        window.greys.label:SetText(("Destroy all %d gray items (worth %s)"):format(#greys, worth > 0 and ns.Money(worth) or "nothing"))
         window.greys:Show()
     else
         window.greys:Hide()
@@ -1628,7 +1628,7 @@ local function DestroyGreys()
         ns.OfferRoom(loot, true)
         return
     end
-    ns.Print(("Destroyed %d grey item%s (worth %s) to make room.%s"):format(count, count == 1 and "" or "s",
+    ns.Print(("Destroyed %d gray item%s (worth %s) to make room.%s"):format(count, count == 1 and "" or "s",
         ns.Money(worth), stopped and (" Stopped: " .. stopped .. ".") or ""))
     ns.pendingLoot = loot and loot.slot or nil
     ns.pendingQuest = loot and loot.quest or false
@@ -1909,7 +1909,7 @@ end
 function ns.GreysCommand()
     local _, greys = ns.NextToGo()
     if greys == 0 then
-        ns.Print("No grey items in your bags.")
+        ns.Print("No gray items in your bags.")
         return
     end
     ns.OfferRoom(LootOpen() and ns.LootWanted() or nil, true, true)
@@ -1917,7 +1917,8 @@ end
 
 -- A clickable [text] in chat that runs /junkmate <action>, where the game
 -- lets addons make their own links; otherwise the command to type.
-local linkActions = { room = function() ns.MakeRoomCommand() end, greys = function() ns.GreysCommand() end }
+local linkActions = { room = function() ns.MakeRoomCommand() end, grays = function() ns.GreysCommand() end }
+ns.linkActions = linkActions
 local linksWork = false
 if EventRegistry and EventRegistry.RegisterCallback then
     linksWork = pcall(EventRegistry.RegisterCallback, EventRegistry, "SetItemRef", function(_, link)

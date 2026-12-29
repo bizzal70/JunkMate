@@ -8,7 +8,7 @@ Formerly called VendorMate. It was renamed in 0.3.0 because a Retail addon calle
 
 Every time you open a vendor window, JunkMate:
 
-- **sells the junk** in your bags (the grey items the game's own "Sell All Junk" button would sell), and
+- **sells the junk** in your bags (the gray items the game's own "Sell All Junk" button would sell), and
 - **then repairs your gear**, if the vendor can and you can afford it (the junk money counts, so selling can pay for the repairs),
 
 then tells you in chat what that earned and cost, for example:
@@ -35,7 +35,7 @@ The window opens on the left of the screen, above the chat, so it never covers t
 
 **Several things that won't fit:** once room is made, the window stays up while the loot is picked up, then moves straight on to the next item in the loot window that still won't fit ("After this: 2 more items in the loot window"). When nothing is left that needs room, it closes and says so. Closed it, or walked off? Open the corpse again and the offer comes back for whatever is still there.
 
-- **What it offers, in order:** grey items first, then food and drink you've outgrown, then gear that isn't an upgrade for your class (wrong armour type, or a lower item level than what you wear), cheapest first.
+- **What it offers, in order:** gray items first, then food and drink you've outgrown, then gear that isn't an upgrade for your class (wrong armor type, or a lower item level than what you wear), cheapest first.
 - **What it never offers:** gear in an equipment set, gear with a special effect or resistances (Riding Gloves, a fishing hat, fire-resistance gear), bind-on-equip greens and better (worth more at the auction house), quest items, crafting materials, recipes, profession tools (skinning knife, mining pick, fishing poles, enchanting rods and so on), the hearthstone, soul shards and class reagents, keys, bags, ammo, potions and other consumables, gear that would be an upgrade, anything epic, buff food ("well fed"), and the **best food and drink you carry for your level**. So only the old stacks of apples and bread go, never what you'd actually eat.
 - **Worth it or not:** it only makes room for quest items, crafting materials, anything green or better, upgrades, or loot worth more than what would go. A 1-copper pebble won't cost you anything.
 
@@ -47,11 +47,11 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Tidies the bank.** When you open your bank, JunkMate puts the bank's partial stacks together, then tops up its partial stacks of crafting materials from your bags (15 Linen Cloth in the bank and 7 in your bags: 5 go in to make 20, and 2 stay with you), and says in chat what it did. Only crafting materials move, and only onto stacks already in the bank, so the food, potions, ammo and reagents you carry stay with you and nothing lands in an empty bank slot. Hold **Shift** while opening the bank to skip it.
 
-**Keep what you like.** The Keep page (in the options, or `/junkmate keep`) shows your bags and your bank as icons, the bank as JunkMate last saw it. Press one and JunkMate never sells, mails or destroys it, greys included; press again to stop. A padlock marks what you keep in your bags and the bank. It counts on all your characters. What you sell by hand is up to you.
+**Keep what you like.** The Keep page (in the options, or `/junkmate keep`) shows your bags and your bank as icons, the bank as JunkMate last saw it. Press one and JunkMate never sells, mails or destroys it, grays included; press again to stop. A padlock marks what you keep in your bags and the bank. It counts on all your characters. What you sell by hand is up to you.
 
-**Always sell what you name.** Some things you never want to carry, like a white trade good you don't use or a food you keep looting. Type `/junkmate sell` and shift-click the item into chat (or type its name), and JunkMate sells it at every vendor along with the greys, white or not. Chat names what was sold from your list ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), its tooltip says "JunkMate: always sold at vendors", and it's among the first things offered when loot won't fit. The same command again takes it off. In the options, the **Always sell** row opens the list: each item has a Take off button, and **Add from your bags** lists what you carry to pick from (the controller's D-pad moves between them, B closes). An item is on the always-sell list or the keep list, never both: adding it to one takes it off the other, and chat says so. Never sold: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift (or the skip key binding) skips it, like the rest.
+**Always sell what you name.** Some things you never want to carry, like a white trade good you don't use or a food you keep looting. Type `/junkmate sell` and shift-click the item into chat (or type its name), and JunkMate sells it at every vendor along with the grays, white or not. Chat names what was sold from your list ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), its tooltip says "JunkMate: always sold at vendors", and it's among the first things offered when loot won't fit. The same command again takes it off. In the options, the **Always sell** row opens the list: each item has a Take off button, and **Add from your bags** lists what you carry to pick from (the controller's D-pad moves between them, B closes). An item is on the always-sell list or the keep list, never both: adding it to one takes it off the other, and chat says so. Never sold: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift (or the skip key binding) skips it, like the rest.
 
-**Sells more than junk, if you want.** Tick "Also sell outgrown food, unusable gear" in the options (it starts off) and at a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
+**Sells more than junk, if you want.** Tick "Also sell outgrown food, unusable gear" in the options (it starts off) and at a vendor, after the gray items, JunkMate also sells food and drink you've outgrown and gear your class can't use (at most 12 a visit, so everything can still be bought back). Gear you can wear but isn't an upgrade is never sold.
 
 **Tooltips say what JunkMate does with an item.** Hover anything in your bags to see whether JunkMate leaves it alone and why ("JunkMate won't sell this: in an equipment set"), or where it stands ("JunkMate: sold at vendors; 1st to go if your bags fill").
 
@@ -59,7 +59,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Auction prices on tooltips:** under the vendor price, an "Auction" line with how old the price is on the left and the lowest buyout each (and what your stack would fetch) on the right, so you can tell at a glance whether to vendor, auction, craft with or disenchant something. When one choice clearly pays most, a short green "Best:" line says which (for example "Best: sell to a vendor"). The prices come from the auction house itself: when you open it, JunkMate reads every listing (the game allows that once every 15 minutes) and keeps the lowest price per item for your realm and faction (and for each random ending, like "of the Bear"); your searches there update prices too. Visit the auction house now and then to keep them fresh. **With Auctionator installed, JunkMate stands aside:** it reads nothing at the auction house (Auctionator's Full Scan does that), shows no auction or disenchant lines of its own (Auctionator has them), and uses Auctionator's prices for its "Best:" line.
 
-**Tidy up:** at the bank, a plan beside it shows what should go where, your reagent bag included (nothing in that is ever sold to a vendor): crafting materials your own professions use and recipes to the bank; materials an alt needs into your bags (a mailbox panel then fills the mail to them); and what to sell (auction house, disenchant, vendor) out of the bank into your bags. Nothing moves until you press Tidy now, and any line can be left out. JunkMate learns every character's professions, and which materials each profession uses from its recipes, so tooltips say who needs a material. `/junkmate tidy` shows it any time the bank is open. Its to-do list names the items in each job, and **coloured borders** mark them in your bags and bank: blue to mail an alt, teal for the auction house, red for a vendor, purple to disenchant, green into the bank. Anything JunkMate isn't sure about (a material no recipe it has read uses, or only a guess from what kind of material it is) is kept, and the to-do list says how to settle it ("Open the Alchemy window once on your alchemist"). Every "sell it" decision is checked again before anything is sold or listed: once an alt needs it, or you keep it, it's off.
+**Tidy up:** at the bank, a plan beside it shows what should go where, your reagent bag included (nothing in that is ever sold to a vendor): crafting materials your own professions use and recipes to the bank; materials an alt needs into your bags (a mailbox panel then fills the mail to them); and what to sell (auction house, disenchant, vendor) out of the bank into your bags. Nothing moves until you press Tidy now, and any line can be left out. JunkMate learns every character's professions, and which materials each profession uses from its recipes, so tooltips say who needs a material. `/junkmate tidy` shows it any time the bank is open. Its to-do list names the items in each job, and **colored borders** mark them in your bags and bank: blue to mail an alt, teal for the auction house, red for a vendor, purple to disenchant, green into the bank. Anything JunkMate isn't sure about (a material no recipe it has read uses, or only a guess from what kind of material it is) is kept, and the to-do list says how to settle it ("Open the Alchemy window once on your alchemist"). Every "sell it" decision is checked again before anything is sold or listed: once an alt needs it, or you keep it, it's off.
 
 **Tidy up's to-do list, anywhere:** a note icon on the minimap shows how many things Tidy up has for you to do; hover it for the list, click it to keep the list on screen. JunkMate remembers your bank each time it's open, so the list stays right away from the bank and updates itself as you mail, sell, log in on other characters or open profession windows. `/junkmate tidy icon` switches the icon off or on; `/junkmate forget <name>` removes a character you no longer have.
 
@@ -69,7 +69,7 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Low on ammo:** with a bow, crossbow or gun, once your arrows or bullets drop below 200, an arrow or bullet shows on the minimap button (red and pulsing below 50), a line on screen says how many are left, and a map pin goes on the nearest vendor JunkMate knows who sells your kind (it learns them when you open their shop). Restock and it all goes away. `/junkmate ammo` turns it off; `/junkmate ammo 300` sets the level.
 
-**Disenchant values on tooltips:** green, blue and purple weapons and armour also get a "Disenchant" line: the main material on the left ("mostly Strange Dust"; hold Shift for every material and how many) and roughly what that's worth at the auction house on the right. The "Best:" line weighs a vendor, the auction house (after its 5% cut) and disenchanting, and says "(needs an enchanter)" when your character can't disenchant; soulbound items aren't offered the auction house. The materials follow the classic disenchanting table, so treat the worth as a guide: it averages over the chances, and stays blank until the materials have auction prices.
+**Disenchant values on tooltips:** green, blue and purple weapons and armor also get a "Disenchant" line: the main material on the left ("mostly Strange Dust"; hold Shift for every material and how many) and roughly what that's worth at the auction house on the right. The "Best:" line weighs a vendor, the auction house (after its 5% cut) and disenchanting, and says "(needs an enchanter)" when your character can't disenchant; soulbound items aren't offered the auction house. The materials follow the classic disenchanting table, so treat the worth as a guide: it averages over the chances, and stays blank until the materials have auction prices.
 
 ## Options
 
@@ -91,7 +91,7 @@ Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap but
 | Restack when bags get nearly full | (options window) |
 | Restack the bank when it opens | (options window), or `/junkmate bank` to run it now |
 | Show the Tidy up window at the bank | `/junkmate tidy on` / `off`; `/junkmate tidy` opens it now |
-| Colour the borders of Tidy up's items | `/junkmate tidy borders` (`/junkmate tidy borders check` says what it can see) |
+| Color the borders of Tidy up's items | `/junkmate tidy borders` (`/junkmate tidy borders check` says what it can see) |
 | Bankers open the bank straight away | `/junkmate banker` (set in BagMate when it's installed) |
 | Show the click-to-open line for clams | `/junkmate open banner` |
 | Price what I put up (without AuctionMate) | `/junkmate autoprice` |
@@ -106,7 +106,7 @@ Also: `/junkmate room` (make room now, without loot), `/junkmate restack` (resta
 
 ## Good to know
 
-- Only junk is sold: grey items, plus what you've put on your always-sell list (and outgrown food and unusable gear, if you tick that). Nothing else white or better is ever sold.
+- Only junk is sold: gray items, plus what you've put on your always-sell list (and outgrown food and unusable gear, if you tick that). Nothing else white or better is ever sold.
 - A destroyed item is gone for good. That is why JunkMate never destroys anything without you pressing the button, and says in chat what went.
 - A mistaken sale can be bought back from the vendor's Buyback tab, as usual.
 - Repairs are paid from your own money, never a guild bank.
@@ -176,6 +176,6 @@ To also upload to CurseForge and Wago, two things are needed once:
 
 Before each release: raise `## Version:` in `JunkMate.toc` and add the version to `CHANGELOG.md`.
 
-## Licence
+## License
 
 MIT. See `LICENSE`.

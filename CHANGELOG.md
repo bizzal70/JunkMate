@@ -1,5 +1,13 @@
 # JunkMate
 
+## 0.57.0
+
+- **A picture on each of Tidy up's borders,** so you don't have to tell the colors apart: a chest for the bank, an envelope to mail to an alt, a gavel for the auction house, a coin for a vendor, a sparkle to disenchant. It sits in the item's bottom left corner, and the to-do list shows the same pictures.
+- Items in your reagent bag get their border and picture too.
+- **The mailbox list now agrees with the borders.** Materials another character can only use for recipes they haven't learned yet stay with you; the list used to offer them anyway. If one character can use something now and another only later, it goes to the one who can use it now.
+- American spelling throughout. `/junkmate grays` and `/junkmate greys` both work.
+- New files: needs a full restart of the game (not just /reload).
+
 ## 0.56.1
 
 - **Tidy up now looks in your reagent bag too.** Materials your professions use go from there to the bank, and ones another character needs are on the to-do list.
@@ -8,10 +16,10 @@
 
 ## 0.56.0
 
-- **Keep page (new):** choose what JunkMate never sells, mails or destroys, greys included. Your bags and your bank show as icons, the bank even when you are away from it: press one to keep it, press again to stop. Works with a mouse or a controller.
+- **Keep page (new):** choose what JunkMate never sells, mails or destroys, grays included. Your bags and your bank show as icons, the bank even when you are away from it: press one to keep it, press again to stop. Works with a mouse or a controller.
 - **A padlock on what you keep,** in your bags and the bank, so you can see it at a glance. BagMate 1.6.2 shows it in its bank window too.
 - **Find it** in the options, under At a vendor, or type `/junkmate keep`. It's the same keep list as before, so what you already keep is there, and you can now take one item off without emptying the list. `/junkmate keep list` still says it in chat.
-- **Grey crafting materials in your reagent bag** are left alone when the other greys are sold.
+- **Gray crafting materials in your reagent bag** are left alone when the other grays are sold.
 - Items you keep are no longer put on mails to your other characters by Tidy up.
 - New file: needs a full restart of the game (not just /reload).
 
@@ -50,12 +58,12 @@
 
 ## 0.51.3
 
-- Crafting materials are never sold as junk any more, grey ones like Ruined Leather Scraps included. The vendor sales of unused materials from 0.51.0 are gone too: materials none of your characters uses are still offered for the auction house when it pays more, and otherwise kept. Anything an older version marked to sell is kept.
-- Every grey item is sold at the vendor now, with the game's own sell-all, even when the auction house might pay more. Only crafting materials, quest items and your keep list are held back.
+- Crafting materials are never sold as junk any more, gray ones like Ruined Leather Scraps included. The vendor sales of unused materials from 0.51.0 are gone too: materials none of your characters uses are still offered for the auction house when it pays more, and otherwise kept. Anything an older version marked to sell is kept.
+- Every gray item is sold at the vendor now, with the game's own sell-all, even when the auction house might pay more. Only crafting materials, quest items and your keep list are held back.
 
 ## 0.51.2
 
-- Disenchant prices on tooltips now use Forever's own table (Wowhead Forever): each step comes 5 item levels later than in the original game, so green armour of 16-20 shows 2-3 Strange Dust, not 4-6. Green weapons of 21-30 show Greater Magic Essence, and blue gear below 21 shows what green gear gives.
+- Disenchant prices on tooltips now use Forever's own table (Wowhead Forever): each step comes 5 item levels later than in the original game, so green armor of 16-20 shows 2-3 Strange Dust, not 4-6. Green weapons of 21-30 show Greater Magic Essence, and blue gear below 21 shows what green gear gives.
 
 ## 0.51.1
 
@@ -99,10 +107,10 @@
 
 ## 0.50.0
 
-- **Always sell what you name:** `/junkmate sell` and shift-click an item into chat (or type its name), and it's sold at every vendor with your greys, even when it isn't grey: a white trade good you never use, a food you keep looting. Chat names what went ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), and its tooltip says "JunkMate: always sold at vendors". The same command again takes it off.
+- **Always sell what you name:** `/junkmate sell` and shift-click an item into chat (or type its name), and it's sold at every vendor with your grays, even when it isn't gray: a white trade good you never use, a food you keep looting. Chat names what went ("Sold from your always-sell list: Linen Cloth x20 (2s 60c)"), and its tooltip says "JunkMate: always sold at vendors". The same command again takes it off.
 - **The list is in the options:** the new Always sell row opens it. Each item has a Take off button, and Add from your bags lists what you carry to pick from. On a controller the D-pad moves between them and B goes back to the options.
 - An item is on the always-sell list or the keep list, never both: adding it to one takes it off the other, and chat says so.
-- Never sold from the list: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift, or the skip key binding, skips it like the rest. When loot won't fit, always-sell items are offered right after the greys.
+- Never sold from the list: items a vendor won't buy (chat says so once), anything a quest still needs, and Scarce items. Holding Shift, or the skip key binding, skips it like the rest. When loot won't fit, always-sell items are offered right after the grays.
 - **Several things on a corpse that won't fit:** once you make room, the offer stays on screen while the loot is picked up, then moves straight on to the next item that still won't fit ("After this: 2 more items in the loot window"). When nothing is left, it closes with a line in chat. Before, it closed after the first and often didn't come back.
 - **Loot the same corpse again and the offer comes back:** opening a loot window with full bags now offers to make room straight away, without having to try looting first, and a closed offer reappears for whatever is still there. "Not this one" now holds for that loot window only.
 - Loot that stacks onto a stack you already carry no longer gets an offer: it fits.
@@ -135,7 +143,7 @@
 
 ## 0.47.6
 
-- BagMate 1.3.0 can now ask what each tidy border means, for its colour key and item tooltips.
+- BagMate 1.3.0 can now ask what each tidy border means, for its color key and item tooltips.
 
 ## 0.47.5
 
@@ -159,7 +167,7 @@
 
 ## 0.47.1
 
-- **The controller's Y:** a greyed-out button no longer takes the Y (pressing it did nothing, and the game took the press for its own), and the game's yellow pointer is put away if it stays on screen after a window closes (it held the stick and D-pad until the screen was tapped).
+- **The controller's Y:** a grayed-out button no longer takes the Y (pressing it did nothing, and the game took the press for its own), and the game's yellow pointer is put away if it stays on screen after a window closes (it held the stick and D-pad until the screen was tapped).
 
 ## 0.47.0
 
@@ -206,7 +214,7 @@
 
 ## 0.44.2
 
-- **Pyrite and other scarce materials really are kept now:** a profession window opened before 0.43 (when JunkMate started noting recipes not learned yet) now counts every recipe of it that uses a material, so that material is kept for that character ("Shannbizz's Tailoring has recipes that use it") instead of offered for sale. There's no need to open the window again.
+- **Pyrite and other scarce materials really are kept now:** a profession window opened before 0.43 (when JunkMate started noting recipes not learned yet) now counts every recipe of it that uses a material, so that material is kept for that character ("Selma's Tailoring has recipes that use it") instead of offered for sale. There's no need to open the window again.
 - **Old "sell it" marks on uncommon or better materials are dropped:** a mark made by an earlier version no longer sells a green-or-better material at a vendor.
 
 ## 0.44.1
@@ -222,7 +230,7 @@
 
 Scarce materials stay with you.
 
-- **Kept for recipes you'll learn later:** when a character opens a profession window, JunkMate now also notes the recipes they haven't learned yet. Their materials are kept for that character ("Shannbizz's Tailoring has recipes still to learn that use it"), not sold. Before, only recipes already learned counted, so a material for later recipes looked unused.
+- **Kept for recipes you'll learn later:** when a character opens a profession window, JunkMate now also notes the recipes they haven't learned yet. Their materials are kept for that character ("Selma's Tailoring has recipes still to learn that use it"), not sold. Before, only recipes already learned counted, so a material for later recipes looked unused.
 - **Never sold on a guess:** a crafting material no recipe JunkMate has read uses (like Forever's own Pyrite) is kept, quietly, in case a profession you take up later uses it. It isn't sold, marked or put on the to-do list. Sell it yourself whenever you like.
 - **Uncommon or better materials never go to a vendor:** when nobody uses a green-or-better material, Tidy up suggests the auction house if it fetches more there, and otherwise leaves it alone.
 
@@ -249,31 +257,31 @@ A check-up of how the newer features fit together.
 - **"Sell it" is checked again every time:** an item Tidy up once marked to sell is sold (or offered to destroy) only while it still holds. Once an alt with that profession logs in, or JunkMate isn't sure any more, the mark goes by itself. The auction house and vendor "to sell here" panels list only what Tidy up says now, so an item you've since kept, or an alt now needs, is no longer offered.
 - **The bank no longer undoes the tidy:** opening the bank used to top bank stacks up with materials Tidy up had just taken out to sell at the auction house. They now stay in your bags.
 - **Guesses stay guesses:** a material matched to a profession only by what kind of material it is (not by a recipe JunkMate has read) is kept, and its tooltip says it's a guess. It is no longer mailed or banked on a guess. Only profession windows JunkMate has read itself count as known: AltGlance remembers only a character's learned recipes, so it can't show that nothing else uses a material.
-- **Coloured borders in the bank:** the bank window's own slots and a tabbed bank's slots are found however the window is built. `/junkmate tidy borders check` says how many slots it sees and colours, for a bug report if the bank still shows none.
+- **Colored borders in the bank:** the bank window's own slots and a tabbed bank's slots are found however the window is built. `/junkmate tidy borders check` says how many slots it sees and colors, for a bug report if the bank still shows none.
 - **One count on the Tidy up window:** "Press Tidy now: 3 moves and 2 to mark for selling", the same at the bottom, and the button is lit whenever pressing it does something.
 - **Fits a handheld:** the Tidy up window shows as many plan rows as the screen has room for (scroll for the rest), and a long to-do list ends with "+2 more once these are done" instead of dropping lines.
 - **Mail only to your own side:** a character whose faction isn't known isn't offered mail (the same rule as AltGlance). Two alts with the same first name get separate mail.
 - **Works with AltGlance and AuctionMate:** a character removed with `/alts forget` is forgotten by JunkMate too; AltGlance's newer profession levels are used when it saw a character more recently; switching AuctionMate off hands pricing back to JunkMate; the "to sell here" panel moves when AuctionMate's window opens, closes or is dragged.
-- **Settings for everything:** coloured borders, bankers opening the bank straight away, the click-to-open line and auction pricing have rows in the options window (in a new "Auction house" heading) and commands (`/junkmate autoprice` is new).
+- **Settings for everything:** colored borders, bankers opening the bank straight away, the click-to-open line and auction pricing have rows in the options window (in a new "Auction house" heading) and commands (`/junkmate autoprice` is new).
 - **Plain words:** "bank tidy" is now **Tidy up** everywhere, so it isn't confused with restacking the bank (`/junkmate bank`); "AH" is spelled out; the vendor panel says Sell sells every stack of that item; a mistyped command gets a one-line hint instead of the whole list.
 - **Lighter:** the borders redraw only when something changed, and JunkMate works out what it doesn't know once per plan, not once per item. A profession window that opens empty is no longer saved as "read".
 
 ## 0.39.0
 
-- **Learns levelling from your own game:** when a character opens a profession window, JunkMate notes which of their known recipes aren't grey yet; the materials of those count as "still levels with it" for that character, ahead of JunkMate's built-in levelling guide. The tooltip says "Shannizz still levels Alchemy with it".
+- **Learns leveling from your own game:** when a character opens a profession window, JunkMate notes which of their known recipes aren't gray yet; the materials of those count as "still levels with it" for that character, ahead of JunkMate's built-in leveling guide. The tooltip says "Sylvie still levels Alchemy with it".
 - **Never sells what it isn't sure about:** a material JunkMate knows nothing about (no recipe seen, not in its guide, like some Forever-only items) is kept while a crafter's profession window hasn't been read, and the to-do list names it: "Kept for now: Pyrite, Shiny Seashell...".
-- **The to-do list says who to fix it on:** "Open the Alchemy window once on Shannizz", and "Log in once on Bizzy and Tank, so JunkMate sees their professions (it now counts Mining)". Ore is kept until it knows who mines.
+- **The to-do list says who to fix it on:** "Open the Alchemy window once on Sylvie", and "Log in once on Betty and Tank, so JunkMate sees their professions (it now counts Mining)". Ore is kept until it knows who mines.
 - Characters recorded before Mining counted take it from AltGlance when it has seen them, so there's nothing to do for those.
 
 ## 0.38.0
 
-- **Your alts' levelling comes before the auction house:** the tidy now knows which materials each profession needs while levelling (cloth for tailoring and first aid, leather and hides, ore for mining's smelting, bars, stone and gems for blacksmithing and engineering, herbs for alchemy, enchanting dusts, essences and shards), and up to what skill. If one of your characters on this realm and side is still below that skill, the material is kept for them (to mail, or to bank for yourself) instead of being suggested for the auction house or a vendor, even before they know a recipe that uses it. The tooltip says so: "Shannizz needs it to level Mining (skill 80, useful until 115)". Once their skill is past it, it's free to sell.
+- **Your alts' leveling comes before the auction house:** the tidy now knows which materials each profession needs while leveling (cloth for tailoring and first aid, leather and hides, ore for mining's smelting, bars, stone and gems for blacksmithing and engineering, herbs for alchemy, enchanting dusts, essences and shards), and up to what skill. If one of your characters on this realm and side is still below that skill, the material is kept for them (to mail, or to bank for yourself) instead of being suggested for the auction house or a vendor, even before they know a recipe that uses it. The tooltip says so: "Sylvie needs it to level Mining (skill 80, useful until 115)". Once their skill is past it, it's free to sell.
 - Mining now counts as a profession that uses ore (smelting), so miners get their ore.
 
 ## 0.37.0
 
 - **The bank tidy's to-do list says exactly what:** each item names the items ("Sell 4 at the auction house (about 22s 90c): Silk Cloth x8, Iron Ore x5 and 2 more"), says if any are still in the bank, and where to do it.
-- **Coloured borders on those items**, in your bags anywhere and in the bank: **blue** to mail to an alt, **gold** for the auction house, **red** for a vendor, **purple** to disenchant, **green** into the bank. Each to-do has a square of its colour, so they match at a glance. `/junkmate tidy borders` switches them off or on.
+- **Colored borders on those items**, in your bags anywhere and in the bank: **blue** to mail to an alt, **gold** for the auction house, **red** for a vendor, **purple** to disenchant, **green** into the bank. Each to-do has a square of its color, so they match at a glance. `/junkmate tidy borders` switches them off or on.
 
 ## 0.36.0
 
@@ -292,7 +300,7 @@ A check-up of how the newer features fit together.
 ## 0.33.2
 
 - **The mailbox and auction house panels always fit on screen:** they sit under AltGlance's "Send materials" panel or AuctionMate's window when there's room, and beside it on smaller screens and handhelds (and never past the screen's edge), so the Send and Sell buttons can always be reached.
-- **No more overlapping text in the "for your alts" panel:** each alt is one line ("Bizzall  Alchemy, 3"; hover for the full name and what it's for), and the rows start under the hint however many lines it takes.
+- **No more overlapping text in the "for your alts" panel:** each alt is one line ("Bertil  Alchemy, 3"; hover for the full name and what it's for), and the rows start under the hint however many lines it takes.
 
 ## 0.33.1
 
@@ -304,7 +312,7 @@ A check-up of how the newer features fit together.
 
 ## 0.32.1
 
-- **Safer mail panel:** its Send buttons are greyed out until you're on the Send Mail tab (and during combat), with a line saying what to do, so a press can never land where the game would block it. JunkMate never types into the game's mail window.
+- **Safer mail panel:** its Send buttons are grayed out until you're on the Send Mail tab (and during combat), with a line saying what to do, so a press can never land where the game would block it. JunkMate never types into the game's mail window.
 - The panel's title and hint no longer overlap, and it's as wide as AltGlance's "Send materials" panel when it sits under it.
 
 ## 0.32.0
@@ -339,11 +347,11 @@ A check-up of how the newer features fit together.
 
 ## 0.30.0
 
-- **The bank tidy, easier to read:** the top is now a card of labelled rows instead of a paragraph.
+- **The bank tidy, easier to read:** the top is now a card of labeled rows instead of a paragraph.
   - **Space:** bank and bags at a glance (orange when tight).
-  - **Crafters:** one line per crafter on this realm ("Shannbizz (you): Enchanting, Tailoring"), Cooking and First Aid as a count; hover for everyone with their levels.
+  - **Crafters:** one line per crafter on this realm ("Selma (you): Enchanting, Tailoring"), Cooking and First Aid as a count; hover for everyone with their levels.
   - **In your bank:** what's in it, in plain words ("18 Cooking materials, 16 Tailoring materials, 3 recipes, 7 for your alts, 2 to sell, 6 other items"): materials are counted by which of your professions uses them.
-  - **To do:** a short numbered list of what to do next ("1. Press Tidy now: 6 moves", "2. Mail Bizzaal 7 materials at a mailbox", "3. Open the auction house once: 12 stacks of unused materials need a price"), warnings in orange.
+  - **To do:** a short numbered list of what to do next ("1. Press Tidy now: 6 moves", "2. Mail Berta 7 materials at a mailbox", "3. Open the auction house once: 12 stacks of unused materials need a price"), warnings in orange.
 
 ## 0.29.6
 
@@ -351,7 +359,7 @@ A check-up of how the newer features fit together.
 
 ## 0.29.5
 
-- **Your characters, at a glance:** instead of every character and every profession in one long line, the bank tidy says how many characters you have here and who crafts what ("Crafters: Bizzaal (Blacksmithing), Shannbizz (you: Enchanting, Tailoring)"), with Cooking and First Aid as a count ("Cooking all, First Aid 9 of 10"). Hover it for everyone, with their profession levels.
+- **Your characters, at a glance:** instead of every character and every profession in one long line, the bank tidy says how many characters you have here and who crafts what ("Crafters: Berta (Blacksmithing), Selma (you: Enchanting, Tailoring)"), with Cooking and First Aid as a count ("Cooking all, First Aid 9 of 10"). Hover it for everyone, with their profession levels.
 - Shorter "For your alts" line, and the panel's text is never cut off.
 
 ## 0.29.4
@@ -404,26 +412,26 @@ A check-up of how the newer features fit together.
 - **Bank tidy:** when the bank opens, JunkMate looks through your bags and bank together and shows a plan beside the bank. Nothing moves until you press **Tidy now**; click any line to leave it out, hover it for why.
   - **To the bank:** crafting materials your own professions use, and recipes.
   - **Out to your bags, for your alts:** materials one of your characters on this realm (same faction) needs for their profession. At a mailbox, a small JunkMate panel lists each alt and a **Fill mail** button addresses the mail, adds a subject and attaches their materials; you press Send.
-  - **Out to your bags, to sell:** what clearly fetches more at the auction house, what to disenchant (enchanters), grey junk, and materials none of your characters uses when the auction house pays no more than a vendor. JunkMate sells those at the next vendor (even with "also sell" off: you chose it in the plan), up to 12 a visit so the Buyback tab can undo it.
+  - **Out to your bags, to sell:** what clearly fetches more at the auction house, what to disenchant (enchanters), gray junk, and materials none of your characters uses when the auction house pays no more than a vendor. JunkMate sells those at the next vendor (even with "also sell" off: you chose it in the plan), up to 12 a visit so the Buyback tab can undo it.
   - Materials with no auction price yet, and anything JunkMate isn't sure about, stay where they are.
-- **JunkMate knows your characters' professions:** each character's are remembered when they log in, and the materials each profession uses are learned from its recipes the first time any character opens that profession's window (until then, the kind of material stands in: cloth for tailors, herbs for alchemists...). Tooltips say who uses a material: "a crafting material; Shannizz needs it (Alchemy)".
+- **JunkMate knows your characters' professions:** each character's are remembered when they log in, and the materials each profession uses are learned from its recipes the first time any character opens that profession's window (until then, the kind of material stands in: cloth for tailors, herbs for alchemists...). Tooltips say who uses a material: "a crafting material; Sylvie needs it (Alchemy)".
 - `/junkmate tidy` shows the plan (`tidy off`/`tidy on`; `tidy clear` unmarks everything marked to sell). A tick in the options too. Hold Shift while opening the bank to skip it.
 
 ## 0.26.0
 
 The tooltip's statements now always make sense together, and each one shows its evidence.
 
-- **Nothing worth clearly more elsewhere is sold or offered.** Gear JunkMate would sell or offer to destroy, and grey items, are kept when the auction house (after its 5% cut) or, for an enchanter, disenchanting clearly pays more than a vendor: "won't sell this: worth more at the auction house (about 4s 75c; a vendor pays 10c)". Before, the tooltip could say "Best: sell at the auction house" while JunkMate vendored the item.
+- **Nothing worth clearly more elsewhere is sold or offered.** Gear JunkMate would sell or offer to destroy, and gray items, are kept when the auction house (after its 5% cut) or, for an enchanter, disenchanting clearly pays more than a vendor: "won't sell this: worth more at the auction house (about 4s 75c; a vendor pays 10c)". Before, the tooltip could say "Best: sell at the auction house" while JunkMate vendored the item.
 - **One rule for "clearly more"**, used by both the Best line and what JunkMate sells: a quarter as much again, and at least 50 copper more. Small differences on rough prices aren't called.
 - **The Best line shows the worth** on the right ("Best: sell at the auction house ... about 17s 90c").
 - **Bind-on-equip reasons say what's known:** the auction price and what a vendor pays; or that a vendor pays more right now (JunkMate still never sells these); or only "it may fetch more" when there's no price.
 - **"An upgrade for you" says against what:** "(item level 12; you wear 8 there)" or "(nothing worn there)".
 - **Old prices aren't acted on:** auction prices over 30 days old still show (with their age) but don't decide anything.
-- **Fixed: greys on your keep list were sold anyway.** The game's "sell all junk" sells every grey; when a grey is kept (keep list, or worth more elsewhere), JunkMate now sells the others one by one and leaves it.
+- **Fixed: grays on your keep list were sold anyway.** The game's "sell all junk" sells every gray; when a gray is kept (keep list, or worth more elsewhere), JunkMate now sells the others one by one and leaves it.
 
 ## 0.25.3
 
-- **Fixed: plain armor counted as "a special effect".** The game reports armor as resistance 0, which JunkMate took for a real resistance, so almost any armor was kept and labelled "it has a special effect". Only gear with a Use:, Equip: or Chance on hit: line, or a real fire, frost, nature, shadow or arcane resistance, is kept for that now (and the tooltip says which).
+- **Fixed: plain armor counted as "a special effect".** The game reports armor as resistance 0, which JunkMate took for a real resistance, so almost any armor was kept and labeled "it has a special effect". Only gear with a Use:, Equip: or Chance on hit: line, or a real fire, frost, nature, shadow or arcane resistance, is kept for that now (and the tooltip says which).
 - The tooltip line for items JunkMate leaves alone now reads "JunkMate won't sell this: ..." instead of "JunkMate keeps this: ...", which was unclear.
 
 ## 0.25.2
@@ -465,7 +473,7 @@ The tooltip's statements now always make sense together, and each one shows its 
 
 ## 0.23.1
 
-- **For new installs:** selling outgrown food and gear you can't use starts off (grey junk only), as it would surprise someone who didn't ask for it; it's one tick in the options. A one-time welcome line says what JunkMate does and where to change it. Nothing changes for anyone who already had JunkMate.
+- **For new installs:** selling outgrown food and gear you can't use starts off (gray junk only), as it would surprise someone who didn't ask for it; it's one tick in the options. A one-time welcome line says what JunkMate does and where to change it. Nothing changes for anyone who already had JunkMate.
 
 ## 0.23.0
 
@@ -478,7 +486,7 @@ The tooltip's statements now always make sense together, and each one shows its 
 
 ## 0.22.0
 
-- **New: disenchant values on gear tooltips.** Green, blue and purple weapons and armour show what they disenchant into and roughly what that's worth at the auction house ("Disenchant: about 6s 80c (Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard)"). The materials follow the classic disenchanting table by quality and item level; the worth averages over the chances, using JunkMate's auction prices for the materials. Until the materials have auction prices, the line names them without a worth.
+- **New: disenchant values on gear tooltips.** Green, blue and purple weapons and armor show what they disenchant into and roughly what that's worth at the auction house ("Disenchant: about 6s 80c (Strange Dust 4-6, sometimes Lesser Astral Essence or Small Glimmering Shard)"). The materials follow the classic disenchanting table by quality and item level; the worth averages over the chances, using JunkMate's auction prices for the materials. Until the materials have auction prices, the line names them without a worth.
 - **New: "Worth most" on tooltips:** when a vendor, the auction house (after its 5% cut) or disenchanting clearly pays the most for an item, a line says which. Soulbound items aren't offered the auction house. It replaces 0.21.0's "a vendor pays more" line.
 - New setting under Tooltips, and `/junkmate disenchant` to turn the line off or on.
 
@@ -491,13 +499,13 @@ The tooltip's statements now always make sense together, and each one shows its 
 
 ## 0.20.1
 
-- **Fixed: the vendor map pin wasn't cleared after selling your junk.** The game stores a pin's position slightly rounded, so JunkMate didn't recognise the pin as its own any more and left it alone (as it does with pins you place yourself). It now remembers where the game actually put it. A pin left over from before can be removed with `/junkmate unpin`.
+- **Fixed: the vendor map pin wasn't cleared after selling your junk.** The game stores a pin's position slightly rounded, so JunkMate didn't recognize the pin as its own any more and left it alone (as it does with pins you place yourself). It now remembers where the game actually put it. A pin left over from before can be removed with `/junkmate unpin`.
 
 ## 0.20.0
 
-- **Destroy all greys in one press:** when you have two or more grey items, the make-room window adds a button for all of them at once (*"Destroy all 4 grey items (worth 23c)"*; D-pad up on a controller), so one press frees several slots instead of one window per item.
-- **Help before the bags are full:** the "Only 2 bag slots left" line now says what would go next (*"Next to go: Broken Fang (5c)"*) and offers to destroy every grey item now.
-- **Make room anyway:** when the loot is worth less than anything JunkMate would destroy, the chat line now offers to make room anyway. `/junkmate room` always does, and `/junkmate greys` offers every grey item.
+- **Destroy all grays in one press:** when you have two or more gray items, the make-room window adds a button for all of them at once (*"Destroy all 4 gray items (worth 23c)"*; D-pad up on a controller), so one press frees several slots instead of one window per item.
+- **Help before the bags are full:** the "Only 2 bag slots left" line now says what would go next (*"Next to go: Broken Fang (5c)"*) and offers to destroy every gray item now.
+- **Make room anyway:** when the loot is worth less than anything JunkMate would destroy, the chat line now offers to make room anyway. `/junkmate room` always does, and `/junkmate grays` offers every gray item.
 - Those offers are clickable links where the game allows addon links; otherwise the line names the command to type.
 
 ## 0.19.0
@@ -562,7 +570,7 @@ The make-room window, from the user-experience review:
 
 Finding a vendor whenever you have junk to sell, the way 0.13.0 finds a repairer:
 
-- **A line on screen** while you carry anything JunkMate would sell (grey items, plus outgrown food and gear you can't use if that's switched on) says what it's worth and names the nearest vendor you've used, with the distance kept up to date: *"Junk to sell: 6 items (1s 20c)  Nearest vendor: Mike Miller, 120 yd"*. Click it for a map pin and the arrow; drag it to move it. It goes away at a vendor, and once there's nothing left to sell.
+- **A line on screen** while you carry anything JunkMate would sell (gray items, plus outgrown food and gear you can't use if that's switched on) says what it's worth and names the nearest vendor you've used, with the distance kept up to date: *"Junk to sell: 6 items (1s 20c)  Nearest vendor: Mike Miller, 120 yd"*. Click it for a map pin and the arrow; drag it to move it. It goes away at a vendor, and once there's nothing left to sell.
 - **Known vendors say so:** their tooltip says *"JunkMate: buys your junk (6 items, 1s 20c)"*, and targeting one says so in chat (once a minute at most).
 - JunkMate now remembers every vendor whose shop you open, not just repairers. `/junkmate vendor` names the nearest one and pins it. Switch it all off in the options ("Point to a vendor when you have junk").
 
@@ -577,9 +585,9 @@ Finding a repairer while your gear is worn:
 
 ## 0.12.0
 
-- **The make-room window says why it picked that item,** and what would go next. JunkMate offers grey items first, then food and drink you have outgrown, then gear that is no upgrade, cheapest first; now it says so for the item on offer:
-  - *"Why this one: it's grey junk; the cheapest of 4 grey items."*
-  - *"Why this one: with no grey items to offer, it's food you've outgrown (level 5; you also carry level 15)."*
+- **The make-room window says why it picked that item,** and what would go next. JunkMate offers gray items first, then food and drink you have outgrown, then gear that is no upgrade, cheapest first; now it says so for the item on offer:
+  - *"Why this one: it's gray junk; the cheapest of 4 gray items."*
+  - *"Why this one: with no gray items to offer, it's food you've outgrown (level 5; you also carry level 15)."*
   - *"...it's no upgrade (item level 5; what you wear there is 12)"* or *"...your class can't use mail."*
   - *"Next in line: Torn Pelt (worth 50c)."*
 
@@ -614,11 +622,11 @@ Finding a repairer while your gear is worn:
 
 ## 0.9.1
 
-- **Several items that won't fit:** after JunkMate makes room for one item and loots it, it now looks at what's still on the corpse and offers again for the next item, instead of stopping after the first. If what's left isn't worth destroying anything for (a grey worth less than the cheapest thing JunkMate would throw away), chat says so once.
+- **Several items that won't fit:** after JunkMate makes room for one item and loots it, it now looks at what's still on the corpse and offers again for the next item, instead of stopping after the first. If what's left isn't worth destroying anything for (a gray worth less than the cheapest thing JunkMate would throw away), chat says so once.
 
 ## 0.9.0
 
-- **Sells more than junk:** at a vendor, after the grey items, JunkMate also sells food and drink you've outgrown and gear your class can't use, so you need to make room far less often. At most 12 a visit, so everything sold can still be bought back from the vendor's Buyback tab. Gear you can wear but isn't an upgrade is never sold, only offered when your bags are full. Switch it off in the options.
+- **Sells more than junk:** at a vendor, after the gray items, JunkMate also sells food and drink you've outgrown and gear your class can't use, so you need to make room far less often. At most 12 a visit, so everything sold can still be bought back from the vendor's Buyback tab. Gear you can wear but isn't an upgrade is never sold, only offered when your bags are full. Switch it off in the options.
 - **Keeps more of your gear safe:** never offered or sold now:
   - gear in an equipment set;
   - gear with a special effect ("Use:", "Equip:" or "Chance on hit:", such as Riding Gloves or a Carrot on a Stick);
@@ -657,7 +665,7 @@ Fixes from a code review:
 
 ## 0.7.0
 
-- **Make room for loot.** When something won't fit in your bags, JunkMate first restacks them (that loses nothing). If that doesn't free a slot, a small window offers to destroy the cheapest thing you don't need, so the loot fits: grey items first, then food and drink you've outgrown, then gear that isn't an upgrade. **Nothing is destroyed until you press Destroy** (A on a controller). After that, the loot is picked up for you.
+- **Make room for loot.** When something won't fit in your bags, JunkMate first restacks them (that loses nothing). If that doesn't free a slot, a small window offers to destroy the cheapest thing you don't need, so the loot fits: gray items first, then food and drink you've outgrown, then gear that isn't an upgrade. **Nothing is destroyed until you press Destroy** (A on a controller). After that, the loot is picked up for you.
 - **Never offered:** quest items, crafting materials, recipes, profession tools (skinning knife, mining pick, fishing poles, enchanting rods...), the hearthstone, soul shards and class reagents, keys, bags, ammo, potions and other consumables, gear that would be an upgrade for your class, anything epic, buff food, and the best food and drink you carry for your level.
 - It only offers to make room for loot that's worth it: quest items, crafting materials, green or better, upgrades, or anything worth more than what would go.
 - **Not this one** (X) offers the next item; **Keep always** (Y) means JunkMate never offers that item again (`/junkmate keep` lists them, `/junkmate keep clear` empties the list).
