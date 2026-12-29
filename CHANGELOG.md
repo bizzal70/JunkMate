@@ -1,5 +1,10 @@
 # JunkMate
 
+## 0.55.1
+
+- **Deleted characters go by themselves.** The game is asked who is on your account, so nothing is kept for somebody you deleted, and Tidy up doesn't ask you to log in on them. It works without AltGlance. What was saved about them, their bank included, is erased. `/junkmate forget` still works too.
+- New file: needs a full restart of the game (not just /reload).
+
 ## 0.55.0
 
 - **A window that opens by itself no longer grabs your controller.** The "Make room?" window, the Tidy up plan at the bank and the "to sell here" list at a vendor now leave your buttons alone until you've let go of them for a moment. A press meant for something else can't destroy or sell anything. The "Make room?" window says so while it waits.

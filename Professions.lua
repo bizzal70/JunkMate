@@ -181,7 +181,7 @@ function ns.RecordCharacter()
     local record = db.chars[key] or {}
     record.name, record.realm, record.server = name, realm or record.realm, server or record.server
     -- Forever characters have a first and a last name, and first names
-    -- aren't unique: mail goes to the full name ("Shannizz Wolfbane"), read
+    -- aren't unique: mail goes to the full name ("First Last"), read
     -- the way AltGlance does.
     local full
     if GetUnitName then
@@ -212,6 +212,8 @@ function ns.RecordCharacter()
     -- 2: Mining counts (smelting). Older records are missing it.
     record.profVersion = 2
     record.seen = time()
+    -- Being played, so not deleted: never taken off by itself again.
+    if type(db.absent) == "table" and db.absent[key] then db.absent[key], record.keep = nil, true end
     db.chars[key] = record
 end
 
@@ -376,9 +378,17 @@ function ns.AllCharacters()
         local server = ServerOf(altKey)
         if server then altServers[server] = true end
     end
+    -- Taken off by ns.CheckAccount: the game doesn't know them any more.
+    local absent = db and type(db.absent) == "table" and db.absent or {}
+    local function Absent(key)
+        local when = Number(absent[key])
+        local own, other = db.chars and db.chars[key] or {}, type(altChars[key]) == "table" and altChars[key] or {}
+        return when ~= nil and math.max(Number(own.seen) or 0, Number(other.seen) or 0) <= when
+    end
     local function Gone(key, record)
         local when = Number(ownForgotten[key])
         if when and (Number(record.seen) or 0) <= when then return true end
+        if Absent(key) then return true end
         local server = ServerOf(key)
         return alt ~= nil and (record.profVersion or 0) < 2 and altChars[key] == nil and server ~= nil and altServers[server] == true
     end
@@ -424,7 +434,7 @@ function ns.AllCharacters()
         local server = ServerOf(altKey)
         local key = server and altKey or (realm and name and (realm .. "-" .. name))
         local mine = Number(ownForgotten[altKey])
-        if key and name and not seen[key] and not forgotten[altKey] and not (mine and (Number(record.seen) or 0) <= mine) then
+        if key and name and not seen[key] and not forgotten[altKey] and not Absent(altKey) and not (mine and (Number(record.seen) or 0) <= mine) then
             seen[key] = true
             local professions = AltProfessions(record)
             list[#list + 1] = { key = key, name = name, fullName = Text(record.fullName), realm = realm, server = server,
@@ -432,6 +442,41 @@ function ns.AllCharacters()
         end
     end
     return list
+end
+
+-- Compares your characters on this realm and faction with the ones the game
+-- says are on the account (Roster.lua): deleted ones are left out everywhere,
+-- and ones it knows again come back. True when something changed.
+function ns.CheckAccount()
+    local db, me = ns.db, ns.MyCharacter()
+    if not (db and me and ns.SweepAccount) then return false end
+    db.absent = type(db.absent) == "table" and db.absent or {}
+    db.known = type(db.known) == "table" and db.known or {}
+    local alts = AltGlanceData() and type(AltGlanceDB.chars) == "table" and AltGlanceDB.chars or {}
+    local people = {}
+    local function Add(key, record, aside)
+        if key == me or not key:find("^Player%-") or not ns.OnMySide(record) then return end
+        local own, other = type(db.chars) == "table" and db.chars[key] or {}, type(alts[key]) == "table" and alts[key] or {}
+        local full = Text(record.fullName) or Text(other.fullName)
+        people[#people + 1] = { key = key, fullName = full or record.name, short = full == nil, keep = own.keep or other.keep, aside = aside,
+            seen = math.max(Number(own.seen) or 0, Number(other.seen) or 0) }
+    end
+    for _, record in ipairs(ns.AllCharacters()) do Add(record.key, record) end
+    for key in pairs(db.absent) do
+        local record = type(db.chars) == "table" and db.chars[key]
+        if type(record) == "table" and record.name then
+            Add(key, { key = key, name = record.name, fullName = record.fullName, realm = record.realm, server = record.server, faction = record.faction }, true)
+        end
+    end
+    local own = type(db.chars) == "table" and db.chars[me] or {}
+    local changed
+    changed, db.accountCheck = ns.SweepAccount(own.fullName, people, db.absent, db.known)
+    if #ns.EraseGone(db, { "chars", "bankSnapshots", "ammoUsers" }) > 0 then changed = true end
+    if changed and ns.TidyTodoChanged then ns.TidyTodoChanged(0.1) end
+    return changed
+end
+function ns.CheckAccountSoon()
+    if ns.AskAccount then ns.AskAccount(function() ns.Try("CheckAccount", ns.CheckAccount) end) end
 end
 
 -- The materials in AltGlance's recorded recipes: itemID -> { profession = true }.
@@ -707,8 +752,11 @@ events:SetScript("OnEvent", function(_, event)
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         C_Timer.After(0.5, function() ns.Try("LearnReagents", ns.LearnReagents) end)
     end
+    if event == "BANKFRAME_OPENED" then ns.CheckAccountSoon() return end
     ns.Try("RecordCharacter", ns.RecordCharacter)
+    -- The names on the account come a little after login.
+    if event == "PLAYER_LOGIN" then C_Timer.After(10, ns.CheckAccountSoon) end
 end)
-for _, event in ipairs({ "PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_LOGIN", "BANKFRAME_OPENED", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE" }) do
     pcall(events.RegisterEvent, events, event)
 end

@@ -3105,6 +3105,61 @@ do
     for _, record in ipairs(ns.AllCharacters()) do if record.name == "Deleted" then deletedSeen = true end end
     check(not deletedSeen, "a character AltGlance removed earlier isn't asked about any more")
     ns.db.chars["Player-6928-0009"], AltGlanceDB = nil, nil
+    -- Deleted characters go by themselves, with none of the other addons there:
+    -- the game's own names for the account.
+    do
+        local savedChars, savedGlance, realTime = ns.db.chars, AltGlanceDB, GetTime
+        local realGuid = UnitGUID
+        UnitGUID = function() return "Player-6928-0001" end
+        local me = ns.MyCharacter()
+        local server = me:match("^Player%-(%d+)%-")
+        local now, account, faction = 5000, {}, UnitFactionGroup("player")
+        GetTime = function() return now end
+        AltGlanceDB = nil
+        local gone, kept = "Player-" .. server .. "-0EE1", "Player-" .. server .. "-0EE2"
+        local function New(first) return { name = first, fullName = first .. " Wolf", faction = faction, server = server, professions = {}, profVersion = 2, seen = 100 } end
+        ns.db.chars = { [me] = savedChars[me], [gone] = New("Gone") }
+        local mine = "Mine Wolf"
+        ns.db.chars[me] = ns.db.chars[me] or New("Mine")
+        ns.db.chars[me].fullName = mine
+        local function Has(key) for _, e in ipairs(ns.AllCharacters()) do if e.key == key then return true end end return false end
+        local function After(seconds) now = now + seconds; return ns.CheckAccount() end
+        After(0); After(100)
+        check(Has(gone), "alone: a client that can't say: nobody goes")
+        Enum.AutoCompleteEntryFlag = { AccountCharacter = 128 }
+        C_AutoComplete = { IsRecognizedName = function(name) return account[name] == true end, GetAutoCompleteResults = function() return {} end }
+        After(0); After(100)
+        check(Has(gone), "alone: the game knows nobody yet: nobody goes")
+        -- One other character, and it was deleted: slower, but it goes.
+        account["Gone Wolf"] = true
+        After(0)
+        account["Gone Wolf"] = nil
+        After(1); After(61); After(61)
+        check(Has(gone), "alone: your only other one isn't dropped on one day's word")
+        ns.db.known[gone] = time() - 90000; After(1)
+        check(After(61) == true and not Has(gone), "alone: the next day it is")
+        account["Gone Wolf"] = true
+        check(After(1) == true and Has(gone), "alone: known to the game again: back")
+        -- More characters: two answers do.
+        ns.db.chars[kept] = New("Kept")
+        account = { ["Kept Wolf"] = true }
+        After(0); After(6)
+        check(not Has(gone) and Has(kept), "alone: a deleted one goes, the other stays")
+        check(ns.db.accountCheck.known == 1 and ns.db.accountCheck.unknown == 1, "alone: what the game said is noted")
+        After(61)
+        check(ns.db.chars[gone] == nil and ns.db.chars[kept], "alone: and a minute later nothing is kept of them")
+        -- Another realm or faction: the game's names don't reach there, so never judged.
+        local far, foe = "Player-" .. (tonumber(server) + 1) .. "-0EE3", "Player-" .. server .. "-0EE4"
+        ns.db.chars[far], ns.db.chars[foe] = New("Far"), New("Foe")
+        ns.db.chars[far].server, ns.db.chars[foe].faction = tostring(tonumber(server) + 1), faction == "Horde" and "Alliance" or "Horde"
+        After(1); After(100)
+        check(not ns.db.absent[far] and not ns.db.absent[foe], "alone: other realms and factions are left alone")
+        -- Nobody else at all.
+        ns.db.chars = { [me] = ns.db.chars[me] }
+        check(ns.CheckAccount() == false, "alone: one character only: nothing to do")
+        C_AutoComplete, Enum.AutoCompleteEntryFlag, GetTime = nil, nil, realTime
+        ns.db.chars, AltGlanceDB, ns.db.absent, UnitGUID = savedChars, savedGlance, nil, realGuid
+    end
     ns.MailPanel():Hide()
     MailFrame, AltGlanceMailPanel = nil, nil
     local attached, sent = {}, nil

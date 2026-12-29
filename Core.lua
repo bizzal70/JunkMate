@@ -765,7 +765,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print(("Forgot %s: Tidy up no longer counts them or asks you to log in on them."):format(name))
             if ns.TidyTodoChanged then ns.TidyTodoChanged(0.1) end
         else
-            ns.Print("Nobody forgotten: " .. problem .. ". Example: /junkmate forget Bizzall")
+            ns.Print("Nobody forgotten: " .. problem .. ". Type the start of their name after it, like: /junkmate forget Alex")
         end
         return
     elseif command == "panels" then
