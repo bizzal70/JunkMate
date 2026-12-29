@@ -174,7 +174,7 @@ function ns.ShowErrorCopy()
         how:SetPoint("TOPLEFT", 12, -28)
         how:SetWidth(536)
         how:SetJustifyH("LEFT")
-        how:SetText("Press Ctrl+C to copy, then paste it into a comment on the addon's CurseForge page or a GitHub issue. Read it first: it can name items or characters.")
+        copyWindow.how = how
         local scroll = CreateFrame("ScrollFrame", addonName .. "ErrorCopyScroll", copyWindow, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 12, -60)
         scroll:SetPoint("BOTTOMRIGHT", -32, 12)
@@ -192,7 +192,14 @@ function ns.ShowErrorCopy()
         if ns.CloseWithPadB then pcall(ns.CloseWithPadB, copyWindow, addonName .. "ErrorCopy") end
     end
     copyWindow.box:SetText(ns.ErrorText())
+    -- With a controller the box isn't chosen by itself: that would bring up
+    -- the on-screen keyboard over the page.
+    local pad = ns.PadHints and ns.PadHints.PadUI and ns.PadHints.PadUI()
+    copyWindow.how:SetText((pad and "Copying takes a keyboard (Ctrl+C), which a controller doesn't have. A screenshot of this page helps just as much."
+        or "Press Ctrl+C to copy, then paste it into a comment on the addon's CurseForge page or a GitHub issue.")
+        .. " Read it first: it can name items or characters.")
     copyWindow:Show()
+    if pad then return end
     copyWindow.box:SetFocus()
     copyWindow.box:HighlightText()
 end

@@ -1,5 +1,12 @@
 # JunkMate
 
+## 0.58.1
+
+- **Tidy up with a controller: who crafts what stands on the page.** It was only in a tooltip a controller couldn't reach.
+- **With a controller, no more hints it can't follow.** Options that say "Hold Shift" or "Hover it" for a mouse now say what to do with a controller instead.
+- The page with errors for a bug report says when something takes a keyboard, and that a screenshot of it helps just as much.
+- "How to use" has a solid background, so nothing shows through.
+
 ## 0.58.0
 
 - **New: How to use.** One short page says what JunkMate does at a vendor, at your bank, at a mailbox and when your bags are full, and how to keep something. New players see it once, the first time they open the options. Everyone can open it with **How to use** at the top of the options, or `/junkmate how`.

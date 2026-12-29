@@ -2948,6 +2948,14 @@ do
     local card = ns.TidySummary(seenStats, 5)
     check(card.space == "Bank 4 / 10     Bags 13 free" and card.crafters:find("^2 characters, 2 crafters"),
         "the card: space, and crafters as one short line (realm and faction only): " .. card.crafters)
+    do
+        local was = ns.PadHints.PadUI
+        ns.PadHints.PadUI = function() return true end
+        local named = ns.TidySummary(seenStats, 5).crafters
+        ns.PadHints.PadUI = was
+        check(named:find("(you)|r: ", 1, true) and named:find("  /  ", 1, true) and not named:find("hover", 1, true),
+            "with a controller, who crafts what stands on the page: " .. named)
+    end
     local todo = {}
     for _, item in ipairs(card.todo) do todo[#todo + 1] = item[1] end
     todo = table.concat(todo, " | ")
@@ -4039,4 +4047,20 @@ do
     check(asked > 900 and early == 0 and missed == 0, ("all %d materials: none offered too early (%d), none missed (%d)"):format(asked, early, missed))
     ns.db.chars, ns.db.reagentUse, C_TradeSkillUI, GetProfessions, GetProfessionInfo, AltGlanceDB, C_Timer.After, ns.db.reagentUseVersion = unpack(saved, 1, 8)
     GetRealmName, UnitFactionGroup, UNITS.player, UnitGUID = realRealm, realSide, realPerson, realGUID
+end
+
+-- What a controller can't do is said, with what to do instead.
+do
+    local was = ns.PadHints.PadUI
+    local function Pad(on) ns.PadHints.PadUI = function() return on end end
+    Pad(true); ns.ShowErrorCopy()
+    local copy, focus = _G.JunkMateErrorCopy, 0
+    copy.box.SetFocus = function() focus = focus + 1 end
+    ns.ShowErrorCopy()
+    check(copy.how:GetText():find("takes a keyboard", 1, true) and copy.how:GetText():find("screenshot", 1, true) and focus == 0,
+        "controller: the bug report page says copying takes a keyboard, and doesn't open one over itself")
+    Pad(false); ns.ShowErrorCopy()
+    check(copy.how:GetText():find("Press Ctrl+C", 1, true) and focus == 1, "mouse: the bug report page as before")
+    copy:Hide()
+    ns.PadHints.PadUI = was
 end

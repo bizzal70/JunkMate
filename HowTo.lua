@@ -8,6 +8,8 @@ local addonName, ns = ...
 --     back = "How to use, at the top of the options, brings this back.",
 --     steps = function() return { { icon =, head =, text = }, ... } end,
 --     extra = { text = "Open the Y page", press = function(options) end },
+--     toggle = "ToggleWindow",       -- ns's own, opens and shuts its window
+--     shown = function() return whether that window is open end,
 --   }
 -- A new player gets it once by itself, the first time the options open;
 -- anyone else from the options' "How to use" button.
@@ -18,6 +20,30 @@ local page
 local backTo                 -- the options it was opened from: they come back after
 
 local function Fighting() return InCombatLockdown and InCombatLockdown() and true or false end
+
+-- Plain colors: ns.Fill and ns.Outline where the addon has them.
+local function Fill(frame, r, g, b, a)
+    local texture = frame:CreateTexture(nil, "BACKGROUND")
+    texture:SetAllPoints()
+    texture:SetColorTexture(r, g, b, a)
+end
+local function Outline(frame, alpha)
+    for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local edge = frame:CreateTexture(nil, "BORDER")
+        edge:SetColorTexture(0.85, 0.63, 0.40, alpha)
+        edge:SetPoint(side[1])
+        edge:SetPoint(side[2])
+        if side[3] then edge:SetHeight(1) else edge:SetWidth(1) end
+    end
+end
+
+-- Opens the window this page belongs to, unless it is open.
+local function Reopen()
+    local about = ns.HOWTO
+    local toggle = ns[about.toggle or "ToggleOptions"]
+    local shown = about.shown or ns.OptionsShown
+    if toggle and not (shown and shown()) then toggle() end
+end
 
 local function Words(frame, font)
     local text = frame:CreateFontString(nil, "OVERLAY", font)
@@ -34,14 +60,17 @@ end
 function ns.HowToButton(parent, words, width, height)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
-    ns.Fill(button, 1, 1, 1, 0.07)
-    ns.Outline(button, 0.45)
+    Fill(button, 1, 1, 1, 0.07)
+    Outline(button, 0.45)
     local hover = button:CreateTexture(nil, "HIGHLIGHT")
     hover:SetAllPoints()
     hover:SetColorTexture(1, 1, 1, 0.12)
     button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     button.label:SetPoint("CENTER")
     button.label:SetText(words)
+    -- Wider for a larger text size.
+    local ok, wide = pcall(button.label.GetStringWidth, button.label)
+    if ok and tonumber(wide) and wide + 20 > width then button:SetWidth(wide + 20) end
     button.padDoes = words
     return button
 end
@@ -56,8 +85,8 @@ local function Create()
     page:SetPoint("CENTER")
     page:SetWidth(WIDTH)
     page:Hide()
-    ns.Fill(page, 0.05, 0.05, 0.06, 0.97)
-    ns.Outline(page, 0.55)
+    Fill(page, 0.05, 0.05, 0.06, 1)
+    Outline(page, 0.55)
     tinsert(UISpecialFrames, addonName .. "HowTo")
     page.title = Words(page, "GameFontNormalLarge")
     page.title:SetPoint("TOPLEFT", PAD, -PAD)
@@ -96,12 +125,13 @@ local function Create()
         step.text:SetWordWrap(true)
         page.steps[index] = step
     end
-    ns.CloseWithPadB(page)
+    ns.CloseWithPadB(page, addonName .. "HowTo")
+    if ns.PadCursor then ns.PadCursor(page) end      -- AltGlance's own
     page:HookScript("OnHide", function()
         if page:IsShown() then return end      -- the whole screen hidden (Alt+Z): it stays
         local options = backTo
         backTo = nil
-        if options and ns.ToggleOptions and not (ns.OptionsShown and ns.OptionsShown()) then ns.ToggleOptions() end
+        if options then Reopen() end
     end)
     ns.howToPage = page
 end
@@ -127,11 +157,12 @@ function ns.ShowHowTo(options)
             line.icon:SetTexture(step.icon)
             line.icon:SetPoint("TOPLEFT", PAD, y - 2)
             line.head:SetPoint("TOPLEFT", PAD + ICON + 12, y)
-            line.text:SetPoint("TOPLEFT", PAD + ICON + 12, y - 18)
-            y = y - math.max(ICON + 4, 18 + Height(line.text, 14)) - 12
+            local head = Height(line.head, 14) + 4
+            line.text:SetPoint("TOPLEFT", PAD + ICON + 12, y - head)
+            y = y - math.max(ICON + 4, head + Height(line.text, 14)) - 12
         end
     end
-    page:SetHeight(-y + PAD + 30 + 10 + 16 + 8)
+    page:SetHeight(-y + PAD + 30 + 10 + Height(page.back, 16) + 8)
     -- Fits any screen, a handheld's too.
     pcall(function()
         page:SetScale(math.min(1.25, UIParent:GetWidth() * 0.94 / page:GetWidth(), UIParent:GetHeight() * 0.8 / page:GetHeight()))
@@ -141,8 +172,14 @@ function ns.ShowHowTo(options)
 end
 
 -- The first time a new player opens the options: this page first. True when
--- it is shown (the options follow it).
+-- it is shown (the options follow it). Asked for the options while this page
+-- is up in their place: the same as Got it.
 function ns.HowToFirst(options)
+    if page and page:IsShown() then
+        local follows = backTo ~= nil
+        page:Hide()
+        if follows then return true end
+    end
     if not (ns.db and ns.db.howToDue) or Fighting() then return false end
     ns.db.howToDue = nil
     return ns.ShowHowTo(options)

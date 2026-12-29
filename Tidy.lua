@@ -373,8 +373,11 @@ function ns.TidySummary(stats, moves, marks, away)
         Todo("Log in once on each of your other characters here, so JunkMate knows what they craft.", WARN)
     else
         -- One short line; who crafts what is on the hover.
+        -- With a controller there is no hover: the names stand here instead.
+        if #crafters > 0 and ns.PadHints.PadUI() then summary.crafters = table.concat(lines, "  /  ") else
         summary.crafters = (#crafters > 0 and ("%d characters, %d crafter%s"):format(#here, #crafters, #crafters == 1 and "" or "s")
-            or ("%d characters, no crafters yet"):format(#here)) .. "  |cff999999(hover to see who crafts what)|r"
+            or ("%d characters, no crafters yet"):format(#here)) .. (ns.PadHints.PadUI() and "" or "  |cff999999(hover to see who crafts what)|r")
+        end
     end
     -- What the bank holds.
     if stats.bankUsed == 0 then
@@ -668,6 +671,8 @@ local function Refresh()
     listTop:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -(40 + cardHeight + 8))
     -- The rows start under the hint, however many lines it wraps to (two
     -- on a handheld's larger text, where it ran into the first heading).
+    intro:SetText("Untick what you don't want; " .. (ns.PadHints.PadUI() and "land on" or "hover")
+        .. " one for why. Colored borders mark the items in your bags and bank.")
     intro:SetHeight(1000)
     local introHeight = math.max(12, math.ceil(tonumber((intro:GetStringHeight())) or 12))
     intro:SetHeight(introHeight + 1)
@@ -862,7 +867,6 @@ local function CreateWindow()
     intro:SetPoint("TOPLEFT", listTop, "TOPLEFT", 14, -8)
     intro:SetWidth(WIDTH - 28)
     intro:SetJustifyH("LEFT")
-    intro:SetText("Untick what you don't want; hover one for why. Colored borders mark the items in your bags and bank.")
     emptyText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     emptyText:SetPoint("TOPLEFT", listTop, "TOPLEFT", 30, -60)
     emptyText:SetWidth(WIDTH - 60)

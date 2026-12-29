@@ -513,10 +513,13 @@ local function CreateWindow()
         [28] = "Item borders show Tidy up's plan: blue to mail an alt, teal auction house, red vendor, purple disenchant, green bank.",
         [29] = function()
             if ns.BagMateBanker() ~= nil then return "BagMate is installed, so this is BagMate's setting: change it in BagMate's options." end
-            return "Talking to a banker opens your bank at once. Hold Shift to talk to them instead."
+            return "Talking to a banker opens your bank at once. " .. (ns.PadHints.PadUI()
+                and "To talk to them instead, untick this first: a controller can't hold Shift." or "Hold Shift to talk to them instead.")
         end,
         [30] = "The line on screen you click to open clams and the like. Off: /junkmate open still opens them.",
-        [31] = "A minimap icon while Tidy up has jobs for you. Hover it for the to-do list.",
+        [31] = function()
+            return "A minimap icon while Tidy up has jobs for you. " .. (ns.PadHints.PadUI() and "Press it" or "Hover it") .. " for the to-do list."
+        end,
         [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
         [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
         [34] = "Items you pick are sold at every vendor with your grays, even when they aren't gray. Click to see the list or add from your bags.",
