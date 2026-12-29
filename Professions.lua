@@ -87,7 +87,7 @@ Uses("Mining", 300, { 10620 })   -- Thorium Ore
 for _, profession in ipairs({ "Blacksmithing", "Engineering" }) do
     Uses(profession, 75, { 2835 })            -- Rough Stone
     Uses(profession, 125, { 2840 })           -- Copper Bar
-    Uses(profession, 150, { 2836, 3576, 2842 }) -- Coarse Stone, Tin Bar, Silver Bar
+    Uses(profession, 150, { 2836, 2842 })     -- Coarse Stone, Silver Bar
     Uses(profession, 175, { 2841 })           -- Bronze Bar
     Uses(profession, 200, { 2838 })           -- Heavy Stone
     Uses(profession, 215, { 3577 })           -- Gold Bar
@@ -126,7 +126,40 @@ Uses("Enchanting", 225, { 11082, 11084 })     -- Greater Astral Essence, Large G
 Uses("Enchanting", 250, { 11134, 11138 })     -- Lesser Mystic Essence, Small Glowing Shard
 Uses("Enchanting", 265, { 11135, 11137 })     -- Greater Mystic Essence, Vision Dust
 Uses("Enchanting", 300, { 11139, 11174, 11175, 11176, 11177, 11178, 14343, 14344, 16202, 16203, 16204 })
+-- Checked against every recipe of WoW Forever (28 Dec 2026): these are used by
+-- a recipe learned later than the skill above.
+Uses("Alchemy", 85, { 765 })
+Uses("Alchemy", 150, { 2449 })
+Uses("Alchemy", 180, { 2453 })
+Uses("Alchemy", 190, { 3820 })
+Uses("Alchemy", 240, { 3821 })
+Uses("Alchemy", 265, { 3369 })
+Uses("Alchemy", 280, { 3819, 4625 })
+Uses("Alchemy", 300, { 8839 })
+Uses("Blacksmithing", 155, { 818 })
+Uses("Blacksmithing", 210, { 1210 })
+Uses("Blacksmithing", 215, { 1206, 1705 })
+Uses("Blacksmithing", 275, { 2842 })
+Uses("Blacksmithing", 290, { 3577 })
+Uses("Engineering", 100, { 2589 })
+Uses("Engineering", 130, { 2840 })
+Uses("Engineering", 175, { 2592 })
+Uses("Engineering", 225, { 3577 })
+Uses("Engineering", 230, { 774, 818 })
+Uses("Engineering", 260, { 3864 })
+Uses("Engineering", 300, { 3860 })
+Uses("Tailoring", 250, { 2997 })
 ns.LEVELLING = LEVELLING
+
+-- Ore a miner smelts, and the bar it makes: wanted when the bar is, also once
+-- smelting it teaches nothing any more.
+local SMELTS = {
+    [2770] = { 2840 }, [2771] = { 3576 }, [2772] = { 3575 }, [2775] = { 2842 },   -- copper, tin, iron, silver
+    [2776] = { 3577 }, [3858] = { 3860 }, [7911] = { 6037 }, [10620] = { 12359 }, -- gold, mithril, truesilver, thorium
+    [11370] = { 11371 }, [248815] = { 251291 }, [249426] = { 249726 },          -- dark iron, heavy thorium, azerothium
+    [2840] = { 2841 }, [3576] = { 2841 }, [3575] = { 3859 },                      -- copper and tin into bronze, iron into steel
+}
+ns.SMELTS = SMELTS
 
 -- The server number in a character's GUID ("Player-6928-01D85467"):
 -- characters on the same realm share it.
@@ -230,13 +263,71 @@ local function OpenProfession()
     end
 end
 
+-- Going from one profession's window straight to another's, the game gives
+-- the new one's name while it still lists the old one's recipes (seen in
+-- saved data: 22 Leatherworking recipes under Cooking, noted a second
+-- apart). So: does this list belong to another profession of yours? Only a
+-- plain yes counts; an answer that says nothing changes nothing.
+function ns.RecipesOfAnother(api, profession, ids)
+    if type(api.GetProfessionInfoByRecipeID) ~= "function" or not (GetProfessions and GetProfessionInfo) then return false end
+    local others, mine = {}, { [profession] = true }
+    local found = { pcall(GetProfessions) }
+    for index = 2, 8 do
+        if found[index] then
+            local ok, name, _, _, _, _, _, line = pcall(GetProfessionInfo, found[index])
+            name, line = ok and Text(name), ok and Number(line)
+            if name == profession then
+                if line then mine[line] = true end
+            elseif name then
+                others[name] = true
+                if line then others[line] = true end
+            end
+        end
+    end
+    local theirs, own = 0, 0
+    for step = 0, 4 do
+        local id = ids[1 + math.floor(step * (#ids - 1) / 4)]
+        local ok, info = pcall(api.GetProfessionInfoByRecipeID, id)
+        if ok and type(info) == "table" then
+            local says = { Text(info.professionName) or false, Text(info.parentProfessionName) or false,
+                Number(info.professionID) or false, Number(info.parentProfessionID) or false }
+            local isMine, isOther = false, false
+            for _, what in ipairs(says) do
+                if what and mine[what] then isMine = true elseif what and others[what] then isOther = true end
+            end
+            if isMine then own = own + 1 elseif isOther then theirs = theirs + 1 end
+        end
+    end
+    return theirs > own
+end
+
+-- The same list as another profession's, a moment ago: most likely still
+-- that one's. (Three recipes or more: a short list can be alike.)
+function ns.SameRecipes(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" or #a ~= #b or #a < 3 then return false end
+    for index = 1, #a do if a[index] ~= b[index] then return false end end
+    return true
+end
+
 -- Reads every recipe of the open profession window: which materials it
 -- uses. A few recipes a frame, so a big profession never stalls the game.
 local reading = false
-local readThisSession = {}
+local readThisSession = {}   -- profession -> the recipe IDs it was read from
+local waits = 0              -- looks at a list that seems to be another profession's
+local MAX_WAITS = 6
+-- For the tests: as after logging in.
+function ns.ForgetRead() readThisSession, waits, reading = {}, 0, false end
 function ns.LearnReagents()
     local db = ns.db
     if reading or not db then return end
+    -- Someone else's profession (a link, a guild's) or an NPC's isn't yours.
+    for _, name in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsNPCCrafting" }) do
+        local ask = C_TradeSkillUI and C_TradeSkillUI[name]
+        if type(ask) == "function" then
+            local okAsk, answer = pcall(ask)
+            if okAsk and Usable(answer) and answer then return end
+        end
+    end
     local profession = OpenProfession()
     if not profession or readThisSession[profession] then return end
     -- What still levels this character in this profession: the materials of
@@ -245,8 +336,9 @@ function ns.LearnReagents()
     -- window has recipes in it (it can still be empty just after opening;
     -- the game says again when they arrive), so an empty read is never saved.
     local levels, later
-    local function Begin()
-        readThisSession[profession] = true
+    local noted, unreadable = {}, 0
+    local function Begin(ids)
+        readThisSession[profession] = ids or true
         db.reagentUse = type(db.reagentUse) == "table" and db.reagentUse or {}
         local myKey = ns.MyCharacter()
         local me = myKey and type(db.chars) == "table" and db.chars[myKey]
@@ -270,6 +362,7 @@ function ns.LearnReagents()
     local function Note(itemID)
         itemID = Number(itemID)
         if not itemID then return end
+        noted[itemID] = true
         db.reagentUse[itemID] = db.reagentUse[itemID] or {}
         db.reagentUse[itemID][profession] = true
     end
@@ -277,7 +370,24 @@ function ns.LearnReagents()
     if api and api.GetAllRecipeIDs and api.GetRecipeSchematic then
         local ok, ids = pcall(api.GetAllRecipeIDs)
         if ok and type(ids) == "table" and #ids > 0 then
-            Begin()
+            local another = ns.RecipesOfAnother(api, profession, ids)
+            local sameAs
+            for name, list in pairs(readThisSession) do
+                if name ~= profession and ns.SameRecipes(list, ids) then sameAs = name end
+            end
+            if another or sameAs then
+                waits = waits + 1
+                if waits <= MAX_WAITS then
+                    C_Timer.After(0.5, function() ns.Try("LearnReagents", ns.LearnReagents) end)
+                    return
+                end
+                waits = 0
+                if another then return end
+                -- It stays the same: then it was the other one that was wrong.
+                readThisSession[sameAs] = nil
+            end
+            waits = 0
+            Begin(ids)
             reading = true
             local index = 0
             local function Step()
@@ -286,6 +396,16 @@ function ns.LearnReagents()
                     local recipeID = ids[index]
                     if not recipeID then
                         reading = false
+                        -- Every recipe seen, learned or not: anything else
+                        -- noted for this profession before was a mistake.
+                        if unreadable == 0 then
+                            for itemID, uses in pairs(db.reagentUse) do
+                                if uses[profession] and not noted[itemID] then
+                                    uses[profession] = nil
+                                    if next(uses) == nil then db.reagentUse[itemID] = nil end
+                                end
+                            end
+                        end
                         return
                     end
                     local okSchematic, schematic = pcall(api.GetRecipeSchematic, recipeID, false)
@@ -298,7 +418,9 @@ function ns.LearnReagents()
                         -- Not learned yet: what it takes is wanted later.
                         notLearned = okInfo and type(info) == "table" and info.learned == false
                     end
-                    if okSchematic and type(schematic) == "table" then
+                    if not (okSchematic and type(schematic) == "table") then
+                        unreadable = unreadable + 1
+                    else
                         for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
                             for _, reagent in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
                                 Note(reagent.itemID)
@@ -527,12 +649,19 @@ function ns.ProfessionsUsing(itemID)
     local own = db and type(db.reagentUse) == "table" and db.reagentUse[itemID]
     local fromAlt = (AltGlanceUses() or {})[itemID]
     local levelling = LEVELLING[itemID]
-    if own or fromAlt or levelling then
+    -- The recipe lists add what no window opened so far has shown. Third
+    -- result: only those lists say so.
+    local listed
+    for name, items in pairs(ns.FIRST_USE or {}) do
+        if items[itemID] then listed = listed or {}; listed[name] = true end
+    end
+    if own or fromAlt or levelling or listed then
         local set = {}
+        for name in pairs(listed or {}) do set[name] = true end
         for name, until_ in pairs(levelling or {}) do set[name] = until_ end
         for name in pairs(own or {}) do set[name] = true end
         for name in pairs(fromAlt or {}) do set[name] = true end
-        return set, true
+        return set, true, not (own or fromAlt or levelling)
     end
     local facts = ns.ItemFacts and ns.ItemFacts(itemID)
     local kinds = facts and facts.classID == 7 and BY_KIND[facts.subclassID]
@@ -540,6 +669,17 @@ function ns.ProfessionsUsing(itemID)
     local set = {}
     for _, name in ipairs(kinds) do set[name] = true end
     return set, false
+end
+
+-- The reason given is the first profession that fits: "your Blacksmithing"
+-- says more about a bar than "your Mining" (bronze is smelted from copper).
+local function MiningLast(professions)
+    local list, mining = {}, nil
+    for _, profession in ipairs(professions or {}) do
+        if profession.name == "Mining" then mining = profession else list[#list + 1] = profession end
+    end
+    list[#list + 1] = mining
+    return list
 end
 
 -- Your characters on this realm whose professions use an item: a list of
@@ -556,7 +696,7 @@ function ns.WhoNeeds(itemID)
     for _, record in ipairs(ns.AllCharacters()) do
         local key = record.key
         if ns.OnMySide(record) then
-            for _, profession in ipairs(record.professions or {}) do
+            for _, profession in ipairs(MiningLast(record.professions)) do
                 local use = using[profession.name]
                 local level = Number(profession.level) or 0
                 -- The levelling guide: needed below the skill where it stops
@@ -579,14 +719,55 @@ function ns.WhoNeeds(itemID)
                 else
                     needs = use == true and cap == nil or byGuide
                 end
+                -- The first recipe that uses it takes more skill than they
+                -- have: for later, not to be mailed now.
+                local from = ns.FIRST_USE and ns.FIRST_USE[profession.name] and ns.FIRST_USE[profession.name][itemID]
+                if needs and not now and not later then
+                    if from and level > 0 and from > level then   -- 0: skill not known
+                        later = "skill"
+                    elseif not from and not read and not byGuide then
+                        -- Their window was never opened, and no skill is known.
+                        later = "unsorted"
+                    end
+                end
                 if needs then
-                    list[#list + 1] = { name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
+                    list[#list + 1] = { from = later == "skill" and from or nil, key = key, name = record.name, fullName = record.fullName, profession = profession.name, me = key == myKey,
                         mailable = key ~= myKey and faction ~= nil and record.faction == faction,
                         levelsNow = now or nil, later = later or nil,
                         levelling = (not now and use ~= true and byGuide and cap < 300) or nil, level = level,
                         upTo = cap }
                     break
                 end
+            end
+        end
+    end
+    -- Ore: whoever can smelt it for bars they need themselves, or you, for
+    -- bars another of your characters needs.
+    if SMELTS[itemID] then
+        local miners, has = {}, {}
+        for _, record in ipairs(ns.AllCharacters()) do
+            for _, profession in ipairs(ns.OnMySide(record) and record.professions or {}) do
+                if profession.name == "Mining" then miners[record.key] = record end
+            end
+        end
+        for _, need in ipairs(list) do has[need.key] = true end
+        local wants, smelting = {}, {}
+        for _, bar in ipairs(SMELTS[itemID]) do
+            local bars = ns.WhoNeeds(bar)
+            for _, need in ipairs(bars.guessed and {} or bars) do
+                local to = need.profession == "Mining" and smelting or wants
+                to[#to + 1] = need
+            end
+        end
+        for _, need in ipairs(smelting) do wants[#wants + 1] = need end   -- crafters first
+        for _, need in ipairs(wants) do
+            local smelter = miners[need.key] and need.key or (myKey and miners[myKey] and myKey)
+            if smelter and not has[smelter] then
+                has[smelter] = true
+                local record = miners[smelter]
+                list[#list + 1] = { key = smelter, name = record.name, fullName = record.fullName, profession = need.profession, me = smelter == myKey,
+                    mailable = smelter ~= myKey and faction ~= nil and record.faction == faction, later = need.later, from = need.from, level = need.level,
+                    bars = true, barsFor = smelter ~= need.key and need.name or nil }
             end
         end
     end
@@ -671,14 +852,24 @@ function ns.NeedText(itemID)
         -- Only sold on evidence: a recipe JunkMate has read, or its levelling
         -- guide. A material known to nothing (a Forever-only one, or for a
         -- profession none of your characters has) is kept.
-        local _, known = ns.ProfessionsUsing(itemID)
+        local _, known, listedOnly = ns.ProfessionsUsing(itemID)
+        if known and listedOnly then
+            return "none of your professions uses it; kept in case one you take up later does", nil, nil, true
+        end
         if not known then
             return "no recipe JunkMate has seen uses it, so it's kept in case a profession you take up later does", nil, nil, true
         end
         return "none of your characters uses it", nil
     end
+    if first.bars then
+        if first.barsFor then return ("%s needs the bars you can smelt from it (%s)"):format(first.barsFor, first.profession), first end
+        return ("%s %s the bars it smelts into"):format(first.me and ("your " .. first.profession) or ("%s's %s"):format(first.name, first.profession), "uses"), first
+    end
     if first.later then
         local whose = first.me and ("your " .. first.profession) or ("%s's %s"):format(first.name, first.profession)
+        if first.later == "skill" then
+            return ("%s can use it from skill %d (now %d); kept until then"):format(whose, first.from, first.level or 0), first
+        end
         if first.later == "unsorted" then
             return ("%s has recipes that use it; kept for those"):format(whose), first
         end
@@ -748,9 +939,59 @@ function ns.MarkStillHolds(itemID)
     return first == nil and not unsure and not kept
 end
 
+-- Before 0.57.1 a list could be noted under the wrong profession and stayed
+-- there ("First Aid uses copper ore"). Once: worked out again from what each
+-- character's own last look at a window said, which is replaced every time.
+-- Two professions of one character with the very same materials: one of them
+-- is wrong, so neither counts until its window is opened again.
+function ns.CleanReagentUse()
+    local db = ns.db
+    if not db or db.reagentUseVersion == 2 then return end
+    db.reagentUseVersion = 2
+    if type(db.reagentUse) ~= "table" then return end
+    local fresh = {}
+    for _, record in pairs(type(db.chars) == "table" and db.chars or {}) do
+        local sets, sizes = {}, {}
+        for _, kind in ipairs({ "levelling", "laterUse" }) do
+            for profession, items in pairs(type(record) == "table" and type(record[kind]) == "table" and record[kind] or {}) do
+                sets[profession] = sets[profession] or {}
+                for itemID in pairs(type(items) == "table" and items or {}) do sets[profession][itemID] = true end
+            end
+        end
+        for profession, set in pairs(sets) do
+            local n = 0
+            for _ in pairs(set) do n = n + 1 end
+            sizes[profession] = n
+        end
+        local wrong = {}
+        for a, set in pairs(sets) do
+            for b, other in pairs(sets) do
+                if a ~= b and sizes[a] == sizes[b] and sizes[a] >= 5 then
+                    local same = true
+                    for itemID in pairs(set) do if not other[itemID] then same = false; break end end
+                    if same then wrong[a] = true end
+                end
+            end
+        end
+        for profession, set in pairs(sets) do
+            if wrong[profession] then
+                if record.levelling then record.levelling[profession] = nil end
+                if record.laterUse then record.laterUse[profession] = nil end
+            else
+                for itemID in pairs(set) do
+                    fresh[itemID] = fresh[itemID] or {}
+                    fresh[itemID][profession] = true
+                end
+            end
+        end
+    end
+    db.reagentUse = fresh
+end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event)
     if not ns.db then return end
+    if event == "PLAYER_LOGIN" then ns.Try("CleanReagentUse", ns.CleanReagentUse) end
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         C_Timer.After(0.5, function() ns.Try("LearnReagents", ns.LearnReagents) end)
     end

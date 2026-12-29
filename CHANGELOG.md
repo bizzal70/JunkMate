@@ -1,5 +1,13 @@
 # JunkMate
 
+## 0.57.1
+
+- **Materials no longer go to a character who can't use them.** Copper Ore was offered to a character for First Aid. If you opened one profession right after another, JunkMate could note the first one's recipes under the second one's name, and it never forgot. Now it checks whose recipes they are, and every full look at a profession corrects older mistakes. What it learned before is cleaned up once, by itself.
+- **Ore counts as needed when the bars are.** If a miner of yours needs copper bars, copper ore is kept for smelting, also when smelting it no longer teaches them anything.
+- **Materials aren't mailed too early.** JunkMate now knows the lowest skill at which every material of every profession is used (984 of them). A character who can't use one yet isn't offered it in the mail; the tooltip says from which skill they can.
+- The leveling guide was checked against every recipe: 28 materials stay useful longer than it said (Silver Bar for Blacksmithing up to 275, for example).
+- Someone else's profession opened from a link is no longer taken for your own.
+
 ## 0.57.0
 
 - **A picture on each of Tidy up's borders,** so you don't have to tell the colors apart: a chest for the bank, an envelope to mail to an alt, a gavel for the auction house, a coin for a vendor, a sparkle to disenchant. It sits in the item's bottom left corner, and the to-do list shows the same pictures.

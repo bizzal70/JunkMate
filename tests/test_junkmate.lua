@@ -1519,7 +1519,7 @@ do
     local cloth = { tier = nil, reason = "a crafting material", count = 5, value = 50, quality = 1,
         facts = { price = 10, quality = 1, name = "Wool Cloth" }, itemID = 2592 }
     check(ns.IsUnusedMaterialSale(cloth) == false, "0.51.3: an unused crafting material is never sold to a vendor")
-    ns.NeedText = function() return "Bizzal uses it", { me = false, mailable = true }, false, false end
+    ns.NeedText = function() return "Berta uses it", { me = false, mailable = true }, false, false end
     check(ns.IsUnusedMaterialSale(cloth) == false, "but not one an alt uses")
     ns.NeedText = function() return "nobody uses it", nil, false, false end
     check(ns.IsUnusedMaterialSale({ tier = 1, reason = "a gray item", facts = cloth.facts, value = 5 }) == false, "grays go the game's way, not this one")
@@ -1532,9 +1532,9 @@ do
     check(ns.IsUnusedMaterialSale(cloth) == false, "and nor are other unused materials")
     ns.GathersIt = gathers
     local myChar, allChars = ns.MyCharacter, ns.AllCharacters
-    ns.MyCharacter = function() return "Grimbane-Bizzol" end
-    ns.AllCharacters = function() return { { key = "Grimbane-Bizzol", professions = { { name = "Skinning", level = 56 }, { name = "First Aid", level = 30 } } },
-        { key = "Grimbane-Other", professions = { { name = "Herbalism", level = 10 } } } } end
+    ns.MyCharacter = function() return "Forever-Berta" end
+    ns.AllCharacters = function() return { { key = "Forever-Berta", professions = { { name = "Skinning", level = 56 }, { name = "First Aid", level = 30 } } },
+        { key = "Forever-Other", professions = { { name = "Herbalism", level = 10 } } } } end
     check(ns.GathersIt(leather.facts) == true, "a character with Skinning gathers leather")
     check(ns.GathersIt({ classID = 7, subclassID = 9 }) == false, "but not herbs an alt gathers")
     check(ns.GathersIt(cloth.facts) == false, "and cloth isn't gathered by a profession")
@@ -2657,7 +2657,10 @@ do
     for _, record in pairs(ns.db.chars) do record.profVersion = 2 end
     ns.db.sellMarked, ns.db.keep = nil, {}
     check(ns.NeedText(2592) == "your Tailoring uses it", "materials your own profession uses: " .. tostring(ns.NeedText(2592)))
-    check(ns.NeedText(3355) == "Sylvie needs it (Alchemy)", "an alt's: " .. tostring(ns.NeedText(3355)))
+    check(ns.NeedText(3355) == "Sylvie's Alchemy can use it from skill 65 (now 50); kept until then", "an alt's, too early: " .. tostring(ns.NeedText(3355)))
+    check(ns.WhoNeeds(3355)[1].later, "so it isn't mailed yet")
+    ns.db.chars["Forever-Sylvie"].professions[1].level = 65
+    check(ns.NeedText(3355) == "Sylvie needs it (Alchemy)" and not ns.WhoNeeds(3355)[1].later, "an alt's: " .. tostring(ns.NeedText(3355)))
     check(JunkMate_OwnUse(2592) == "Tailoring" and JunkMate_OwnUse(3355) == nil,
         "AltGlance can ask which of your own professions uses an item (an alt's need isn't yours)")
     check(ns.NeedText(4306) == "your Tailoring needs it to level up (skill 130, useful until 225)",
@@ -2742,7 +2745,8 @@ do
         "a sell mark stands only while nobody uses the item and JunkMate is sure")
     -- Mail only to a character known to be on your side.
     ns.db.chars["Forever-Nofac"] = { name = "Nofac", realm = "Forever", professions = { { name = "Leatherworking", level = 50 } }, profVersion = 2 }
-    local nofac = ns.WhoNeeds(2318)[1]
+    local nofac   -- your Tailoring may use it too: theirs is looked for by name
+    for _, need in ipairs(ns.WhoNeeds(2318)) do if need.name == "Nofac" then nofac = need end end
     check(nofac and nofac.name == "Nofac" and nofac.mailable == false, "a character whose faction isn't known isn't offered mail")
     ns.db.chars["Forever-Nofac"] = nil
     -- Forgotten in AltGlance: forgotten here too, unless played since.
@@ -2879,7 +2883,9 @@ do
         recipes = { ["Player-1"] = { Leatherworking = { list = { { name = "Handstitched Boots", reagents = { { id = 2318, n = 2 } } } } } } },
     }
     ITEMS[2318] = ITEMS[2318] or { name = "Light Leather", q = 1, stack = 20, price = 15, class = 7, sub = 0 }
-    check(ns.NeedText(2318) == "Leatherina needs it (Leatherworking)", "AltGlance's characters and recipes count too: " .. tostring(ns.NeedText(2318)))
+    local leatherina
+    for _, need in ipairs(ns.WhoNeeds(2318)) do if need.name == "Leatherina" then leatherina = need end end
+    check(leatherina and leatherina.profession == "Leatherworking" and not leatherina.later, "AltGlance's characters and recipes count too")
     AltGlanceDB = nil
     -- Nothing marked to sell without a known auction price.
     store.prices[2589], store.seen[2589] = nil, nil
@@ -3888,4 +3894,116 @@ do
     room.greys:Hide()
     for i, label in ipairs({ room.what, room.why, room.reason }) do rawset(label, "GetStringHeight", saved[i]) end
     rawset(room, "SetHeight", savedSet)
+end
+
+-- 0.57.1: recipes noted under the right profession; ore for the bars.
+do
+    local saved = { ns.db.chars, ns.db.reagentUse, C_TradeSkillUI, GetProfessions, GetProfessionInfo, AltGlanceDB, C_Timer.After, ns.db.reagentUseVersion }
+    AltGlanceDB = nil
+    local realRealm, realSide = GetRealmName, UnitFactionGroup
+    GetRealmName = function() return "Forever" end
+    UnitFactionGroup = function() return "Alliance" end
+    local realPerson, realGUID = UNITS.player, UnitGUID
+    UNITS.player, UnitGUID = { name = "Berta", player = true }, nil
+    local mine = (ns.MyCharacter())
+    local side, realm = "Alliance", "Forever"
+    local function Person(name, ...) return { name = name, fullName = name .. " Test", realm = realm, faction = side, profVersion = 2, professions = { ... } } end
+    -- Each profession's materials, for the made-up window.
+    local BOOKS = {
+        Mining = { [1] = 2770, [2] = 2771, [3] = 2772, [4] = 2775 },
+        ["First Aid"] = { [11] = 2589, [12] = 2592, [13] = 4306, [14] = 4338 },
+    }
+    local name, shows, owners, timers
+    local function Open(new, list) name, shows = new, list or new end
+    C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
+    local function Run(times)
+        for _ = 1, times or 30 do
+            local list = timers
+            timers = {}
+            for _, fn in ipairs(list) do fn() end
+        end
+    end
+    GetProfessions = function() return 1, 2 end
+    GetProfessionInfo = function(i) if i == 1 then return "Mining", 1, 80, 150, 1, 0, 186 end return "First Aid", 1, 20, 75, 1, 0, 129 end
+    C_TradeSkillUI = {
+        GetBaseProfessionInfo = function() return { professionName = name } end,
+        GetAllRecipeIDs = function()
+            local ids = {}
+            for id in pairs(BOOKS[shows]) do ids[#ids + 1] = id end
+            table.sort(ids)
+            return ids
+        end,
+        GetRecipeInfo = function() return { learned = true, relativeDifficulty = 0 } end,
+        GetRecipeSchematic = function(id)
+            local item = BOOKS.Mining[id] or BOOKS["First Aid"][id]
+            return { reagentSlotSchematics = { { reagents = { { itemID = item } }, quantityRequired = 1, required = true } } }
+        end,
+        GetProfessionInfoByRecipeID = function(id)
+            if not owners then return nil end
+            return BOOKS.Mining[id] and { professionName = "Mining", professionID = 186 } or { professionName = "First Aid", professionID = 129 }
+        end,
+    }
+    -- Both ways of finding out: the game says whose recipe it is, or says nothing.
+    for _, says in ipairs({ true, false }) do
+        owners, timers = says, {}
+        ns.ForgetRead()
+        ns.db.chars = { [mine] = Person("Berta", { name = "Mining", level = 80 }, { name = "First Aid", level = 20 }) }
+        ns.db.reagentUse = { [2770] = { ["First Aid"] = true } }   -- noted wrongly before
+        Open("Mining"); ns.LearnReagents(); Run()
+        check(ns.db.reagentUse[2770].Mining, "Mining uses copper ore")
+        -- Straight to First Aid: its name, still with Mining's recipes.
+        Open("First Aid", "Mining"); ns.LearnReagents(); Run(2)
+        check(not (ns.db.chars[mine].laterUse or {})["First Aid"], "the last profession's recipes aren't noted under the new name")
+        Open("First Aid"); Run()
+        check(ns.db.reagentUse[2589] and ns.db.reagentUse[2589]["First Aid"], "once the right list is there, it's noted")
+        check(ns.db.reagentUse[2770].Mining and not ns.db.reagentUse[2770]["First Aid"], "and the old mistake is gone")
+    end
+    ns.ForgetRead()
+    C_TradeSkillUI.IsTradeSkillLinked = function() return true end
+    ns.db.reagentUse = {}
+    ns.LearnReagents(); Run()
+    check(next(ns.db.reagentUse) == nil, "someone else's profession, from a link, isn't noted as yours")
+    -- The one-time clean up of what was learned before.
+    local clean = Person("Berta", { name = "Mining", level = 80 })
+    clean.levelling = { Mining = { [2770] = true } }
+    clean.laterUse = { Mining = { [2772] = true } }
+    local mixed = Person("Zoe")
+    mixed.laterUse = { Cooking = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true }, Tailoring = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true } }
+    ns.db.chars = { [mine] = clean, ["Forever-Zoe"] = mixed }
+    ns.db.reagentUse = { [2770] = { Mining = true, ["First Aid"] = true } }
+    ns.db.reagentUseVersion = nil
+    ns.CleanReagentUse()
+    check(ns.db.reagentUse[2770].Mining and not ns.db.reagentUse[2770]["First Aid"] and ns.db.reagentUse[2772].Mining, "cleaned up from each character's own last look")
+    check(ns.db.reagentUse[1] == nil and mixed.laterUse.Cooking == nil and mixed.laterUse.Tailoring == nil, "two professions with the very same materials: neither counts")
+    -- Copper ore: not to a First Aid character; a miner keeps it for the bars.
+    ns.db.chars = { [mine] = Person("Berta", { name = "Mining", level = 99 }, { name = "Blacksmithing", level = 84 }),
+        ["Forever-Zoe"] = Person("Zoe", { name = "First Aid", level = 23 }) }
+    ns.db.reagentUse = {}
+    local who = ns.WhoNeeds(2770)
+    check(#who == 1 and who[1].me and ns.NeedText(2770) == "your Blacksmithing uses the bars it smelts into", "ore stays with the miner who needs the bars: " .. tostring(ns.NeedText(2770)))
+    ns.db.chars = { [mine] = Person("Berta", { name = "Mining", level = 99 }), ["Forever-Zoe"] = Person("Zoe", { name = "Blacksmithing", level = 84 }) }
+    check(ns.WhoNeeds(2770)[1].me and ns.NeedText(2770) == "Zoe needs the bars you can smelt from it (Blacksmithing)", "or for bars another character needs: " .. tostring(ns.NeedText(2770)))
+    ns.db.chars = { [mine] = Person("Berta", { name = "Tailoring", level = 99 }), ["Forever-Zoe"] = Person("Zoe", { name = "Blacksmithing", level = 84 }) }
+    check(#ns.WhoNeeds(2770) == 0, "nobody mines: the ore isn't sent to someone who can't smelt it")
+    -- Every material of every profession: offered now only from the skill its first recipe takes.
+    local asked, early, missed = 0, 0, 0
+    for profession, items in pairs(ns.FIRST_USE) do
+        for id, from in pairs(items) do
+            asked = asked + 1
+            ns.db.chars = { [mine] = Person("Berta"), ["Forever-Zoe"] = Person("Zoe", { name = profession, level = from }) }
+            local need = ns.WhoNeeds(id)[1]
+            if not need or need.later then
+                if not (need or (ns.LEVELLING[id] or {})[profession]) then missed = missed + 1 end
+                if need and need.later then missed = missed + 1 end
+            end
+            if from > 1 then
+                ns.db.chars["Forever-Zoe"].professions[1].level = from - 1
+                local before = ns.WhoNeeds(id)[1]
+                if before and not before.later and not before.bars then early = early + 1 end
+            end
+        end
+    end
+    check(asked > 900 and early == 0 and missed == 0, ("all %d materials: none offered too early (%d), none missed (%d)"):format(asked, early, missed))
+    ns.db.chars, ns.db.reagentUse, C_TradeSkillUI, GetProfessions, GetProfessionInfo, AltGlanceDB, C_Timer.After, ns.db.reagentUseVersion = unpack(saved, 1, 8)
+    GetRealmName, UnitFactionGroup, UNITS.player, UnitGUID = realRealm, realSide, realPerson, realGUID
 end
