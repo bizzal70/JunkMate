@@ -74,6 +74,38 @@ check(ns.db.sellJunk and ns.db.repair and ns.db.report, "settings start with sel
 check(ns.db.sellExtras == false and ns.db.welcomed == false, "a new install sells gray junk only, and is due a welcome")
 check(ns.Welcome() and PRINTED[#PRINTED]:find("Selling outgrown food and gear you can't use too is off", 1, true), "the welcome says what it does and what's off")
 check(not ns.Welcome(), "once")
+-- "How to use": once by itself for a new player, before the options.
+do
+    local characters, fighting = ns.AllCharacters, InCombatLockdown
+    ns.AllCharacters = function() return { { name = "One", me = true } } end
+    check(ns.db.howToDue == true, "how to use: due for a new install")
+    local function Close() ns.howToPage:Hide(); if ns.howToPage.__scripts.OnHide then ns.howToPage.__scripts.OnHide(ns.howToPage) end end
+    local function Heads() local all = {} for _, s in ipairs(ns.howToPage.steps) do local t = s.head:GetText() if t and t ~= "" then all[#all + 1] = t end end return table.concat(all, " / ") end
+    InCombatLockdown = function() return true end
+    ns.ToggleOptions()
+    check(ns.OptionsShown() and ns.db.howToDue, "how to use: in a fight the options open as always, and it stays due")
+    ns.ToggleOptions()
+    InCombatLockdown = fighting
+    ns.ToggleOptions()
+    check(ns.howToPage and ns.howToPage:IsShown() and not ns.OptionsShown() and not ns.db.howToDue, "how to use: first, by itself, one window at a time")
+    check(Heads() == "Open a vendor's shop / Open your bank / Bags full, and loot won't fit? / Something you want to keep?", "how to use: one character isn't told about mail: " .. Heads())
+    Close()
+    check(ns.OptionsShown(), "how to use: Got it goes on to the options")
+    ns.ToggleOptions(); ns.ToggleOptions()
+    check(ns.OptionsShown() and not ns.howToPage:IsShown(), "how to use: never by itself again")
+    ns.AllCharacters = function() return { { name = "One", me = true }, { name = "Two" } } end
+    ns.db.repair = false
+    JunkMateOptions.how.__scripts.OnClick(JunkMateOptions.how)
+    check(ns.howToPage:IsShown() and Heads():find("Open a mailbox", 1, true) and ns.howToPage.steps[1].text:GetText():find("Repairing is switched off", 1, true),
+        "how to use: from its button; mail with a second character; says what's switched off")
+    ns.db.repair = true
+    ns.howToPage.extra.__scripts.OnClick(ns.howToPage.extra)
+    check(ns.keepWindow and ns.keepWindow:IsShown() and not ns.howToPage:IsShown() and not ns.OptionsShown(), "how to use: on to the Keep page")
+    ns.keepWindow:Hide(); ns.keepWindow.__scripts.OnHide(ns.keepWindow)
+    check(ns.OptionsShown(), "how to use: and from there back to the options")
+    ns.ToggleOptions()
+    ns.AllCharacters = characters
+end
 -- The rest of these checks were written with outgrown food sold too.
 ns.db.sellExtras = true
 
@@ -415,7 +447,7 @@ end
 check(statusLine ~= nil, "the options show the gear's condition: " .. (statusLine and statusLine.__text or "none"))
 local bagLine
 for _, f in ipairs(Frames()) do
-    if rawget(f, "__text") and f.__text:find("^Bags[: ]") then bagLine = f end
+    if rawget(f, "__text") and f.__text:find("^Bags[: ]") and not f.__text:find("^Bags full, and loot") then bagLine = f end
 end
 check(bagLine ~= nil and bagLine.__text == "Bags: 14 of 16 slots free.", "and the bags' free slots: " .. (bagLine and bagLine.__text or "none"))
 rows[7].__scripts.OnClick(rows[7])
@@ -3535,6 +3567,7 @@ do
     Fire("ADDON_LOADED", "JunkMate")
     check(again.db.sellExtras == true and again.db.welcomed == true and not again.Welcome(),
         "an existing install keeps selling outgrown food and gets no welcome")
+    check(not again.db.howToDue, "nor How to use by itself")
 end
 
 -- 0.45.2: a map pin's position as Forever gives it (plain x and y) is read too.

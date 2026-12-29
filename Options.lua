@@ -179,6 +179,11 @@ local function CreateWindow()
     closeLabel:SetText("x")
     close:SetScript("OnClick", function() window:Hide() end)
 
+    local how = ns.HowToButton(window, "How to use", 110, 26)
+    how:SetPoint("TOPRIGHT", close, "TOPLEFT", -8, -2)
+    how:SetScript("OnClick", function() ns.ShowHowTo(window) end)
+    window.how = how
+
     -- The gear's condition, so the minimap button's "!" has an answer here.
     status = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     status:SetPoint("TOPLEFT", 16, -40)
@@ -601,7 +606,7 @@ function ns.ToggleOptions()
     if not window then CreateWindow() end
     if window:IsShown() then
         window:Hide()
-    else
+    elseif not ns.HowToFirst(window) then
         window:Show()
         ns.RefreshOptions()
     end
@@ -611,6 +616,42 @@ end
 function ns.OnPadChanged()
     ns.RefreshOptions()
 end
+
+-- The steps "How to use" shows (HowTo.lua). They name what is on screen, and
+-- say when one is switched off. The pictures are Tidy up's own.
+local function Art(name) return "Interface\\AddOns\\JunkMate\\art\\" .. name .. ".tga" end
+ns.HOWTO = {
+    title = "How to use JunkMate",
+    back = "To see this again: How to use, at the top of JunkMate's options.",
+    extra = { text = "Open the Keep page", press = function(options) ns.ShowKeep(options) end },
+    steps = function()
+        local db, steps = ns.db, {}
+        local function Step(icon, head, text) steps[#steps + 1] = { icon = icon, head = head, text = text } end
+        local sells, repairs = db.sellJunk, db.repair
+        Step(Art("vendor"), "Open a vendor's shop",
+            sells and repairs and "Your gray junk is sold by itself. If they repair, your gear is repaired too."
+            or sells and "Your gray junk is sold by itself. Repairing is switched off in the options."
+            or repairs and "If they repair, your gear is repaired by itself. Selling junk is switched off in the options."
+            or "Selling junk and repairing are both switched off in the options.")
+        Step(Art("bank"), "Open your bank", db.bankPlan ~= false
+            and "Tidy up shows what goes in the bank and what to sell. Press Tidy now and it's moved for you."
+            or "Press JunkMate: tidy under the bank to see what goes in the bank and what to sell.")
+        local ok, characters = pcall(ns.AllCharacters)
+        if ok and type(characters) == "table" and #characters > 1 then
+            Step(Art("alt"), "Open a mailbox",
+                "JunkMate lists which of your other characters need something you carry. Go to the Send Mail tab and press Send next to a name.")
+        end
+        if db.makeRoom then
+            local destroy = "Destroy"
+            if ns.PadUsed() then destroy = ns.PadHints.Fill("{Y} Destroy", 18) end
+            Step("Interface\\Icons\\INV_Misc_Bag_08", "Bags full, and loot won't fit?",
+                "JunkMate offers the cheapest thing you don't need. Nothing is destroyed until you press " .. destroy .. ".")
+        end
+        Step("Interface\\PetBattles\\PetBattle-LockIcon", "Something you want to keep?",
+            "Press it on the Keep page. JunkMate then never sells, mails or destroys it.")
+        return steps
+    end,
+}
 
 -- Listed in the game's own Options > AddOns, with a button that opens this
 -- window: that's where many players look first.

@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.58.0
+
+- **New: How to use.** One short page says what JunkMate does at a vendor, at your bank, at a mailbox and when your bags are full, and how to keep something. New players see it once, the first time they open the options. Everyone can open it with **How to use** at the top of the options, or `/junkmate how`.
+- **Your controller's own button names everywhere:** PlayStation and Nintendo controllers get their own button names in JunkMate's texts.
+- New file: needs a full restart of the game (not just /reload).
+
 ## 0.57.1
 
 - **Materials no longer go to a character who can't use them.** Copper Ore was offered to a character for First Aid. If you opened one profession right after another, JunkMate could note the first one's recipes under the second one's name, and it never forgot. Now it checks whose recipes they are, and every full look at a profession corrects older mistakes. What it learned before is cleaned up once, by itself.

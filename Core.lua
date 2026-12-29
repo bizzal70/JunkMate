@@ -128,7 +128,7 @@ local defaults = {
 function ns.Welcome()
     if not ns.db or ns.db.welcomed then return false end
     ns.db.welcomed = true
-    ns.Print("Sells your gray junk and repairs at vendors, warns when gear wears out or bags fill up, and offers to make room for loot. Selling outgrown food and gear you can't use too is off; type /junkmate to see and change it all.")
+    ns.Print("Sells your gray junk and repairs at vendors, warns when gear wears out or bags fill up, and offers to make room for loot. Selling outgrown food and gear you can't use too is off. JunkMate's button on the minimap (or /junkmate) shows how to use it and lets you change it all.")
     return true
 end
 do
@@ -516,7 +516,7 @@ end
 -- also a row in the options window, so that comes first.
 function ns.ShortHelp()
     local lines = {
-        "/junkmate - open the options (every setting is there)",
+        "/junkmate - open the options (every setting is there, and How to use)",
         "/junkmate tidy - Tidy up: what goes to the bank, what to sell, what to mail your alts",
         "/junkmate room - offer the cheapest thing to destroy to free a slot",
         "/junkmate grays - offer to destroy every gray item at once",
@@ -541,6 +541,9 @@ SlashCmdList.JUNKMATE = function(msg)
     local command = (msg or ""):lower():match("^%s*(%S*)")
     if command == "" or command == "options" then
         ns.ToggleOptions()
+        return
+    elseif command == "how" or command == "howto" then
+        ns.ShowHowTo(ns.OptionsShown() and JunkMateOptions or nil)
         return
     elseif command == "junk" then
         ns.db.sellJunk = not ns.db.sellJunk
@@ -839,6 +842,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate scarce - the Scarce items met so far (never sold)")
         ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
+        ns.Print("/junkmate how - How to use JunkMate, on one short page")
         ns.Print("/junkmate keep - choose items never to sell, mail or destroy (keep list says them, keep clear empties it)")
         ns.Print("/junkmate sell <item> - always sell an item at vendors, gray or not; again takes it off (sell: the list window; sell list: in chat; sell clear empties it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
@@ -873,6 +877,8 @@ frame:SetScript("OnEvent", function(self, event, loaded)
         -- you can't use as well would surprise someone who didn't ask. It's
         -- one tick in the options. Players who had JunkMate keep theirs.
         if newInstall then JunkMateDB.sellExtras = false end
+        -- And gets "How to use" once, before the options (HowTo.lua).
+        if newInstall then JunkMateDB.howToDue = true end
         if JunkMateDB.welcomed == nil then JunkMateDB.welcomed = not newInstall end
         ns.db = JunkMateDB
         self:UnregisterEvent("ADDON_LOADED")

@@ -71,6 +71,10 @@ JunkMate also **restacks on its own** when your bags get down to the warning lev
 
 **Disenchant values on tooltips:** green, blue and purple weapons and armor also get a "Disenchant" line: the main material on the left ("mostly Strange Dust"; hold Shift for every material and how many) and roughly what that's worth at the auction house on the right. The "Best:" line weighs a vendor, the auction house (after its 5% cut) and disenchanting, and says "(needs an enchanter)" when your character can't disenchant; soulbound items aren't offered the auction house. The materials follow the classic disenchanting table, so treat the worth as a guide: it averages over the chances, and stays blank until the materials have auction prices.
 
+## How to use
+
+A short page with the few things to know: what happens at a vendor, at your bank, at a mailbox and when your bags are full, and how to keep something. It shows once by itself the first time a new player opens the options. After that it's **How to use** at the top of the options, or `/junkmate how`. It names what's switched off, and with a single character it leaves out the mail.
+
 ## Options
 
 Type `/junkmate` (or `/jmate`) to open the options, click JunkMate's minimap button (drag it to move it), use the addon's entry in the minimap's addon list, or open the game's Options > AddOns > JunkMate. The window opens where you last put it. The top of the window always shows your gear's condition and your bags' free slots. Hover a row (or move the controller's cursor onto it) for a one-line tip on what it does. The ammo row shows only for hunters, warriors and rogues.
@@ -113,7 +117,7 @@ Also: `/junkmate room` (make room now, without loot), `/junkmate restack` (resta
 
 ## Controller
 
-With the game's controller menus on, a line under the window says what each button does right now, with pictures that match your controller (Xbox, PlayStation or Nintendo).
+With the game's controller menus on, a line under the window says what each button does right now, with pictures that match your controller (Xbox, PlayStation or Nintendo). This page uses the Xbox names: on a PlayStation controller A is Cross, B is Circle, X is Square and Y is Triangle, and on a Nintendo one A and B, and X and Y, are the other way around.
 
 With a game controller, the **B** button closes the JunkMate window, like the X and Escape do. In the make-room window, **Y** destroys, the **right shoulder** shows the next choice and the **left shoulder** keeps the item always, so A and X keep their jobs in the loot window. Once room is made the window stays on screen, with those buttons, while it moves on to the next item that won't fit. The Always sell window (from the options' Always sell row) is all buttons: the D-pad moves between Take off, Add and the page buttons. While a window is open, B closes it; once it is closed, B goes back to whatever you have it set to. When a fight starts, B goes straight back to its usual job, even with the window open.
 

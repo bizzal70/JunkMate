@@ -245,8 +245,8 @@ end
 function ns.ShowKeep(options)
     if Fighting() then ns.Print("Not in a fight: open the Keep page when it's over.") return end
     if not page then Create() end
-    if options and options.IsShown and options:IsShown() then
-        options:Hide()
+    if options and options.IsShown then
+        if options:IsShown() then options:Hide() end
         backTo = options
     end
     -- Each part under its heading.
