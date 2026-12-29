@@ -353,6 +353,22 @@ local sellTicker
 -- (Room.lua says which). "bag:slot" -> true.
 local function KeptGreys()
     local kept = {}
+    -- The keep list, straight from the bags: those stay even when the look
+    -- through the bags below goes wrong.
+    for bag = FIRST_BAG, LAST_BAG do
+        local count = C_Container.GetContainerNumSlots(bag)
+        for slot = 1, (Usable(count) and count or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if Usable(info) and type(info) == "table" and info.quality == JUNK_QUALITY and ns.IsKept(info.itemID) then
+                kept[bag .. ":" .. slot] = true
+            end
+        end
+    end
+    -- A grey in the reagent bag is a crafting material, never sold: the
+    -- game's "sell all" isn't used then, and one by one skips that bag.
+    for _, item in ipairs(ns.ReagentBagItems()) do
+        if item.quality == JUNK_QUALITY then kept[item.bag .. ":" .. item.slot] = true end
+    end
     local ok, survey = pcall(function() return ns.Survey and ns.Survey(true) end)
     if not ok or not survey then return kept end
     for key, item in pairs(survey.bySlot) do
@@ -694,6 +710,9 @@ SlashCmdList.JUNKMATE = function(msg)
     elseif command == "sell" then
         ns.AlwaysSellCommand((msg or ""):match("^%s*%S+%s*(.-)%s*$") or "")
         return
+    elseif command == "keep" and not (msg or ""):lower():find("clear", 1, true) and not (msg or ""):lower():find("list", 1, true) then
+        ns.ShowKeep()
+        return
     elseif command == "keep" then
         if (msg or ""):lower():find("clear", 1, true) then
             ns.db.keep = {}
@@ -707,7 +726,7 @@ SlashCmdList.JUNKMATE = function(msg)
             ns.Print("Kept: " .. (facts and (facts.link or facts.name) or ("item " .. itemID)))
             any = true
         end
-        if not any then ns.Print("Nothing on the keep list. Press Keep always in the make-room window to add an item.") end
+        if not any then ns.Print("Nothing on the keep list. /junkmate keep opens the page to add items.") end
         return
     elseif command == "banker" and ns.BagMateBanker() ~= nil then
         ns.SayBankerInBagMate()
@@ -820,7 +839,7 @@ SlashCmdList.JUNKMATE = function(msg)
         ns.Print("/junkmate scarce - the Scarce items met so far (never sold)")
         ns.Print("/junkmate panels reset - put the mailbox, auction house and vendor panels back beside their windows (drag one to move it)")
         ns.Print("/junkmate autoprice - price what you put up at the auction house when AuctionMate isn't on, on or off")
-        ns.Print("/junkmate keep - items never offered (keep clear to empty it)")
+        ns.Print("/junkmate keep - choose items never to sell, mail or destroy (keep list says them, keep clear empties it)")
         ns.Print("/junkmate sell <item> - always sell an item at vendors, grey or not; again takes it off (sell: the list window; sell list: in chat; sell clear empties it)")
         ns.Print("/junkmate destroyed - what was destroyed this session")
         ns.Print("Hold Shift while opening a vendor (or the bank) to skip it that time.")

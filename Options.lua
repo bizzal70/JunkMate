@@ -421,6 +421,10 @@ local function CreateWindow()
         nil,
         function() if ns.ShowAlwaysSell then ns.ShowAlwaysSell(window) end end)
 
+    -- The Keep page (Keep.lua).
+    CreateRow(window, 0, false, function() return "Keep: items never to sell or destroy..." end, nil,
+        function() ns.ShowKeep(window) end)
+
     -- Two columns under headings. The rows were made in the order above
     -- (which /junkmate and the tests rely on); here is where each one goes.
     local LEFT, RIGHT = 14, 338
@@ -431,10 +435,10 @@ local function CreateWindow()
         heading:SetTextColor(ACCENT_R, ACCENT_G, ACCENT_B)
     end
     Heading("At a vendor", LEFT, -88)
-    Heading("Worn gear", LEFT, -342)
+    Heading("Worn gear", LEFT, -370)
     Heading("Bags", RIGHT, -88)
     Heading("Tooltips and minimap", RIGHT, -476)
-    Heading("Auction house", LEFT, -536)
+    Heading("Auction house", LEFT, -564)
     local PLACES = {
         [1] = { LEFT, -108 },   -- sell junk
         [13] = { LEFT, -136 },  -- also sell outgrown food, unusable gear
@@ -444,12 +448,12 @@ local function CreateWindow()
         [20] = { LEFT, -248 },  -- the junk line on screen
         [21] = { LEFT, -276 },  -- vendors on the minimap
         [34] = { LEFT, -304 },  -- the always-sell list
-        [4] = { LEFT, -362 },   -- warn when gear is wearing out
-        [19] = { LEFT, -390 },  -- the worn-gear line on screen
-        [5] = { LEFT, -420 },   -- warn below N%
-        [16] = { LEFT, -450 },  -- track repairers on the minimap
-        [17] = { LEFT, -478 },  -- point to the nearest repairer
-        [25] = { LEFT, -506 },  -- TomTom's arrow too
+        [4] = { LEFT, -390 },   -- warn when gear is wearing out
+        [19] = { LEFT, -418 },  -- the worn-gear line on screen
+        [5] = { LEFT, -448 },   -- warn below N%
+        [16] = { LEFT, -478 },  -- track repairers on the minimap
+        [17] = { LEFT, -506 },  -- point to the nearest repairer
+        [25] = { LEFT, -534 },  -- TomTom's arrow too
         [6] = { RIGHT, -108 },  -- warn when bags are nearly full
         [7] = { RIGHT, -136 },  -- warn at N free slots
         [10] = { RIGHT, -166 }, -- make room when loot won't fit
@@ -468,8 +472,9 @@ local function CreateWindow()
         [24] = { RIGHT, -552 }, -- disenchant values on tooltips
         [14] = { RIGHT, -580 }, -- say on tooltips what JunkMate does
         [9] = { RIGHT, -608 },  -- the minimap button
-        [23] = { LEFT, -556 },  -- read the auction house when it opens
-        [32] = { LEFT, -584 },  -- price what I put up
+        [23] = { LEFT, -584 },  -- read the auction house when it opens
+        [32] = { LEFT, -612 },  -- price what I put up
+        [35] = { LEFT, -332 },  -- the Keep page
     }
     -- One line each, for the mouse's hover and the controller's cursor.
     local TIPS = {
@@ -510,6 +515,7 @@ local function CreateWindow()
         [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
         [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
         [34] = "Items you pick are sold at every vendor with your greys, even when they aren't grey. Click to see the list or add from your bags.",
+        [35] = "Your bags and bank as icons: press an item and JunkMate never sells, mails or destroys it, greys included. Press again to stop.",
     }
     for index, row in ipairs(controls) do row.tip = TIPS[index] end
 

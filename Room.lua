@@ -1667,7 +1667,7 @@ window.keep:SetScript("OnClick", function()
     local item, loot = current.item, current.loot
     ns.db.keep[item.itemID] = true
     ns.InvalidateSurvey()
-    ns.Print(("JunkMate will never offer %s again. /junkmate keep lists what it keeps."):format(item.link))
+    ns.Print(("JunkMate will never offer %s again. /junkmate keep shows what it keeps."):format(item.link))
     -- On one list or the other, never both.
     if ns.LeaveAlwaysSell then ns.LeaveAlwaysSell(item.itemID) end
     ns.OfferRoom(loot, true)

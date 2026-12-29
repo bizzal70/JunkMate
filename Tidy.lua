@@ -1046,7 +1046,7 @@ function ns.MailForAlts()
     local byName, list = {}, {}
     for _, item in ipairs(ns.BagItems()) do
         local facts = ns.ItemFacts(item.itemID)
-        if facts and facts.classID == 7 and not item.locked and item.bound ~= true then
+        if facts and facts.classID == 7 and not item.locked and item.bound ~= true and not ns.IsKept(item.itemID) then
             local who = ns.WhoNeeds(item.itemID)
             if not (who[1] and who[1].me) then
                 for _, need in ipairs(who) do
@@ -1135,7 +1135,7 @@ function ns.SendMailTo(entry)
     for _, item in ipairs(entry.items) do
         if attached >= MAX_ATTACH then break end
         local info = C_Container.GetContainerItemInfo(item.bag, item.slot)
-        if type(info) == "table" and info.itemID == item.itemID and not info.isLocked then
+        if type(info) == "table" and info.itemID == item.itemID and not info.isLocked and not ns.IsKept(item.itemID) then
             if ClearCursor then ClearCursor() end
             C_Container.PickupContainerItem(item.bag, item.slot)
             ClickSendMailItemButton(attached + 1)
@@ -2195,6 +2195,37 @@ function ns.ApplyUpgradeMarks(buttons)
     return count
 end
 
+-- A padlock on what you keep (Keep.lua), in the bags and the bank.
+local keptMarks = {}
+function ns.ApplyKeepMarks(buttons)
+    for button in pairs(keptMarks) do
+        if button.jmKept then button.jmKept:Hide() end
+        keptMarks[button] = nil
+    end
+    if not (ns.db and type(ns.db.keep) == "table" and next(ns.db.keep) ~= nil) then return 0 end
+    local count = 0
+    for _, button in ipairs(buttons or ItemButtons()) do
+        local bag, slot = ButtonBagSlot(button)
+        local ok, info = false, nil
+        if bag then ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot) end
+        if ok and type(info) == "table" and ns.IsKept(info.itemID) then
+            if not button.jmKept then
+                -- In a frame of its own, over the coloured border.
+                local mark = CreateFrame("Frame", nil, button)
+                mark:SetSize(18, 18)
+                mark:SetPoint("TOPRIGHT", button, "TOPRIGHT", 0, 0)
+                mark:SetFrameLevel((button.GetFrameLevel and button:GetFrameLevel() or 1) + 6)
+                ns.DrawPadlock(mark)
+                button.jmKept = mark
+            end
+            button.jmKept:Show()
+            keptMarks[button] = true
+            count = count + 1
+        end
+    end
+    return count
+end
+
 -- For BagMate's colour key and item tooltips (BagMate 1.3.0+): the tidy's
 -- border on a bag slot, while the borders are on. Returns the job's key,
 -- its colour (r, g, b), a short name and what to do, or nil.
@@ -2217,6 +2248,7 @@ end
 function ns.RefreshTidyBorders()
     bankWalk = nil
     ns.Try("ApplyUpgradeMarks", ns.ApplyUpgradeMarks)
+    ns.Try("ApplyKeepMarks", ns.ApplyKeepMarks)
     if ns.db and ns.db.tidyBorders ~= false then
         slotGroups = ns.SlotGroups()
     else
@@ -2244,7 +2276,7 @@ do
         waited = 0
         if not ns.db then return end
         local buttons = ItemButtons()
-        if #buttons == 0 and not next(bordered) and not next(upgraded) then lastCount = 0; return end
+        if #buttons == 0 and not next(bordered) and not next(upgraded) and not next(keptMarks) then lastCount = 0; return end
         -- Not worked out again mid-fight (for a hunter the bags change with
         -- every shot); the borders already drawn stay until it ends.
         local fighting = InCombatLockdown and InCombatLockdown()
@@ -2260,6 +2292,7 @@ do
             lastCount, sinceDrawn = #buttons, 0
             ns.Try("ApplyTidyBorders", ns.ApplyTidyBorders)
             ns.Try("ApplyUpgradeMarks", ns.ApplyUpgradeMarks, buttons)
+            ns.Try("ApplyKeepMarks", ns.ApplyKeepMarks, buttons)
         end
     end)
 end

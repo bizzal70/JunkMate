@@ -206,6 +206,101 @@ fake = { Cancel = function(self) self.cancelled = true end }
 TICKERS[1](fake)
 check(#USED == 0 and fake.cancelled, "closing the vendor stops the selling at once")
 C_MerchantFrame.SellAllJunkItems = sellAll
+-- The Keep page: a grey you keep stays, every other grey is still sold,
+-- one by one and never with the game's "sell all".
+do
+    local calls, fighting = SELL_CALLS, InCombatLockdown
+    BAGS[0] = { { quality = 0, itemID = 9001 }, { quality = 0, itemID = 9002 }, { quality = 0, itemID = 9001 } }
+    BAGS[2] = {}
+    ns.db.keep = { [9500] = true }      -- kept before this version, and not in the bags
+    ns.ShowKeep()
+    local cells = ns.keepCells
+    check(ns.keepWindow:IsShown() and cells[1].thing.id == 9001 and cells[2].thing.id == 9002 and cells[3].thing.id == 9500 and not cells[4],
+        "the Keep page: one of each in your bags, then what was kept already")
+    check(cells[3].kept:IsShown() and not cells[1].kept:IsShown() and cells[1].padDoes() == "Keep" and cells[3].padDoes() == "Don't keep", "a padlock on what's kept")
+    ns.AddAlwaysSell(9001)
+    cells[1].__scripts.OnClick(cells[1])
+    check(ns.IsKept(9001) and not ns.IsAlwaysSell(9001) and cells[1].kept:IsShown(), "a press keeps it, and takes it off the always-sell list")
+    cells[3].__scripts.OnClick(cells[3])
+    check(not ns.IsKept(9500) and ns.db.keep[9001] == true, "a press on a kept one stops keeping only that one")
+    -- The bank, too: as last seen, away from the banker.
+    local snapshot, isOpen, containers, contents = ns.BankSnapshot, ns.bankOpen, ns.BankContainers, ns.ContainerItems
+    ns.bankOpen = false
+    ns.BankSnapshot = function() return nil end
+    local parts = ns.KeepThings()
+    check(parts[2].title == "Your bank" and #parts[2].things == 0 and parts[2].note:find("Open your bank once", 1, true), "bank never opened: it says how to fill it")
+    ns.BankSnapshot = function() return { items = { { itemID = 9001 }, { itemID = 9700, link = "|h[Old Sword]|h" }, { itemID = 9700 } } } end
+    ns.ShowKeep()
+    check(cells[3].thing.id == 9001 and cells[4].thing.id == 9700 and cells[4].thing.name == "Old Sword" and not (cells[5] and cells[5].thing),
+        "what's in the bank has its own part, one of each")
+    check(cells[1].kept:IsShown() and cells[3].kept:IsShown() and not cells[4].kept:IsShown(), "in the bags and the bank: a padlock on both")
+    cells[4].__scripts.OnClick(cells[4])
+    check(ns.IsKept(9700) and cells[4].kept:IsShown() and ns.keepWindow.name:GetText() == "Old Sword", "a press keeps a banked thing")
+    ns.keepWindow:SmartNavigationOnSelect(ns.keepWindow.close)
+    check(ns.keepWindow.name:GetText() == "" and ns.keepWindow.state:GetText() == "", "on the close button, no item is named")
+    ns.SetKept(9700, false)
+    ns.bankOpen, ns.BankContainers, ns.ContainerItems = true, function() return { -1 } end, function(bags)
+        return bags[1] == -1 and { { itemID = 9800 } } or contents(bags) end
+    check(ns.KeepThings()[2].things[1].id == 9800, "at the banker: what's in it now")
+    -- Just after a /reload the game doesn't know the names yet.
+    local facts = ns.ItemFacts
+    ns.ItemFacts = function() return { name = "Something" } end
+    for _, run in ipairs(AFTERS) do run() end      -- the looks still waiting from above
+    ns.ItemFacts = function() return nil end
+    AFTERS = {}
+    ns.ShowKeep()
+    check(ns.keepWindow.name:GetText() == "Loading its name..." and #AFTERS >= 1, "a name still loading says so, never a number")
+    ns.ItemFacts = function() return { name = "Hearthstone" } end
+    AFTERS[#AFTERS]()
+    check(ns.keepWindow.name:GetText() == "Hearthstone", "and shows as soon as the game has it")
+    ns.ItemFacts, AFTERS = facts, {}
+    ns.BankSnapshot, ns.bankOpen, ns.BankContainers, ns.ContainerItems = snapshot, isOpen, containers, contents
+    ns.keepWindow:Hide()
+    local function Sell(break_)
+        JUNK, JUNK_VALUE, USED, TICKERS = 3, 30, {}, {}
+        local survey = ns.Survey
+        if break_ then ns.Survey = function() error("the bags couldn't be read") end end
+        Fire("MERCHANT_SHOW")
+        local run = { Cancel = function(self) self.cancelled = true end }
+        for _ = 1, 4 do if TICKERS[1] and not run.cancelled then TICKERS[1](run) end end
+        ns.Survey = survey
+        Fire("MERCHANT_CLOSED")
+        return table.concat(USED, " ")
+    end
+    local went = Sell()
+    check(SELL_CALLS == calls and went == "0:2", "the kept grey stays, the other is sold: " .. went)
+    went = Sell(true)
+    check(SELL_CALLS == calls and went == "0:2", "also when the bags couldn't be judged: " .. went)
+    ns.SetKept(9001, false)
+    Sell()
+    check(SELL_CALLS == calls + 1, "nothing kept: the game sells all greys, as before")
+    -- The reagent bag: on the page, and a grey in it is never sold.
+    local index = Enum.BagIndex
+    Enum.BagIndex = { ReagentBag = 5 }
+    BAGS[5] = { { quality = 0, itemID = 9900 }, { quality = 1, itemID = 9901 } }
+    parts = ns.KeepThings()
+    check(#parts[1].things == 4 and parts[1].things[3].id == 9900 and parts[1].things[4].id == 9901, "what's in the reagent bag is on the page too")
+    local all = SELL_CALLS
+    went = Sell()
+    check(SELL_CALLS == all and went == "0:1 0:2 0:3", "a grey material in the reagent bag stays, the other greys are sold: " .. went)
+    BAGS[5] = { { quality = 1, itemID = 9901 } }
+    Sell()
+    check(SELL_CALLS == all + 1, "no grey in it: sold all at once, as before")
+    BAGS[5], Enum.BagIndex = nil, index
+    -- Opened from the options, which come back after.
+    if not ns.OptionsShown() then ns.ToggleOptions() end
+    ns.ShowKeep(JunkMateOptions)
+    check(ns.keepWindow:IsShown() and not JunkMateOptions:IsShown(), "from the options: one window at a time")
+    ns.keepWindow:Hide()
+    ns.keepWindow.__scripts.OnHide(ns.keepWindow)     -- the game says so when a window closes
+    check(JunkMateOptions:IsShown(), "and the options come back")
+    ns.ToggleOptions()
+    InCombatLockdown = function() return true end
+    ns.ShowKeep()
+    check(not ns.keepWindow:IsShown(), "not in a fight")
+    InCombatLockdown = fighting
+    ns.db.keep, JUNK, JUNK_VALUE, USED, TICKERS = {}, 0, 0, {}, {}
+end
 BAGS[0], BAGS[2] = {}, {}
 AFTERS = {}
 
@@ -312,7 +407,7 @@ local rows = {}
 for _, f in ipairs(Frames()) do
     if rawget(f, "Refresh") and f.__scripts.OnClick then rows[#rows + 1] = f end
 end
-check(#rows == 34, "the options have thirty-four controls")
+check(#rows == 35, "the options have thirty-five controls")
 local statusLine
 for _, f in ipairs(Frames()) do
     if rawget(f, "__text") and f.__text:find("^Gear") then statusLine = f end
@@ -811,7 +906,7 @@ do
     NOW = NOW + 1
     room.keep.__scripts.OnClick(room.keep)
     check(ns.db.keep[9002] and room.what:GetText():find("item:9010", 1, true) ~= nil, "Keep always remembers the item and moves on")
-    SlashCmdList.JUNKMATE("keep")
+    SlashCmdList.JUNKMATE("keep list")
     check(Said():find("Kept: item:9002", 1, true) ~= nil, "/junkmate keep lists it")
     SlashCmdList.JUNKMATE("keep clear")
     check(next(ns.db.keep) == nil, "/junkmate keep clear forgets them")
@@ -2847,6 +2942,15 @@ do
         check(ns.ApplyUpgradeMarks() == 0 and not button.jmUpgrade:IsShown(), "and the option turns the marks off")
         ns.db.upgradeMarks = true
         SwiftQuest_IsUpgrade, C_Container = nil, realContainer
+        -- A padlock on what you keep.
+        C_Container = setmetatable({ GetContainerItemInfo = function(bag, slot) return bag == 0 and slot == 1 and { itemID = 9001, quality = 1 } or nil end },
+            { __index = realContainer })
+        check(ns.ApplyKeepMarks() == 0 and not button.jmKept, "nothing kept: no padlock")
+        ns.SetKept(9001, true)
+        check(button.jmKept and button.jmKept:IsShown() and JunkMate_IsKept(9001) and not JunkMate_IsKept(9002) and not JunkMate_IsKept(nil), "a kept item shows a padlock in the bags at once")
+        ns.SetKept(9001, false)
+        check(not button.jmKept:IsShown(), "and loses it when you stop keeping it")
+        C_Container = realContainer
         ContainerFrame1:Hide()
     end
 
@@ -3299,7 +3403,7 @@ do
         if type(tip) == "function" then tip = tip() end
         if type(tip) ~= "string" or tip == "" or not row.__scripts.OnEnter or not row.__scripts.OnLeave then missing[#missing + 1] = index end
     end
-    check(#rows == 34 and #missing == 0, "every option row has a one-line tip on hover (missing: " .. table.concat(missing, ",") .. ")")
+    check(#rows == 35 and #missing == 0, "every option row has a one-line tip on hover (missing: " .. table.concat(missing, ",") .. ")")
 
     local added
     GameTooltip.AddLine = function(_, text) added = text end

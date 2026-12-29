@@ -1,5 +1,14 @@
 # JunkMate
 
+## 0.56.0
+
+- **Keep page (new):** choose what JunkMate never sells, mails or destroys, greys included. Your bags and your bank show as icons, the bank even when you are away from it: press one to keep it, press again to stop. Works with a mouse or a controller.
+- **A padlock on what you keep,** in your bags and the bank, so you can see it at a glance. BagMate 1.6.2 shows it in its bank window too.
+- **Find it** in the options, under At a vendor, or type `/junkmate keep`. It's the same keep list as before, so what you already keep is there, and you can now take one item off without emptying the list. `/junkmate keep list` still says it in chat.
+- **Grey crafting materials in your reagent bag** are left alone when the other greys are sold.
+- Items you keep are no longer put on mails to your other characters by Tidy up.
+- New file: needs a full restart of the game (not just /reload).
+
 ## 0.55.1
 
 - **Deleted characters go by themselves.** The game is asked who is on your account, so nothing is kept for somebody you deleted, and Tidy up doesn't ask you to log in on them. It works without AltGlance. What was saved about them, their bank included, is erased. `/junkmate forget` still works too.
