@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.58.2
+
+- **Easier to find in the game's addon list:** it now sits under one heading with the other addons, Bizzal's Forever Toolkit.
+
 ## 0.58.1
 
 - **Tidy up with a controller: who crafts what stands on the page.** It was only in a tooltip a controller couldn't reach.
