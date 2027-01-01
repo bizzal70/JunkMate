@@ -1,5 +1,11 @@
 # JunkMate
 
+## 0.58.3
+
+- **Fixed: some auction prices could be far too high,** such as Linen Cloth at 25 gold. JunkMate could read the auction house before the game had sent the whole list, miss the cheap ones and keep an overpriced one. It now waits until the list is complete.
+- When a read still finds less than half of what it usually does, prices seen in the last week are no longer raised by it. Three such reads in a row and it takes the auction house to be that empty.
+- If your last read was one of those, its prices are forgotten once. Open the auction house and wait for "Auction prices read" to fill them in again.
+
 ## 0.58.2
 
 - **Easier to find in the game's addon list:** it now sits under one heading with the other addons, Bizzal's Forever Toolkit.

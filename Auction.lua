@@ -125,10 +125,52 @@ function ns.PruneAuctionStore(now)
     end
     return gone
 end
+
+-- A read that got only part of the list sees some things only at a silly
+-- price: Linen Cloth at 25 gold, 30 Dec 2026, from a read of 900 items where
+-- the one before had over 4,000. So each store knows how many items a whole
+-- read has (usualItems), and a read of less than half that is a short one.
+local SHORT, ENOUGH = 0.5, 200
+local RECENT = 7 * 86400     -- how long a price stands up to a short read
+local SHORT_IN_A_ROW = 3     -- after this many, the auction house really is that empty
+
+-- Before 0.58.3 nothing was noted: what was saved in the same second came
+-- from one read. When the last read was a short one, its prices go (once);
+-- the next visit to the auction house brings them back. Returns how many.
+function ns.DropShortRead(store)
+    if type(store) ~= "table" or store.usualItems or type(store.seen) ~= "table" or type(store.prices) ~= "table" then return 0 end
+    local batches, most, last, lastAt = {}, 0, 0, nil
+    for itemID, when in pairs(store.seen) do
+        if type(itemID) == "number" and type(when) == "number" then batches[when] = (batches[when] or 0) + 1 end
+    end
+    local scan = type(store.lastScan) == "number" and store.lastScan or nil
+    for when, count in pairs(batches) do
+        if count > most then most = count end
+        if scan and when >= scan and when <= scan + 120 and count > last then last, lastAt = count, when end
+    end
+    if most < ENOUGH then return 0 end
+    store.usualItems = most
+    local gone = 0
+    if lastAt and last >= 50 and last < most * SHORT then
+        for itemID, when in pairs(store.seen) do
+            if when == lastAt then
+                if store.prices[itemID] ~= nil then gone = gone + 1 end
+                store.prices[itemID], store.seen[itemID] = nil, nil
+            end
+        end
+    end
+    return gone
+end
+
 do
     local login = CreateFrame("Frame")
     login:RegisterEvent("PLAYER_LOGIN")
-    login:SetScript("OnEvent", function() ns.Try("PruneAuctionStore", ns.PruneAuctionStore) end)
+    login:SetScript("OnEvent", function()
+        ns.Try("PruneAuctionStore", ns.PruneAuctionStore)
+        for _, store in pairs(ns.db and type(ns.db.auction) == "table" and ns.db.auction or {}) do
+            ns.Try("DropShortRead", ns.DropShortRead, store)
+        end
+    end)
 end
 
 -- Notes one price seen just now: the lowest for that item in this look.
@@ -138,18 +180,37 @@ local function Note(low, itemID, each)
     if not low[itemID] or each < low[itemID] then low[itemID] = each end
 end
 
-local function Keep(low)
+-- `short`: only part of the list was read, so a price seen in the last week
+-- stays when this one is higher (the cheaper ones may be in the part missed).
+local function Keep(low, short)
     local store, now, count = ns.AuctionStore(), time(), 0
     local changed = false
     for itemID, each in pairs(low) do
         each = math.floor(each + 0.5)
-        if store.prices[itemID] ~= each then changed = true end
-        store.prices[itemID], store.seen[itemID] = each, now
+        local old, seen = store.prices[itemID], store.seen[itemID]
+        if not (short and old and seen and now - seen < RECENT and each > old) then
+            if old ~= each then changed = true end
+            store.prices[itemID], store.seen[itemID] = each, now
+        end
         if type(itemID) == "number" then count = count + 1 end   -- an ending isn't another item
     end
     -- What JunkMate says about your bags rests on these prices: look again.
     if changed and ns.InvalidateSurvey then ns.InvalidateSurvey() end
     return count
+end
+
+-- Whether a full read of `low` is a short one. `part`: known to be cut off.
+local function IsShort(low, part)
+    local store, count = ns.AuctionStore(), 0
+    for itemID in pairs(low) do if type(itemID) == "number" then count = count + 1 end end
+    if part then return true end
+    local usual = tonumber(store.usualItems)
+    if usual and usual >= ENOUGH and count < usual * SHORT then
+        store.shortReads = (tonumber(store.shortReads) or 0) + 1
+        if store.shortReads < SHORT_IN_A_ROW then return true end
+    end
+    store.usualItems, store.shortReads = count, nil
+    return false
 end
 
 -- One listing, as the game's GetReplicateItemInfo and the older
@@ -180,7 +241,7 @@ local function Clock()
     return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000) or 0
 end
 
-local function ReadReplicate()
+local function ReadReplicate(part)
     local total = C_AuctionHouse.GetNumReplicateItems()
     if not Usable(total) or type(total) ~= "number" then scanning, reading = false, false; JunkMateScan.reading = false; return end
     local low, index = {}, 0
@@ -203,21 +264,59 @@ local function ReadReplicate()
             index = index + 1
             if index % 50 == 0 and Clock() - started > BUDGET_MS then break end
         end
-        JunkMateScan.done = index
+        -- More came while it was reading: on to those too. Less: the game
+        -- took the list away (the auction house was closed).
+        local there = C_AuctionHouse.GetNumReplicateItems()
+        if Usable(there) and type(there) == "number" then
+            if there > total then total = there elseif there < total then part, total = true, math.min(total, index) end
+        end
+        JunkMateScan.done, JunkMateScan.total = index, total
         if index < total then
             C_Timer.After(0, Step)
         else
             scanning, reading = false, false
-            local count = Keep(low)
+            local short = IsShort(low, part)
+            local count = Keep(low, short)
             -- How many pieces of gear the game gave a link for, so a price
             -- missing for an ending can be explained.
             ns.AuctionStore().gearLinks = { read = links, missing = noLinks }
             JunkMateScan.reading, JunkMateScan.finished, JunkMateScan.items = false, time(), count
-            if not quietRead then ns.Print(("Auction prices read: %d items. Their tooltips now show them."):format(count)) end
+            if not quietRead then
+                ns.Print(short and ("Auction prices read: only %d items this time, so prices that looked higher were left as they were."):format(count)
+                    or ("Auction prices read: %d items. Their tooltips now show them."):format(count))
+            end
             quietRead = false
         end
     end
     Step()
+end
+
+-- The game may send the list in parts, and says so after the first. Read once
+-- no more has come for two seconds; after half a minute, what there is.
+local LOOK_EVERY, STILL, LOOKS = 0.5, 4, 60
+local arrived = false        -- the game said something changed since the last look
+local function WaitForAll()
+    local last, still, looks = -1, 0, 0
+    local function Done(part)
+        if not ns.Try("ReadReplicate", ReadReplicate, part) then scanning, reading = false, false; JunkMateScan.reading = false end
+    end
+    local function Look()
+        local total = C_AuctionHouse.GetNumReplicateItems()
+        total = Usable(total) and type(total) == "number" and total or 0
+        looks = looks + 1
+        if total < last then
+            -- Taken away before it was read: nothing to go by.
+            scanning, reading = false, false
+            JunkMateScan.reading = false
+            return
+        end
+        still = (total == last and not arrived) and still + 1 or 0
+        last, arrived = total, false
+        if still >= STILL and (total > 0 or looks >= LOOKS / 3) then Done(false)
+        elseif looks >= LOOKS then Done(true)
+        else C_Timer.After(LOOK_EVERY, Look) end
+    end
+    Look()
 end
 
 -- Asks the game for every listing. `auto` when the auction house just
@@ -536,11 +635,12 @@ frame:SetScript("OnEvent", function(_, event, arg)
         ns.auctionOpen = false
         reread:Hide()
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
-        -- The game can say this more than once for one read: read it once.
+        -- The game can say this more than once for one read: read it once,
+        -- when all of it is there.
+        arrived = true
         if scanning and not reading then
             reading = true
-            local ok = ns.Try("ReadReplicate", ReadReplicate)
-            if not ok then scanning, reading = false, false; JunkMateScan.reading = false end
+            if not ns.Try("WaitForAll", WaitForAll) then scanning, reading = false, false; JunkMateScan.reading = false end
         end
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         ns.Try("NoteList", NoteList)

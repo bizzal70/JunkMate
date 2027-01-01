@@ -582,6 +582,71 @@ do
     Run()
     check(#PRINTED == said and not JunkMateScan.reading and JunkMateScan.finished == clock,
         "saying nothing in chat (the AuctionMate window shows it)")
+    -- The list comes in parts: waited for, then read whole.
+    do
+        local store, whole = ns.AuctionStore(), LISTINGS
+        local function Read(...)
+            clock = clock + 1000
+            check(ns.ScanAuctions(true, true), "whole list: a read starts")
+            LISTINGS = (...)
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+        end
+        local function Looks(n) for _ = 1, n do local list = afters; afters = {}; for _, fn in ipairs(list) do fn() end end end
+        check(store.usualItems == 1202, "whole list: how many items a read has is kept")
+        Read({ { 1, 250000, 2589 } })
+        Looks(2)
+        check(store.prices[2589] == 80 and JunkMateScan.reading, "whole list: the first part alone isn't read")
+        LISTINGS = whole
+        Fire("REPLICATE_ITEM_LIST_UPDATE")
+        Run()
+        check(store.prices[2589] == 80 and store.seen[2589] == clock and JunkMateScan.items == 1202, "whole list: read when it's all there")
+        -- More arrives while reading.
+        local more = {}
+        for i, l in ipairs(whole) do more[i] = l end
+        Read(more)
+        local realInfo, added = C_AuctionHouse.GetReplicateItemInfo, false
+        C_AuctionHouse.GetReplicateItemInfo = function(i)
+            if not added then added = true; more[#more + 1] = { 1, 70, 2589 } end
+            return realInfo(i)
+        end
+        Run()
+        C_AuctionHouse.GetReplicateItemInfo = realInfo
+        check(added and store.prices[2589] == 70, "whole list: what comes while reading is read too")
+        -- A short read: lower prices count, higher ones don't, new ones do.
+        local few = { { 1, 250000, 2589 }, { 1, 4000, 9001 }, { 1, 33, 777 } }
+        local before = store.seen[2589]
+        Read(few); Run()
+        check(store.prices[2589] == 70 and store.seen[2589] == before, "short read: a silly price doesn't replace a recent one")
+        check(store.prices[9001] == 4000 and store.prices[777] == 33 and store.usualItems == 1203 - 1, "short read: a lower price and a new one do count")
+        Read(few); Run()
+        check(store.prices[2589] == 70, "short read: nor the second time")
+        Read(few); Run()
+        check(store.prices[2589] == 250000 and store.usualItems == 3, "short read: three in a row, and the auction house is that empty")
+        -- Closed half way: what was read is only a part.
+        Read(whole); Run()
+        store.prices[2589], store.seen[2589] = 60, clock
+        local there = C_AuctionHouse.GetNumReplicateItems
+        Read(whole)
+        Looks(1)
+        C_AuctionHouse.GetNumReplicateItems = function() return 0 end
+        Run()
+        check(store.prices[2589] == 60 and not JunkMateScan.reading, "closed before it was read: nothing taken, and not stuck")
+        C_AuctionHouse.GetNumReplicateItems = there
+        -- The prices a short read left before this version go, once.
+        local old = { prices = {}, seen = {}, lastScan = 5000 }
+        for i = 1, 400 do old.prices[i], old.seen[i] = 10, 1000 end
+        for i = 501, 600 do old.prices[i], old.seen[i] = 250000, 5001 end
+        old.prices["501:7"], old.seen["501:7"] = 250000, 5001
+        old.prices[900], old.seen[900] = 5, 5500
+        check(ns.DropShortRead(old) == 101 and old.prices[501] == nil and old.prices["501:7"] == nil and old.prices[1] == 10 and old.prices[900] == 5,
+            "old short read: its prices go, the others stay")
+        check(old.usualItems == 400 and ns.DropShortRead(old) == 0, "old short read: once")
+        local fine = { prices = {}, seen = {}, lastScan = 5000 }
+        for i = 1, 400 do fine.prices[i], fine.seen[i] = 10, 1000 end
+        for i = 401, 790 do fine.prices[i], fine.seen[i] = 10, 5001 end
+        check(ns.DropShortRead(fine) == 0 and fine.prices[401] == 10, "old short read: a whole read loses nothing")
+        store.prices[2589], store.seen[2589], LISTINGS = 80, clock, whole
+    end
     clock = clock + 3 * 86400
     check(Hover(2589, 1):find("3 days ago|r", 1, true), "an old price says how old")
     Fire("AUCTION_HOUSE_CLOSED")
@@ -603,10 +668,11 @@ do
     SlashCmdList.JUNKMATE("scan")
     check(PRINTED[#PRINTED]:find("use Auctionator's Full Scan", 1, true), "/junkmate scan points to Auctionator's Full Scan")
     clock = clock + 3600
+    local askedBefore = asked
     AuctionHouseFrame:Show()
     Fire("AUCTION_HOUSE_SHOW")
     Run()
-    check(asked == 2, "with Auctionator installed, JunkMate leaves the full read to it")
+    check(asked == askedBefore, "with Auctionator installed, JunkMate leaves the full read to it")
     Auctionator = nil
     AuctionHouseFrame:Hide()
     Fire("AUCTION_HOUSE_CLOSED")
@@ -1365,7 +1431,11 @@ do
         local open = ns.AuctionOpen
         ns.AuctionOpen = function() return true end
         check(ns.ScanAuctions(true, true), "endings: a full read starts")
+        local waiting, realAfter = {}, C_Timer.After
+        C_Timer.After = function(_, fn) waiting[#waiting + 1] = fn end
         Fire("REPLICATE_ITEM_LIST_UPDATE")
+        while #waiting > 0 do table.remove(waiting, 1)() end
+        C_Timer.After = realAfter
         check(ns.AuctionPrice(3193, MAGIC) == 4078 and ns.AuctionPrice(3193, BEAR) == 2080 and ns.AuctionPrice(3193) == 2080,
             "endings: the full read keeps each one's lowest, and the lowest of all")
         check(askedLinks == 4 and store.gearLinks.read == 3 and store.gearLinks.missing == 1, "endings: only greens and better are asked, and what the game didn't say is counted")
