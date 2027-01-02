@@ -440,7 +440,7 @@ end
 
 -- Gear that would be an upgrade for this character, and why. SwiftQuest's
 -- judgement when it's installed (spec, talents, the stats of the gear worn:
--- the same verdict as its green + in the bags); otherwise a higher item
+-- the same verdict as its green arrow in the bags); otherwise a higher item
 -- level than what's on in that slot (for rings and trinkets, the weaker).
 function ns.IsUpgrade(facts, context)
     if facts.classID ~= ARMOR and facts.classID ~= WEAPON then return false end

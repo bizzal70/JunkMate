@@ -1,5 +1,9 @@
 # JunkMate
 
+## 0.59.0
+
+- **Upgrades in your bags and bank now have a green arrow** in the top left corner, instead of the small green +. It's bigger and easier to spot. It needs SwiftQuest, which judges what's an upgrade for you.
+
 ## 0.58.3
 
 - **Fixed: some auction prices could be far too high,** such as Linen Cloth at 25 gold. JunkMate could read the auction house before the game had sent the whole list, miss the cheap ones and keep an overpriced one. It now waits until the list is complete.

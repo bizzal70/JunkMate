@@ -409,7 +409,7 @@ local function CreateWindow()
         function() ns.db.autoPrice = ns.db.autoPrice == false end)
 
     CreateRow(window, 0, true,
-        function() return "Mark upgrades in bags and bank with a green +" end,
+        function() return "Mark upgrades with a green arrow" end,
         function() return ns.db.upgradeMarks ~= false end,
         function()
             ns.db.upgradeMarks = ns.db.upgradeMarks == false
@@ -471,7 +471,7 @@ local function CreateWindow()
         [29] = { RIGHT, -362 }, -- bankers open the bank
         [30] = { RIGHT, -390 }, -- the click-to-open line
         [31] = { RIGHT, -418 }, -- the Tidy up icon
-        [33] = { RIGHT, -446 }, -- a green + on upgrades
+        [33] = { RIGHT, -446 }, -- a green arrow on upgrades
         [8] = { RIGHT, -496 },  -- vendor prices on tooltips
         [22] = { RIGHT, -524 }, -- auction prices on tooltips
         [24] = { RIGHT, -552 }, -- disenchant values on tooltips
@@ -521,7 +521,7 @@ local function CreateWindow()
             return "A minimap icon while Tidy up has jobs for you. " .. (ns.PadHints.PadUI() and "Press it" or "Hover it") .. " for the to-do list."
         end,
         [32] = "Items you put up for auction are priced 1 copper under the lowest listing. When AuctionMate is on, it does this instead.",
-        [33] = "A green + on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
+        [33] = "A green arrow on items in your bags and bank that would be an upgrade. SwiftQuest judges what's an upgrade.",
         [34] = "Items you pick are sold at every vendor with your grays, even when they aren't gray. Click to see the list or add from your bags.",
         [35] = "Your bags and bank as icons: press an item and JunkMate never sells, mails or destroys it, grays included. Press again to stop.",
     }

@@ -2197,9 +2197,8 @@ function ns.ApplyTidyBorders()
     return count
 end
 
--- A green + on gear in the bags and bank that would be an upgrade for the
--- character being played (db.upgradeMarks), the same mark SwiftQuest puts
--- on quest rewards. SwiftQuest does the judging (spec, talents, the gear
+-- A green arrow (the game's own) on gear in the bags and bank that would be
+-- an upgrade for the character being played (db.upgradeMarks). SwiftQuest does the judging (spec, talents, the gear
 -- worn); without it, nothing is marked.
 local upgraded = {}
 function ns.ApplyUpgradeMarks(buttons)
@@ -2216,9 +2215,14 @@ function ns.ApplyUpgradeMarks(buttons)
         if bag then ok, link = pcall(C_Container.GetContainerItemLink, bag, slot) end
         if ok and link and SwiftQuest_IsUpgrade(link) then
             if not button.jmUpgrade then
-                local mark = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
-                mark:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -1)
-                mark:SetText("|cff50d050+|r")
+                -- In a frame of its own, over the colored border.
+                local mark = CreateFrame("Frame", nil, button)
+                mark:SetSize(18, 20)
+                mark:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+                mark:SetFrameLevel((button.GetFrameLevel and button:GetFrameLevel() or 1) + 6)
+                mark.arrow = mark:CreateTexture(nil, "OVERLAY")
+                mark.arrow:SetAllPoints()
+                mark.arrow:SetAtlas("bags-greenarrow")
                 button.jmUpgrade = mark
             end
             button.jmUpgrade:Show()
@@ -2227,6 +2231,12 @@ function ns.ApplyUpgradeMarks(buttons)
         end
     end
     return count
+end
+
+-- For BagMate (1.7.0+), which marks upgrades in its bank window: is the
+-- option on?
+function JunkMate_MarksUpgrades()
+    return (ns.db and ns.db.upgradeMarks ~= false) and true or false
 end
 
 -- A padlock on what you keep (Keep.lua), in the bags and the bank.

@@ -3117,15 +3117,17 @@ do
         check(c.buttons == 3 and c.mapped == 3 and c.marked == 2 and c.bankMarked == 2, "and the border check counts them")
         BankFrame:Hide(); BankFrame = nil; _G.BankFrameItem2 = nil
         ns.SlotGroups = realGroups
-        -- A green + on upgrades, judged by SwiftQuest.
+        -- A green arrow on upgrades, judged by SwiftQuest.
         local realContainer = C_Container
         C_Container = setmetatable({ GetContainerItemLink = function(bag, slot) return bag == 0 and slot == 1 and "item:701" or nil end },
             { __index = realContainer })
         check(ns.ApplyUpgradeMarks() == 0, "without SwiftQuest, nothing is marked as an upgrade")
         SwiftQuest_IsUpgrade = function(link) return link == "item:701", "over your Flimsy Chain Bracers: +14 armor" end
-        check(ns.ApplyUpgradeMarks() == 1 and button.jmUpgrade and button.jmUpgrade:IsShown(), "with SwiftQuest, an upgrade in the bags gets a green +")
+        check(ns.ApplyUpgradeMarks() == 1 and button.jmUpgrade and button.jmUpgrade:IsShown(), "with SwiftQuest, an upgrade in the bags gets a green arrow")
+        check(button.jmUpgrade.arrow and JunkMate_MarksUpgrades() == true, "drawn with the game's own arrow, and BagMate can ask whether the marks are on")
         ns.db.upgradeMarks = false
         check(ns.ApplyUpgradeMarks() == 0 and not button.jmUpgrade:IsShown(), "and the option turns the marks off")
+        check(JunkMate_MarksUpgrades() == false, "for BagMate too")
         ns.db.upgradeMarks = true
         SwiftQuest_IsUpgrade, C_Container = nil, realContainer
         -- A padlock on what you keep.
